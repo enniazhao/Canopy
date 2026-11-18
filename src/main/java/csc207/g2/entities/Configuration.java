@@ -6,6 +6,6 @@ import lombok.Data;
 @Data public class Configuration {
 
     private String apiKey;
-    private String canvasDomain;
+    private String canvasDomain ;
 
 }
