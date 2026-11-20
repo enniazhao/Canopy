@@ -1,61 +1,67 @@
 package csc207.g2;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonParser;
-import com.google.gson.internal.GsonBuildConfig;
-import csc207.g2.entities.Assignment;
-import csc207.g2.entities.AssignmentGroup;
+import com.google.gson.GsonBuilder;
 import csc207.g2.entities.Configuration;
-import csc207.g2.entities.Course;
-import csc207.g2.framework.CanvasDataAccess;
-import csc207.g2.usecase.CanvasDataAccessInterface;
-import lombok.SneakyThrows;
-import okhttp3.Call;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
+import csc207.g2.framework.DesignSystemView;
+import csc207.g2.framework.LoginView;
+import csc207.g2.framework.Theme;
 
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
+import java.awt.CardLayout;
+import java.awt.Dimension;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 public class Main {
-    @SneakyThrows
+
+    private static final Path CONFIG_FILE = Path.of("config.json");
+    private static final String LOGIN = "login";
+    private static final String DESIGN_SYSTEM = "design system";
+
     static void main() {
+        SwingUtilities.invokeLater(() -> {
+            Theme.install();
 
-        Configuration config; // config var
-        String rawJson = Files.readString(Path.of("settings.json"));
-        config = new Gson().fromJson(rawJson, Configuration.class);
+            CardLayout cards = new CardLayout();
+            JPanel pages = new JPanel(cards);
+            pages.add(new LoginView(Main::saveConfig, () -> cards.show(pages, DESIGN_SYSTEM)), LOGIN);
+            pages.add(new DesignSystemView(() -> cards.show(pages, LOGIN)), DESIGN_SYSTEM);
 
-//        System.out.println(config.getCanvasDomain());
-//
-//        CanvasDataAccessInterface dataAccess = new CanvasDataAccess(config);
-//        List<Course> courses = dataAccess.getCourses();
-//        System.out.println("Courses: " + courses.size());
-//        for (Course course : courses) {
-//            List<AssignmentGroup> groupList = dataAccess.getAssignmentGroups(course.getId());
-//            for (AssignmentGroup assignmentGroup : groupList) {
-//                System.out.println("AssignmentGroup: " + assignmentGroup.getName());
-//                for (Assignment assignment : assignmentGroup.getAssignments()) {
-//                    System.out.println(" - Assignment: " + assignment.getName());
-//                }
-//            }
-//        }
+            JFrame frame = new JFrame("Canopy");
+            frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+            frame.setContentPane(pages);
+            frame.setMinimumSize(new Dimension(640, 480));
+            frame.setSize(960, 680);
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+        });
+    }
 
-        CanvasDataAccess cda = new CanvasDataAccess(config);
-
-        List<AssignmentGroup> groups = cda.getAssignmentGroups(455906);
-        for (AssignmentGroup group : groups) {
-            System.out.println(group.getName() + " (" + group.getWeight() + "%)");
-            for (Assignment assignment : group.getAssignments()) {
-                System.out.println("  - " + assignment.getName()
-                        + " | " + assignment.getPoints() + " pts"
-                        + " | due " + assignment.getDueDate());
-            }
+    /**
+     * Writes the login details to config.json, creating the file if it doesn't exist.
+     */
+    private static void saveConfig(String canvasDomain, String apiKey) {
+        if (canvasDomain.isEmpty() || apiKey.isEmpty()) {
+            JOptionPane.showMessageDialog(null, "Enter your Canvas URL and API key.", "Canopy",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
         }
 
-
-
+        Configuration config = new Configuration();
+        config.setCanvasDomain(canvasDomain);
+        config.setApiKey(apiKey);
+        try {
+            Files.writeString(CONFIG_FILE, new GsonBuilder().setPrettyPrinting().create().toJson(config));
+            JOptionPane.showMessageDialog(null, "Saved to " + CONFIG_FILE.toAbsolutePath(), "Canopy",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Couldn't save " + CONFIG_FILE + ": " + e.getMessage(), "Canopy",
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 }
