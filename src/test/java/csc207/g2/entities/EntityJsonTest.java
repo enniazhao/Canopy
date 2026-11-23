@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -148,5 +151,37 @@ class EntityJsonTest {
         assertEquals(original, restored);
         assertEquals("https://q.utoronto.ca", restored.getCanvasDomain());
         assertEquals("test-token-123", restored.getApiKey());
+    }
+
+    @Test
+    void roundTripsLocalTaskDataJson() {
+        CustomTask personalTask = new CustomTask(
+                "task-1", "Buy notebook", "For MAT223 lectures", "2026-12-01", null, false
+        );
+        CustomTask courseTask = new CustomTask(
+                "task-2", "Review slides", "Week 10", "2026-12-03", 401234, true
+        );
+        LocalTaskData original = new LocalTaskData(
+                Set.of(9001, 9002),
+                List.of(personalTask, courseTask)
+        );
+
+        String json = gson.toJson(original);
+        LocalTaskData restored = gson.fromJson(json, LocalTaskData.class);
+
+        assertEquals(original, restored);
+        assertNull(restored.getCustomTasks().get(0).getCourseId());
+        assertEquals(401234, restored.getCustomTasks().get(1).getCourseId());
+        assertTrue(restored.getCustomTasks().get(1).isCompleted());
+    }
+
+    @Test
+    void deserializesEmptyLocalTaskDataWithNonNullCollections() {
+        LocalTaskData data = gson.fromJson("{}", LocalTaskData.class);
+
+        assertNotNull(data.getCompletedAssignmentIds());
+        assertTrue(data.getCompletedAssignmentIds().isEmpty());
+        assertNotNull(data.getCustomTasks());
+        assertTrue(data.getCustomTasks().isEmpty());
     }
 }
