@@ -1,0 +1,145 @@
+package csc207.g2.entities;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class EntityJsonTest {
+
+    private final Gson gson = new Gson();
+
+    @Test
+    void deserializesCourseFromCanvasJson() {
+        String json = """
+                {
+                  "id": 401234,
+                  "course_code": "CSC207H1F",
+                  "name": "Software Design",
+                  "workflow_state": "available"
+                }
+                """;
+
+        Course course = gson.fromJson(json, Course.class);
+
+        assertEquals(401234, course.getId());
+        assertEquals("CSC207H1F", course.getCode());
+        assertEquals("Software Design", course.getTitle());
+        assertNull(course.getAssignmentGroups());
+    }
+
+    @Test
+    void deserializesAssignmentFromCanvasJson() {
+        String json = """
+                {
+                  "id": 9001,
+                  "name": "Project Demo",
+                  "description": "<p>Build a Swing app</p>",
+                  "points_possible": 100.5,
+                  "due_at": "2026-12-04T23:59:00Z"
+                }
+                """;
+
+        Assignment assignment = gson.fromJson(json, Assignment.class);
+
+        assertEquals(9001, assignment.getId());
+        assertEquals("Project Demo", assignment.getName());
+        assertEquals("<p>Build a Swing app</p>", assignment.getDescription());
+        assertEquals(100.5f, assignment.getPoints(), 0.0001f);
+        assertEquals("2026-12-04T23:59:00Z", assignment.getDueDate());
+    }
+
+    @Test
+    void deserializesAssignmentWithNullOptionalFields() {
+        String json = """
+                {
+                  "id": 9002,
+                  "name": "Ungraded Survey",
+                  "description": null,
+                  "points_possible": 0,
+                  "due_at": null
+                }
+                """;
+
+        Assignment assignment = gson.fromJson(json, Assignment.class);
+
+        assertEquals(9002, assignment.getId());
+        assertEquals("Ungraded Survey", assignment.getName());
+        assertNull(assignment.getDescription());
+        assertEquals(0.0f, assignment.getPoints(), 0.0001f);
+        assertNull(assignment.getDueDate());
+    }
+
+    @Test
+    void deserializesAssignmentGroupWithNestedAssignments() {
+        String json = """
+                {
+                  "name": "Labs",
+                  "group_weight": 20.0,
+                  "assignments": [
+                    {
+                      "id": 101,
+                      "name": "Lab 1",
+                      "description": "Git basics",
+                      "points_possible": 10,
+                      "due_at": "2026-10-01T23:59:00Z"
+                    },
+                    {
+                      "id": 102,
+                      "name": "Lab 2",
+                      "description": "Clean Architecture",
+                      "points_possible": 15,
+                      "due_at": null
+                    }
+                  ]
+                }
+                """;
+
+        AssignmentGroup group = gson.fromJson(json, AssignmentGroup.class);
+
+        assertEquals("Labs", group.getName());
+        assertEquals(20.0f, group.getWeight(), 0.0001f);
+        assertNotNull(group.getAssignments());
+        assertEquals(2, group.getAssignments().size());
+        assertEquals("Lab 1", group.getAssignments().get(0).getName());
+        assertEquals(15.0f, group.getAssignments().get(1).getPoints(), 0.0001f);
+        assertNull(group.getAssignments().get(1).getDueDate());
+    }
+
+    @Test
+    void deserializesAssignmentGroupWithEmptyAssignments() {
+        String json = """
+                {
+                  "name": "Participation",
+                  "group_weight": 5.0,
+                  "assignments": []
+                }
+                """;
+
+        AssignmentGroup group = gson.fromJson(json, AssignmentGroup.class);
+
+        assertEquals("Participation", group.getName());
+        assertEquals(5.0f, group.getWeight(), 0.0001f);
+        assertNotNull(group.getAssignments());
+        assertTrue(group.getAssignments().isEmpty());
+    }
+
+    @Test
+    void roundTripsConfigurationJson() {
+        Gson prettyGson = new GsonBuilder().setPrettyPrinting().create();
+        Configuration original = new Configuration();
+        original.setCanvasDomain("https://q.utoronto.ca");
+        original.setApiKey("test-token-123");
+
+        String json = prettyGson.toJson(original);
+        Configuration restored = prettyGson.fromJson(json, Configuration.class);
+
+        assertEquals(original, restored);
+        assertEquals("https://q.utoronto.ca", restored.getCanvasDomain());
+        assertEquals("test-token-123", restored.getApiKey());
+    }
+}

@@ -1,0 +1,169 @@
+package csc207.g2.framework;
+
+import com.sun.net.httpserver.HttpServer;
+import csc207.g2.entities.Assignment;
+import csc207.g2.entities.AssignmentGroup;
+import csc207.g2.entities.Configuration;
+import csc207.g2.entities.Course;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CanvasDataAccessTest {
+
+    private HttpServer server;
+    private CanvasDataAccess dataAccess;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.start();
+
+        Configuration config = new Configuration();
+        config.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort());
+        config.setApiKey("secret-token");
+        dataAccess = new CanvasDataAccess(config);
+    }
+
+    @AfterEach
+    void tearDown() {
+        server.stop(0);
+    }
+
+    @Test
+    void getCoursesSendsBearerAuthAndParsesCourses() {
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        AtomicReference<String> requestMethod = new AtomicReference<>();
+        AtomicReference<String> requestPath = new AtomicReference<>();
+
+        String responseBody = """
+                [
+                  {
+                    "id": 101,
+                    "course_code": "CSC207",
+                    "name": "Software Design"
+                  },
+                  {
+                    "id": 202,
+                    "course_code": "MAT223",
+                    "name": "Linear Algebra I"
+                  }
+                ]
+                """;
+
+        server.createContext("/api/v1/courses/", exchange -> {
+            authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            requestMethod.set(exchange.getRequestMethod());
+            requestPath.set(exchange.getRequestURI().toString());
+            sendJson(exchange, 200, responseBody);
+        });
+
+        List<Course> courses = dataAccess.getCourses();
+
+        assertEquals("GET", requestMethod.get());
+        assertEquals("/api/v1/courses/", requestPath.get());
+        assertEquals("Bearer secret-token", authHeader.get());
+        assertEquals(2, courses.size());
+
+        assertEquals(101, courses.get(0).getId());
+        assertEquals("CSC207", courses.get(0).getCode());
+        assertEquals("Software Design", courses.get(0).getTitle());
+
+        assertEquals(202, courses.get(1).getId());
+        assertEquals("MAT223", courses.get(1).getCode());
+        assertEquals("Linear Algebra I", courses.get(1).getTitle());
+    }
+
+    @Test
+    void getCoursesReturnsEmptyListForEmptyJsonArray() {
+        server.createContext("/api/v1/courses/", exchange -> sendJson(exchange, 200, "[]"));
+
+        List<Course> courses = dataAccess.getCourses();
+
+        assertTrue(courses.isEmpty());
+    }
+
+    @Test
+    void getAssignmentGroupsRequestsIncludeParamsAndParsesNestedAssignments() {
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        AtomicReference<String> requestUri = new AtomicReference<>();
+
+        String responseBody = """
+                [
+                  {
+                    "name": "Problem Sets",
+                    "group_weight": 30.0,
+                    "assignments": [
+                      {
+                        "id": 5001,
+                        "name": "PS1",
+                        "description": "First problem set",
+                        "points_possible": 50.0,
+                        "due_at": "2026-11-30T23:59:00Z"
+                      },
+                      {
+                        "id": 5002,
+                        "name": "PS2",
+                        "description": null,
+                        "points_possible": 50.0,
+                        "due_at": null
+                      }
+                    ]
+                  }
+                ]
+                """;
+
+        server.createContext("/api/v1/courses/101/assignment_groups", exchange -> {
+            authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            requestUri.set(exchange.getRequestURI().toString());
+            sendJson(exchange, 200, responseBody);
+        });
+
+        List<AssignmentGroup> groups = dataAccess.getAssignmentGroups(101);
+
+        assertEquals("Bearer secret-token", authHeader.get());
+        assertEquals(
+                "/api/v1/courses/101/assignment_groups?include[]=assignments&include[]=submission",
+                requestUri.get()
+        );
+        assertEquals(1, groups.size());
+
+        AssignmentGroup group = groups.get(0);
+        assertEquals("Problem Sets", group.getName());
+        assertEquals(30.0f, group.getWeight(), 0.0001f);
+        assertEquals(2, group.getAssignments().size());
+
+        Assignment ps1 = group.getAssignments().get(0);
+        assertEquals(5001, ps1.getId());
+        assertEquals("PS1", ps1.getName());
+        assertEquals("First problem set", ps1.getDescription());
+        assertEquals(50.0f, ps1.getPoints(), 0.0001f);
+        assertEquals("2026-11-30T23:59:00Z", ps1.getDueDate());
+
+        Assignment ps2 = group.getAssignments().get(1);
+        assertEquals(5002, ps2.getId());
+        assertNull(ps2.getDescription());
+        assertNull(ps2.getDueDate());
+    }
+
+    private static void sendJson(com.sun.net.httpserver.HttpExchange exchange, int statusCode, String body)
+            throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(statusCode, bytes.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+}
