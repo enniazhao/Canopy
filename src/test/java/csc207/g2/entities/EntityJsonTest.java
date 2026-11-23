@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,20 +38,26 @@ class EntityJsonTest {
         String json = """
                 {
                   "id": 9001,
+                  "course_id": 401234,
                   "name": "Project Demo",
                   "description": "<p>Build a Swing app</p>",
                   "points_possible": 100.5,
-                  "due_at": "2026-12-04T23:59:00Z"
+                  "due_at": "2026-12-04T23:59:00Z",
+                  "html_url": "https://q.utoronto.ca/courses/401234/assignments/9001"
                 }
                 """;
 
         Assignment assignment = gson.fromJson(json, Assignment.class);
 
         assertEquals(9001, assignment.getId());
+        assertEquals(401234, assignment.getCourseId());
         assertEquals("Project Demo", assignment.getName());
         assertEquals("<p>Build a Swing app</p>", assignment.getDescription());
         assertEquals(100.5f, assignment.getPoints(), 0.0001f);
         assertEquals("2026-12-04T23:59:00Z", assignment.getDueDate());
+        assertEquals("https://q.utoronto.ca/courses/401234/assignments/9001", assignment.getHtmlUrl());
+        assertFalse(assignment.isSubmitted());
+        assertEquals(0.0f, assignment.getGroupWeight(), 0.0001f);
     }
 
     @Test
