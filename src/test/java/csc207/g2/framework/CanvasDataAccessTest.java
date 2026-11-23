@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -155,6 +156,36 @@ class CanvasDataAccessTest {
         assertEquals(5002, ps2.getId());
         assertNull(ps2.getDescription());
         assertNull(ps2.getDueDate());
+    }
+
+    @Test
+    void validateCredentialsReturnsTrueOnSuccess() {
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        server.createContext("/api/v1/users/self", exchange -> {
+            authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            sendJson(exchange, 200, "{\"id\": 1, \"name\": \"Student\"}");
+        });
+
+        Configuration candidate = new Configuration();
+        candidate.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort());
+        candidate.setApiKey("valid-token");
+
+        assertTrue(dataAccess.validateCredentials(candidate));
+        assertEquals("Bearer valid-token", authHeader.get());
+    }
+
+    @Test
+    void validateCredentialsReturnsFalseOnUnauthorized() {
+        server.createContext("/api/v1/users/self", exchange ->
+                sendJson(exchange, 401, "{\"errors\":[{\"message\":\"Invalid access token.\"}]}")
+        );
+
+        Configuration candidate = new Configuration();
+        candidate.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort());
+        candidate.setApiKey("bad-token");
+
+        assertFalse(dataAccess.validateCredentials(candidate));
+        assertFalse(dataAccess.validateCredentials(null));
     }
 
     private static void sendJson(com.sun.net.httpserver.HttpExchange exchange, int statusCode, String body)
