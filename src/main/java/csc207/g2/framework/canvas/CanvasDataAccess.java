@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 public class CanvasDataAccess implements CanvasDataAccessInterface {
@@ -72,6 +73,23 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
             assignmentGroups.add(assignmentGroup);
         }
         return assignmentGroups;
+    }
+
+    @Override
+    public boolean validateCredentials(Configuration config) {
+        if (config == null || config.getCanvasDomain() == null || config.getApiKey() == null) {
+            return false;
+        }
+        OkHttpClient client = new OkHttpClient();
+        Request request = new Request.Builder()
+                .url(config.getCanvasDomain() + "/api/v1/users/self")
+                .addHeader("Authorization", "Bearer " + config.getApiKey())
+                .build();
+        try (Response response = client.newCall(request).execute()) {
+            return response.isSuccessful();
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private List<Assignment> getAssignments(JsonArray array) {

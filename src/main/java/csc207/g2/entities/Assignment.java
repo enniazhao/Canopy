@@ -2,19 +2,25 @@ package csc207.g2.entities;
 
 import com.google.gson.annotations.SerializedName;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-@Getter
+@Data
+@NoArgsConstructor
 @AllArgsConstructor
-public class Assignment  {
+public class Assignment {
 
-    int id;
-    String name;
-    String description;
+    private int id;
+    private String name;
+    private String description;
     @SerializedName("points_possible")
-    float points;
+    private float points;
     @SerializedName("due_at")
-    String dueDate;
-
-
+    private String dueDate;
+    @SerializedName("html_url")
+    private String htmlUrl;
+    @SerializedName("course_id")
+    private int courseId;
+    private boolean submitted;
+    private float groupWeight;
 }
