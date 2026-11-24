@@ -14,7 +14,7 @@ Connect all merged MVP components together in `AppBuilder` and `Main.java` so th
   - Views: `LoginView`, `DashboardView` (`TaskListPanel`, `TaskDetailPanel`, `CourseSummaryPanel`, `SettingsPanel`, `AddTaskDialog`), `DesignSystemView`
 - [ ] Run network calls (`SyncCanvas`, `Login` credential check) off the Swing Event Dispatch Thread using `SwingWorker` so the UI never freezes!
 - [ ] End-to-end demo smoke test:
-  - [ ] Fresh start → Login with Canvas URL + API token → saves `config.json`
+  - [ ] Fresh start → Login with Canvas URL + API token → saves `../../run/config.json`
   - [ ] Restart → auto-login directly into Dashboard
   - [ ] Courses & assignments load from Canvas (with due dates, weights, submission status)
   - [ ] Filter by course/status, sort by due date/weight/name, search by keyword

@@ -39,4 +39,4 @@ build/
 .DS_Store
 
 run/
-config.json
+run/config.json

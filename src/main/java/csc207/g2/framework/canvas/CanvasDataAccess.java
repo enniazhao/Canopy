@@ -1,8 +1,8 @@
-package csc207.g2.framework;
+package csc207.g2.framework.canvas;
 
 import com.google.gson.*;
 import csc207.g2.entities.*;
-import csc207.g2.usecase.CanvasDataAccessInterface;
+import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import lombok.SneakyThrows;
 import okhttp3.Call;
 import okhttp3.OkHttpClient;

@@ -20,7 +20,7 @@ Build the two secondary center panels (`CourseSummaryPanel` and `SettingsPanel`)
   - Display current Canvas URL and masked API token.
   - Form to update Canvas URL / API token & save (`Save Changes` button).
   - Dark Mode toggle (`Theme.setDark(...)`) + link to `DesignSystemView` (optional/dev reference).
-  - `Log Out` button (calls `onLogout` callback to clear `config.json` and return to `LoginView`).
+  - `Log Out` button (calls `onLogout` callback to clear `../../run/config.json` and return to `LoginView`).
 
 ## Acceptance Criteria
 - Both panels render cleanly with mock data and update when passed real data.
