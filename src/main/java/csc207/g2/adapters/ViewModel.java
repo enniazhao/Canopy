@@ -1,5 +1,8 @@
 package csc207.g2.adapters;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 
@@ -10,24 +13,14 @@ import java.beans.PropertyChangeSupport;
  */
 public class ViewModel<T> {
 
-    private final String viewName;
+    @Getter private final String viewName;
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
+    @Getter
+    @Setter
     private T state;
 
     public ViewModel(String viewName) {
         this.viewName = viewName;
-    }
-
-    public String getViewName() {
-        return viewName;
-    }
-
-    public T getState() {
-        return state;
-    }
-
-    public void setState(T state) {
-        this.state = state;
     }
 
     public void firePropertyChange() {

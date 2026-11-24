@@ -1,7 +1,6 @@
 package csc207.g2.app;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
@@ -9,15 +8,19 @@ import csc207.g2.adapters.login.LoginViewModel;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.entities.Configuration;
+import csc207.g2.framework.canvas.CanvasDataAccess;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
 import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.login.LoginView;
+import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
+import csc207.g2.usecase.ConfigDataAccessInterface;
+import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
@@ -27,12 +30,10 @@ import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,12 +49,13 @@ public class AppBuilder {
         DASHBOARD
     }
 
-    private static final Path CONFIG_FILE = Path.of("config.json");
-
     private final JFrame frame = new JFrame("Canopy");
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
 
+    private final ConfigDataAccessInterface configDataAccess = new JsonConfigDataAccess();
+    private final CanvasDataAccessInterface canvasDataAccess = new CanvasDataAccess(configDataAccess);
+    private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
 
     private DashboardView dashboardView;
@@ -68,6 +70,16 @@ public class AppBuilder {
         frame.setContentPane(pages);
         frame.setMinimumSize(new Dimension(640, 480));
         Toast.install(frame.getRootPane());
+
+        viewManagerModel.addPropertyChangeListener(evt -> {
+            String viewName = (String) evt.getNewValue();
+            Runnable navigate = () -> handleViewChange(viewName);
+            if (SwingUtilities.isEventDispatchThread()) {
+                navigate.run();
+            } else {
+                SwingUtilities.invokeLater(navigate);
+            }
+        });
     }
 
     public AppBuilder addSyncUseCase() {
@@ -79,19 +91,13 @@ public class AppBuilder {
 
     public AppBuilder addLoginView() {
         LoginViewModel loginViewModel = new LoginViewModel();
-        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, () -> {
-            String domain = loginViewModel.getLoggedInDomain();
-            if (domain != null && !domain.isBlank()) {
-                Toast.success("Connected to " + domain);
-            }
-            showPage(Page.DASHBOARD);
-        });
-        LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter);
+        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         LoginController loginController = new LoginController(loginInteractor);
 
         LoginView loginView = new LoginView(
-                loginController,
                 loginViewModel,
+                loginController,
                 () -> showPage(Page.DESIGN_SYSTEM)
         );
         pages.add(loginView, Page.LOGIN.name());
@@ -144,6 +150,21 @@ public class AppBuilder {
         return frame;
     }
 
+    private void handleViewChange(String viewName) {
+        if ("dashboard".equals(viewName)) {
+            Configuration saved = configDataAccess.loadConfig();
+            if (saved.getCanvasDomain() != null && !saved.getCanvasDomain().isBlank()) {
+                if (settingsPanel != null) {
+                    settingsPanel.setConnectionInfo(saved.getCanvasDomain(), saved.getApiKey());
+                }
+                Toast.success("Connected to " + saved.getCanvasDomain());
+            }
+            showPage(Page.DASHBOARD);
+        } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
+            showPage(Page.LOGIN);
+        }
+    }
+
     private SettingsPanel buildSettingsPanel() {
         SettingsPanel panel = new SettingsPanel(
                 (domain, apiKey) -> handleSaveCredentials(domain, apiKey, null),
@@ -161,31 +182,21 @@ public class AppBuilder {
             return;
         }
 
-        Configuration config = new Configuration();
-        config.setCanvasDomain(domain);
-        config.setApiKey(apiKey);
-
-        try {
-            Files.writeString(CONFIG_FILE, new GsonBuilder().setPrettyPrinting().create().toJson(config));
-            if (settingsPanel != null) {
-                settingsPanel.setConnectionInfo(domain, apiKey);
-            }
-            Toast.success("Saved to " + CONFIG_FILE.getFileName());
-            if (onSuccess != null) {
-                onSuccess.run();
-            }
-        } catch (IOException e) {
-            dashboardViewModel.setErrorMessage("Couldn't save " + CONFIG_FILE + ": " + e.getMessage());
+        if (!configDataAccess.saveConfig(domain, apiKey, true)) {
+            dashboardViewModel.setErrorMessage("Couldn't save Canvas credentials.");
+            return;
+        }
+        if (settingsPanel != null) {
+            settingsPanel.setConnectionInfo(domain, apiKey);
+        }
+        Toast.success("Saved Canvas credentials.");
+        if (onSuccess != null) {
+            onSuccess.run();
         }
     }
 
     private void handleLogout() {
-        try {
-            Files.deleteIfExists(CONFIG_FILE);
-        } catch (IOException e) {
-            dashboardViewModel.setErrorMessage("Couldn't clear " + CONFIG_FILE + ": " + e.getMessage());
-            return;
-        }
+        configDataAccess.clearConfig(true);
         if (settingsPanel != null) {
             settingsPanel.setConnectionInfo("", "");
         }
@@ -194,14 +205,11 @@ public class AppBuilder {
     }
 
     private Optional<Configuration> loadSavedConfig() {
-        if (!Files.exists(CONFIG_FILE)) {
+        Configuration saved = configDataAccess.loadConfig();
+        if (saved == null || saved.getCanvasDomain() == null || saved.getCanvasDomain().isBlank()) {
             return Optional.empty();
         }
-        try {
-            return Optional.ofNullable(new Gson().fromJson(Files.readString(CONFIG_FILE), Configuration.class));
-        } catch (IOException e) {
-            return Optional.empty();
-        }
+        return Optional.of(saved);
     }
 
     private void onTaskSelected(TaskListPanel.TaskRowData selected) {

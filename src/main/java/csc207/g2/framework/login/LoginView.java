@@ -3,39 +3,30 @@ package csc207.g2.framework.login;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginViewModel;
-import csc207.g2.adapters.login.LoginViewModel.ErrorField;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.UIManager;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
+import javax.swing.SwingUtilities;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionListener;
 
 /**
- * Login form. Delegates login actions to {@link LoginController} and highlights
- * specific invalid inputs based on {@link LoginViewModel}.
+ * Collects login input and displays errors from the login view model.
  */
 public class LoginView extends JPanel {
 
-    private static final int FIELD_WIDTH = 300;
-    private static final int ERROR_MIN_HEIGHT = 36;
-
-    public LoginView(LoginController controller,
-                     LoginViewModel viewModel,
-                     Runnable onOpenDesignSystem) {
+    /**
+     * @param loginViewModel     the view model
+     * @param controller         the login controller
+     * @param onOpenDesignSystem called when the user opens the design system page
+     */
+    public LoginView(LoginViewModel loginViewModel, LoginController controller, Runnable onOpenDesignSystem) {
         super(new GridBagLayout());
 
         JLabel title = new JLabel("Welcome to Canopy");
@@ -45,16 +36,12 @@ public class LoginView extends JPanel {
 
         JTextField domainField = new JTextField(26);
         domainField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "q.utoronto.ca");
-        domainField.setPreferredSize(new Dimension(FIELD_WIDTH, domainField.getPreferredSize().height));
-        domainField.setMinimumSize(new Dimension(FIELD_WIDTH, domainField.getPreferredSize().height));
-
         JPasswordField apiKeyField = new JPasswordField(26);
         apiKeyField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Paste your access token");
         apiKeyField.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
-        apiKeyField.setPreferredSize(new Dimension(FIELD_WIDTH, apiKeyField.getPreferredSize().height));
-        apiKeyField.setMinimumSize(new Dimension(FIELD_WIDTH, apiKeyField.getPreferredSize().height));
 
-        JTextArea errorArea = createErrorArea();
+        JLabel errorLabel = new JLabel();
+        errorLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Component.error.focusedBorderColor");
 
         JButton loginButton = new JButton("Log in");
         loginButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
@@ -82,133 +69,40 @@ public class LoginView extends JPanel {
 
         c.insets = new Insets(0, 0, 6, 0);
         form.add(fieldLabel("API key"), c);
-        c.insets = new Insets(0, 0, 10, 0);
+        c.insets = new Insets(0, 0, 0, 0);
         form.add(apiKeyField, c);
 
-        c.insets = new Insets(0, 0, 12, 0);
-        form.add(errorArea, c);
+        c.insets = new Insets(8, 0, 0, 0);
+        form.add(errorLabel, c);
 
-        c.insets = new Insets(0, 0, 12, 0);
+        c.insets = new Insets(24, 0, 12, 0);
         form.add(loginButton, c);
         c.insets = new Insets(0, 0, 0, 0);
         form.add(designSystemButton, c);
 
         add(form);
 
-        ActionListener submit = e -> {
-            if (controller != null) {
-                controller.onLogin(
-                        domainField.getText().strip(),
-                        new String(apiKeyField.getPassword()).strip()
-                );
-            }
+        Runnable refreshErrorLabel = () -> {
+            String errorMessage = loginViewModel.getState().getErrorMessage();
+            errorLabel.setText(errorMessage);
+            errorLabel.setVisible(errorMessage != null && !errorMessage.isBlank());
         };
-        loginButton.addActionListener(submit);
-        apiKeyField.addActionListener(submit);
-        designSystemButton.addActionListener(e -> {
-            if (onOpenDesignSystem != null) {
-                onOpenDesignSystem.run();
+        loginViewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                refreshErrorLabel.run();
+            } else {
+                SwingUtilities.invokeLater(refreshErrorLabel);
             }
         });
+        refreshErrorLabel.run();
 
-        DocumentListener clearFieldError = new DocumentListener() {
-            private void clear(DocumentEvent e) {
-                if (e.getDocument() == domainField.getDocument()) {
-                    clearOutline(domainField);
-                } else if (e.getDocument() == apiKeyField.getDocument()) {
-                    clearOutline(apiKeyField);
-                }
-                if (!hasAnyErrorOutline(domainField, apiKeyField)) {
-                    setErrorText(errorArea, form, null);
-                }
-            }
-
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                clear(e);
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                clear(e);
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                clear(e);
-            }
-        };
-        domainField.getDocument().addDocumentListener(clearFieldError);
-        apiKeyField.getDocument().addDocumentListener(clearFieldError);
-
-        if (viewModel != null) {
-            viewModel.addPropertyChangeListener(evt -> {
-                String err = viewModel.getErrorMessage();
-                ErrorField field = viewModel.getErrorField();
-
-                clearOutline(domainField);
-                clearOutline(apiKeyField);
-
-                switch (field) {
-                    case DOMAIN -> setErrorOutline(domainField);
-                    case API_KEY -> setErrorOutline(apiKeyField);
-                    case BOTH -> {
-                        setErrorOutline(domainField);
-                        setErrorOutline(apiKeyField);
-                    }
-                    case NONE -> {
-                    }
-                }
-
-                setErrorText(errorArea, form, err);
-            });
-        }
-    }
-
-    private static JTextArea createErrorArea() {
-        JTextArea area = new JTextArea();
-        area.setEditable(false);
-        area.setFocusable(false);
-        area.setOpaque(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setBorder(BorderFactory.createEmptyBorder());
-
-        Font baseFont = UIManager.getFont("Label.font");
-        if (baseFont != null) {
-            area.setFont(baseFont.deriveFont(Math.max(11f, baseFont.getSize2D() - 1f)));
-        }
-        Color errorColor = UIManager.getColor("Component.error.focusedBorderColor");
-        if (errorColor != null) {
-            area.setForeground(errorColor);
-        }
-
-        area.setMinimumSize(new Dimension(FIELD_WIDTH, ERROR_MIN_HEIGHT));
-        area.setMaximumSize(new Dimension(FIELD_WIDTH, Integer.MAX_VALUE));
-        area.setText("");
-        return area;
-    }
-
-    private static void setErrorText(JTextArea errorArea, JPanel form, String message) {
-        errorArea.setText(message != null ? message.strip() : "");
-        errorArea.setSize(new Dimension(FIELD_WIDTH, Short.MAX_VALUE));
-        errorArea.revalidate();
-        errorArea.repaint();
-        form.revalidate();
-        form.repaint();
-    }
-
-    private static void setErrorOutline(JComponent component) {
-        component.putClientProperty(FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR);
-    }
-
-    private static void clearOutline(JComponent component) {
-        component.putClientProperty(FlatClientProperties.OUTLINE, null);
-    }
-
-    private static boolean hasAnyErrorOutline(JComponent first, JComponent second) {
-        return FlatClientProperties.OUTLINE_ERROR.equals(first.getClientProperty(FlatClientProperties.OUTLINE))
-                || FlatClientProperties.OUTLINE_ERROR.equals(second.getClientProperty(FlatClientProperties.OUTLINE));
+        ActionListener submit = e -> controller.execute(
+                domainField.getText().strip(),
+                new String(apiKeyField.getPassword()).strip()
+        );
+        loginButton.addActionListener(submit);
+        apiKeyField.addActionListener(submit);
+        designSystemButton.addActionListener(e -> onOpenDesignSystem.run());
     }
 
     private static JLabel fieldLabel(String text) {

@@ -2,16 +2,18 @@ package csc207.g2.adapters.login;
 
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInputData;
+import lombok.RequiredArgsConstructor;
 
+/**
+ * Controller for the Login use case.
+ */
+@RequiredArgsConstructor
 public class LoginController {
 
     private final LoginInputBoundary loginInteractor;
 
-    public LoginController(LoginInputBoundary loginInteractor) {
-        this.loginInteractor = loginInteractor;
-    }
-
-    public void onLogin(String canvasDomain, String apiKey) {
-        loginInteractor.execute(new LoginInputData(canvasDomain, apiKey));
+    public void execute(String canvasDomain, String canvasToken) {
+        LoginInputData data = new LoginInputData(canvasDomain, canvasToken);
+        loginInteractor.execute(data);
     }
 }

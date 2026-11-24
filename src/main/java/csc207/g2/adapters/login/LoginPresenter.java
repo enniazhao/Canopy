@@ -1,51 +1,36 @@
 package csc207.g2.adapters.login;
 
-import csc207.g2.adapters.login.LoginViewModel.ErrorField;
+import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.login.LoginOutputData;
+import lombok.RequiredArgsConstructor;
 
-import java.util.Locale;
-
+/**
+ * Presenter for the Login use case.
+ */
+@RequiredArgsConstructor
 public class LoginPresenter implements LoginOutputBoundary {
 
-    private final LoginViewModel viewModel;
-    private final Runnable onSuccessNavigation;
-
-    public LoginPresenter(LoginViewModel viewModel, Runnable onSuccessNavigation) {
-        this.viewModel = viewModel;
-        this.onSuccessNavigation = onSuccessNavigation;
-    }
+    private final LoginViewModel loginViewModel;
+    private final ViewManagerModel viewManagerModel;
 
     @Override
     public void prepareSuccessView(LoginOutputData outputData) {
-        viewModel.setLoginSuccess(outputData.canvasDomain());
-        if (onSuccessNavigation != null) {
-            onSuccessNavigation.run();
-        }
+        LoginState state = loginViewModel.getState();
+        state.setErrorMessage(null);
+        state.setLoggedIn(true);
+        loginViewModel.firePropertyChange();
+
+        // go to the dashboard page
+        viewManagerModel.setState("dashboard");
+        viewManagerModel.firePropertyChange();
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        viewModel.setError(errorMessage, classifyErrorField(errorMessage));
-    }
-
-    private static ErrorField classifyErrorField(String message) {
-        if (message == null) {
-            return ErrorField.NONE;
-        }
-        String lower = message.toLowerCase(Locale.ROOT);
-        boolean mentionsDomain = lower.contains("domain") || lower.contains("canvas url") || lower.contains("host");
-        boolean mentionsKey = lower.contains("api key") || lower.contains("token");
-
-        if (mentionsDomain && mentionsKey) {
-            return ErrorField.BOTH;
-        }
-        if (mentionsDomain) {
-            return ErrorField.DOMAIN;
-        }
-        if (mentionsKey) {
-            return ErrorField.API_KEY;
-        }
-        return ErrorField.BOTH;
+        LoginState state = loginViewModel.getState();
+        state.setErrorMessage(errorMessage);
+        state.setLoggedIn(false);
+        loginViewModel.firePropertyChange();
     }
 }
