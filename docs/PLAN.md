@@ -22,7 +22,7 @@
 ## 2. Scope: MVP vs. Stretch Goals
 
 ### MVP (Must Ship by Fri Dec 4 for Full Marks)
-1. **Canvas Login & Saved Config:** Enter Canvas URL + API token, validate connection, save to `config.json`, auto-login on launch, and log out from Settings.
+1. **Canvas Login & Saved Config:** Enter Canvas URL + API token, validate connection, save to `../run/config.json`, auto-login on launch, and log out from Settings.
 2. **Canvas Sync:** Fetch active courses, assignment groups (with weights), assignments (due date, points, description, link), and submission status (`submitted`/`graded`).
 3. **To-Do List (Canvas + Local):** View all upcoming/overdue/completed assignments alongside custom personal tasks; check off tasks locally (persisted in a local JSON file).
 4. **Filter, Sort & Search:** Filter by course or status, sort by due date / weight / name (Strategy pattern), and search by keyword.
@@ -61,7 +61,7 @@
 
 Canopy uses FlatLaf (`Theme.java`, Inter font, green `#2E7D5B` accent, light/dark mode).
 
-1. **Login Screen** (`LoginView` — already built): Canvas URL + API key form, error feedback, auto-skips if `config.json` is valid.
+1. **Login Screen** (`LoginView` — already built): Canvas URL + API key form, error feedback, auto-skips if `../run/config.json` is valid.
 2. **Main Dashboard** (`DashboardView` — 3-column desktop workspace):
 
 ```text
@@ -145,7 +145,7 @@ Base package: `csc207.g2`
 - **Never commit directly to `main`.** Create a branch per issue (e.g., `bernice/canvas-sync`, `attic/filter-sort`).
 - **One PR per issue** — link the issue number in the PR description (`Closes #3`).
 - **Every PR gets at least 1 teammate review** (leave at least 1–2 constructive comments checking naming, null-safety, or layer separation).
-- **Never commit `config.json` or `run/`** (already in `.gitignore` — double check `git status` before pushing!).
+- **Never commit `../run/config.json` or `run/`** (already in `.gitignore` — double check `git status` before pushing!).
 
 ---
 

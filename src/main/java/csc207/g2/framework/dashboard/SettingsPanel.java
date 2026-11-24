@@ -1,0 +1,199 @@
+package csc207.g2.framework.dashboard;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.framework.components.Card;
+import csc207.g2.framework.components.ScrollableStackPanel;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.ScrollPaneConstants;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.util.function.BiConsumer;
+
+/**
+ * Settings screen for managing the Canvas connection and logout[cite: 5].
+ */
+public class SettingsPanel extends JPanel {
+
+    private static final String MUTED = "foreground: $Label.disabledForeground";
+
+    private final JLabel currentConnectionLabel = new JLabel();
+    private final JTextField domainField = new JTextField(26);
+    private final JPasswordField apiKeyField = new JPasswordField(26);
+
+    /**
+     * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked[cite: 5]
+     * @param onLogout called when "Log Out" is clicked[cite: 5]
+     */
+    public SettingsPanel(BiConsumer<String, String> onSave, Runnable onLogout) {
+        super(new BorderLayout());
+
+        add(buildHeader(), BorderLayout.NORTH);
+
+        ScrollableStackPanel page = new ScrollableStackPanel(4, 24, 24, 24);
+        page.add(buildConnectionCard(onSave));
+        page.add(Box.createVerticalStrut(16));
+        page.add(buildAccountCard(onLogout));
+
+        JScrollPane scroll = new JScrollPane(page);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        add(scroll, BorderLayout.CENTER);
+
+        setConnectionInfo("", "");
+    }
+
+    /** Populates the current Canvas domain and masked token preview[cite: 5]. */
+    public void setConnectionInfo(String canvasDomain, String apiKey) {
+        String safeDomain = canvasDomain != null ? canvasDomain.strip() : "";
+        String safeKey = apiKey != null ? apiKey.strip() : "";
+
+        domainField.setText(safeDomain);
+        apiKeyField.setText(safeKey);
+
+        if (safeDomain.isEmpty() && safeKey.isEmpty()) {
+            currentConnectionLabel.setText("Not connected to Canvas");
+        } else {
+            currentConnectionLabel.setText("Connected to " + safeDomain + "  •  Token: " + maskToken(safeKey));
+        }
+    }
+
+    private static String maskToken(String token) {
+        if (token == null || token.isEmpty()) {
+            return "None";
+        }
+        if (token.length() <= 6) {
+            return "••••••";
+        }
+        return "••••••••" + token.substring(token.length() - 4);
+    }
+
+    private JPanel buildHeader() {
+        JLabel title = new JLabel("Settings");
+        title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
+
+        JLabel subtitle = new JLabel("Manage your Canvas API credentials and account.");
+        subtitle.putClientProperty(FlatClientProperties.STYLE, MUTED);
+
+        JPanel text = new JPanel();
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.setOpaque(false);
+        text.add(title);
+        text.add(Box.createVerticalStrut(4));
+        text.add(subtitle);
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBorder(BorderFactory.createEmptyBorder(20, 24, 12, 24));
+        header.add(text, BorderLayout.WEST);
+        return header;
+    }
+
+    private JPanel buildConnectionCard(BiConsumer<String, String> onSave) {
+        Card card = new Card();
+
+        JLabel heading = new JLabel("Canvas Connection");
+        heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        currentConnectionLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        currentConnectionLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        currentConnectionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        domainField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "q.utoronto.ca");
+        domainField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        domainField.setMaximumSize(new Dimension(440, domainField.getPreferredSize().height));
+
+        apiKeyField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Paste your access token");
+        apiKeyField.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
+        apiKeyField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        apiKeyField.setMaximumSize(new Dimension(440, apiKeyField.getPreferredSize().height));
+
+        JButton saveButton = new JButton("Save Changes");
+        saveButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
+        saveButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+        saveButton.addActionListener(e -> {
+            String domain = domainField.getText().strip();
+            String token = new String(apiKeyField.getPassword()).strip();
+            if (onSave != null) {
+                onSave.accept(domain, token);
+            }
+        });
+
+        card.add(heading);
+        card.add(Box.createVerticalStrut(4));
+        card.add(currentConnectionLabel);
+        card.add(Box.createVerticalStrut(14));
+        card.add(fieldLabel("Canvas URL"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(domainField);
+        card.add(Box.createVerticalStrut(12));
+        card.add(fieldLabel("API Token"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(apiKeyField);
+        card.add(Box.createVerticalStrut(16));
+        card.add(saveButton);
+
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        return card;
+    }
+
+    private JPanel buildAccountCard(Runnable onLogout) {
+        Card card = new Card();
+
+        JLabel heading = new JLabel("Account");
+        heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+
+        JLabel desc = new JLabel("Clear saved credentials from config.json and return to login[cite: 5].");
+        desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
+
+        JPanel textStack = new JPanel();
+        textStack.setLayout(new BoxLayout(textStack, BoxLayout.Y_AXIS));
+        textStack.setOpaque(false);
+        textStack.add(heading);
+        textStack.add(Box.createVerticalStrut(2));
+        textStack.add(desc);
+
+        JButton logoutButton = new JButton("Log Out");
+        logoutButton.putClientProperty(FlatClientProperties.STYLE,
+                "foreground: $Component.error.focusedBorderColor;"
+                        + "borderColor: $Component.error.focusedBorderColor;"
+                        + "font: $semibold.font");
+        logoutButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        logoutButton.addActionListener(e -> {
+            if (onLogout != null) {
+                onLogout.run();
+            }
+        });
+
+        JPanel row = new JPanel(new BorderLayout(12, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.add(textStack, BorderLayout.CENTER);
+        row.add(logoutButton, BorderLayout.EAST);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+
+        card.add(row);
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        return card;
+    }
+
+    private static JComponent fieldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return label;
+    }
+}
