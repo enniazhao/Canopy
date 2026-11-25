@@ -1,40 +1,48 @@
-package csc207.g2.framework;
+package csc207.g2.framework.canvas;
 
 import com.sun.net.httpserver.HttpServer;
 import csc207.g2.entities.Assignment;
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.Course;
+import csc207.g2.framework.storage.JsonConfigDataAccess;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CanvasDataAccessTest {
 
     private HttpServer server;
     private CanvasDataAccess dataAccess;
+    private JsonConfigDataAccess configDataAccess;
+
+    @TempDir
+    private Path configDirectory;
 
     @BeforeEach
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
 
-        Configuration config = new Configuration();
-        config.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort());
-        config.setApiKey("secret-token");
-        dataAccess = new CanvasDataAccess(config);
+        configDataAccess = new JsonConfigDataAccess(configDirectory.resolve("config.json"));
+        dataAccess = new CanvasDataAccess(configDataAccess);
+        String canvasDomain = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+        assertTrue(configDataAccess.saveConfig(canvasDomain, "secret-token", true));
     }
 
     @AfterEach
@@ -63,7 +71,7 @@ class CanvasDataAccessTest {
                 ]
                 """;
 
-        server.createContext("/api/v1/courses/", exchange -> {
+        server.createContext("/api/v1/courses", exchange -> {
             authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             requestMethod.set(exchange.getRequestMethod());
             requestPath.set(exchange.getRequestURI().toString());
@@ -73,7 +81,7 @@ class CanvasDataAccessTest {
         List<Course> courses = dataAccess.getCourses();
 
         assertEquals("GET", requestMethod.get());
-        assertEquals("/api/v1/courses/", requestPath.get());
+        assertEquals("/api/v1/courses?enrollment_state=active&per_page=100", requestPath.get());
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(2, courses.size());
 
@@ -88,11 +96,37 @@ class CanvasDataAccessTest {
 
     @Test
     void getCoursesReturnsEmptyListForEmptyJsonArray() {
-        server.createContext("/api/v1/courses/", exchange -> sendJson(exchange, 200, "[]"));
+        server.createContext("/api/v1/courses", exchange -> sendJson(exchange, 200, "[]"));
 
         List<Course> courses = dataAccess.getCourses();
 
         assertTrue(courses.isEmpty());
+    }
+
+    @Test
+    void getCoursesReportsUnsuccessfulResponse() {
+        server.createContext("/api/v1/courses", exchange -> sendJson(exchange, 403, "[]"));
+
+        RuntimeException error = assertThrows(RuntimeException.class, dataAccess::getCourses);
+
+        assertEquals("SERVER RETURNED: 403", error.getMessage());
+    }
+
+    @Test
+    void getCoursesUsesCredentialsSavedAfterConstruction() {
+        AtomicReference<String> authHeader = new AtomicReference<>();
+        server.createContext("/api/v1/courses", exchange -> {
+            authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            sendJson(exchange, 200, "[]");
+        });
+
+        dataAccess.getCourses();
+        assertEquals("Bearer secret-token", authHeader.get());
+        String canvasDomain = configDataAccess.loadConfig().getCanvasDomain();
+        assertTrue(configDataAccess.saveConfig(canvasDomain, "updated-token", true));
+
+        dataAccess.getCourses();
+        assertEquals("Bearer updated-token", authHeader.get());
     }
 
     @Test
@@ -135,7 +169,7 @@ class CanvasDataAccessTest {
 
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(
-                "/api/v1/courses/101/assignment_groups?include[]=assignments&include[]=submission",
+                "/api/v1/courses/101/assignment_groups?include[]=assignments&include[]=submission&per_page=100",
                 requestUri.get()
         );
         assertEquals(1, groups.size());
@@ -167,7 +201,7 @@ class CanvasDataAccessTest {
         });
 
         Configuration candidate = new Configuration();
-        candidate.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort());
+        candidate.setCanvasDomain("http://127.0.0.1:" + server.getAddress().getPort() + "/");
         candidate.setApiKey("valid-token");
 
         assertTrue(dataAccess.validateCredentials(candidate));

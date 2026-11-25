@@ -1,4 +1,4 @@
-package csc207.g2.usecase;
+package csc207.g2.usecase.gateway;
 
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;

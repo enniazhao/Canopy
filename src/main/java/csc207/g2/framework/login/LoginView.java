@@ -1,6 +1,8 @@
-package csc207.g2.framework;
+package csc207.g2.framework.login;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.login.LoginController;
+import csc207.g2.adapters.login.LoginViewModel;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -8,22 +10,23 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionListener;
-import java.util.function.BiConsumer;
 
 /**
- * Login form. It only collects input; whoever creates it decides what logging in does.
+ * Collects login input and displays errors from the login view model.
  */
 public class LoginView extends JPanel {
 
     /**
-     * @param onLogin            called with the Canvas URL and API key when the user logs in
+     * @param loginViewModel     the view model
+     * @param controller         the login controller
      * @param onOpenDesignSystem called when the user opens the design system page
      */
-    public LoginView(BiConsumer<String, String> onLogin, Runnable onOpenDesignSystem) {
+    public LoginView(LoginViewModel loginViewModel, LoginController controller, Runnable onOpenDesignSystem) {
         super(new GridBagLayout());
 
         JLabel title = new JLabel("Welcome to Canopy");
@@ -36,6 +39,9 @@ public class LoginView extends JPanel {
         JPasswordField apiKeyField = new JPasswordField(26);
         apiKeyField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Paste your access token");
         apiKeyField.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
+
+        JLabel errorLabel = new JLabel();
+        errorLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Component.error.focusedBorderColor");
 
         JButton loginButton = new JButton("Log in");
         loginButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
@@ -63,18 +69,37 @@ public class LoginView extends JPanel {
 
         c.insets = new Insets(0, 0, 6, 0);
         form.add(fieldLabel("API key"), c);
-        c.insets = new Insets(0, 0, 24, 0);
+        c.insets = new Insets(0, 0, 0, 0);
         form.add(apiKeyField, c);
 
-        c.insets = new Insets(0, 0, 12, 0);
+        c.insets = new Insets(8, 0, 0, 0);
+        form.add(errorLabel, c);
+
+        c.insets = new Insets(24, 0, 12, 0);
         form.add(loginButton, c);
         c.insets = new Insets(0, 0, 0, 0);
         form.add(designSystemButton, c);
 
         add(form);
 
-        ActionListener submit = e ->
-                onLogin.accept(domainField.getText().strip(), new String(apiKeyField.getPassword()).strip());
+        Runnable refreshErrorLabel = () -> {
+            String errorMessage = loginViewModel.getState().getErrorMessage();
+            errorLabel.setText(errorMessage);
+            errorLabel.setVisible(errorMessage != null && !errorMessage.isBlank());
+        };
+        loginViewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                refreshErrorLabel.run();
+            } else {
+                SwingUtilities.invokeLater(refreshErrorLabel);
+            }
+        });
+        refreshErrorLabel.run();
+
+        ActionListener submit = e -> controller.execute(
+                domainField.getText().strip(),
+                new String(apiKeyField.getPassword()).strip()
+        );
         loginButton.addActionListener(submit);
         apiKeyField.addActionListener(submit);
         designSystemButton.addActionListener(e -> onOpenDesignSystem.run());

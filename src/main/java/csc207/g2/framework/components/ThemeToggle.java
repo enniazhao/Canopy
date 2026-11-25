@@ -1,0 +1,145 @@
+package csc207.g2.framework.components;
+
+import csc207.g2.framework.design.Theme;
+
+import javax.swing.JToggleButton;
+import javax.swing.Timer;
+import javax.swing.UIManager;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+
+/**
+ * Pill-shaped light/dark mode switch with an animated sun and moon knob.
+ */
+public class ThemeToggle extends JToggleButton {
+
+    private float progress;
+    private final Timer animator;
+
+    public ThemeToggle() {
+        setSelected(Theme.isDark());
+        this.progress = isSelected() ? 1f : 0f;
+
+        setPreferredSize(new Dimension(52, 26));
+        setMinimumSize(new Dimension(52, 26));
+        setMaximumSize(new Dimension(52, 26));
+        setContentAreaFilled(false);
+        setBorderPainted(false);
+        setFocusPainted(false);
+        setOpaque(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setToolTipText("Toggle dark mode");
+
+        animator = new Timer(12, e -> {
+            float target = isSelected() ? 1f : 0f;
+            float diff = target - progress;
+            if (Math.abs(diff) < 0.05f) {
+                progress = target;
+                ((Timer) e.getSource()).stop();
+            } else {
+                progress += diff * 0.35f;
+            }
+            repaint();
+        });
+
+        addActionListener(e -> {
+            Theme.setDark(isSelected());
+            animator.start();
+        });
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        setSelected(Theme.isDark());
+        if (animator == null || !animator.isRunning()) {
+            progress = isSelected() ? 1f : 0f;
+        }
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+
+        int w = getWidth();
+        int h = getHeight();
+
+        Color lightTrack = UIManager.getColor("TextField.background");
+        if (lightTrack == null) lightTrack = new Color(0xE9ECEF);
+        Color darkTrack = UIManager.getColor("Component.accentColor");
+        if (darkTrack == null) darkTrack = Color.decode(Theme.ACCENT_COLOR);
+
+        g2.setColor(blend(lightTrack, darkTrack, progress));
+        g2.fillRoundRect(0, 0, w, h, h, h);
+
+        if (progress < 1f) {
+            Color border = UIManager.getColor("Component.borderColor");
+            if (border != null) {
+                g2.setColor(new Color(border.getRed(), border.getGreen(), border.getBlue(),
+                        Math.round(255 * (1f - progress))));
+                g2.drawRoundRect(0, 0, w - 1, h - 1, h, h);
+            }
+        }
+
+        int pad = 3;
+        int knobSize = h - pad * 2;
+        float knobX = pad + progress * (w - knobSize - pad * 2);
+
+        Color lightKnob = Color.decode(Theme.ACCENT_COLOR);
+        Color darkKnob = new Color(0x1E2220);
+        g2.setColor(blend(lightKnob, darkKnob, progress));
+        g2.fill(new Ellipse2D.Float(knobX, pad, knobSize, knobSize));
+
+        float cx = knobX + knobSize / 2f;
+        float cy = pad + knobSize / 2f;
+
+        if (progress < 0.5f) {
+            float alpha = 1f - (progress * 2f);
+            g2.setColor(new Color(255, 255, 255, Math.round(255 * alpha)));
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+            float rCore = 3.2f;
+            g2.draw(new Ellipse2D.Float(cx - rCore, cy - rCore, rCore * 2, rCore * 2));
+
+            float rInner = 5.4f;
+            float rOuter = 7.0f;
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4.0;
+                float x1 = cx + (float) Math.cos(angle) * rInner;
+                float y1 = cy + (float) Math.sin(angle) * rInner;
+                float x2 = cx + (float) Math.cos(angle) * rOuter;
+                float y2 = cy + (float) Math.sin(angle) * rOuter;
+                g2.draw(new Line2D.Float(x1, y1, x2, y2));
+            }
+        } else {
+            float alpha = (progress - 0.5f) * 2f;
+            g2.setColor(new Color(255, 255, 255, Math.round(255 * alpha)));
+
+            float rMoon = 5.5f;
+            Area moon = new Area(new Ellipse2D.Float(cx - rMoon, cy - rMoon, rMoon * 2, rMoon * 2));
+            Area cutout = new Area(new Ellipse2D.Float(cx - rMoon + 3.4f, cy - rMoon - 2.2f, rMoon * 1.85f, rMoon * 1.85f));
+            moon.subtract(cutout);
+            g2.fill(moon);
+        }
+
+        g2.dispose();
+    }
+
+    private static Color blend(Color c1, Color c2, float ratio) {
+        float inv = 1f - ratio;
+        int r = Math.round(c1.getRed() * inv + c2.getRed() * ratio);
+        int g = Math.round(c1.getGreen() * inv + c2.getGreen() * ratio);
+        int b = Math.round(c1.getBlue() * inv + c2.getBlue() * ratio);
+        return new Color(r, g, b);
+    }
+}

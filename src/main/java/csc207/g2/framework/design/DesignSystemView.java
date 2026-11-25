@@ -1,6 +1,7 @@
-package csc207.g2.framework;
+package csc207.g2.framework.design;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.framework.components.ThemeToggle;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -71,17 +72,18 @@ public class DesignSystemView extends JPanel {
         JLabel title = new JLabel("Design system");
         title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
 
-        JToggleButton darkModeToggle = new JToggleButton("Dark mode", Theme.isDark());
-        darkModeToggle.addActionListener(e -> Theme.setDark(darkModeToggle.isSelected()));
-
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         left.add(backButton);
         left.add(title);
 
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.add(new JLabel("Dark mode"));
+        right.add(new ThemeToggle());
+
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 24));
         bar.add(left, BorderLayout.WEST);
-        bar.add(darkModeToggle, BorderLayout.EAST);
+        bar.add(right, BorderLayout.EAST);
 
         JPanel header = new JPanel(new BorderLayout());
         header.add(bar, BorderLayout.CENTER);
