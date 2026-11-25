@@ -15,6 +15,7 @@ import java.util.List;
 public class CanvasDataAccess implements CanvasDataAccessInterface {
 
     private final Configuration config;
+    private final OkHttpClient client = new OkHttpClient();
 
 
     public CanvasDataAccess(Configuration config) {
@@ -24,23 +25,43 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
 
     @SneakyThrows
     public String makeRequest(String path) {
-        OkHttpClient client = new OkHttpClient();
+
+        String domain = config.getCanvasDomain();
+        domain = properDomain(domain);
+
         Request request = new Request.Builder()
-                .url(config.getCanvasDomain() + path)
+                .url(domain + path)
                 .addHeader("Authorization", "Bearer " + config.getApiKey())
                 .build();
 
         Call call = client.newCall(request);
         Response response = call.execute();
 
+        if (!response.isSuccessful()) {
+            throw new RuntimeException("SERVER RETURNED: "+response.code());
+        }
+
         return response.body().string();
 
+    }
+
+    private static String properDomain(String domain) {
+        boolean hasHttps = domain.startsWith("https://");
+        boolean endsWithSlah = domain.endsWith("/");
+
+        if (!hasHttps){
+            domain = "https://" + domain;
+        }
+        if (endsWithSlah){
+            domain =  domain.substring(0,domain.length() - 1);
+        }
+        return domain;
     }
 
     @Override
     public List<Course> getCourses() {
         List<Course> courses = new ArrayList<>();
-        String path = "/api/v1/courses/";
+        String path = "/api/v1/courses?enrollment_state=active&per_page=100";
         String json = makeRequest(path);
         // JsonElement:
         // { "hello": 1 } JsonObject
@@ -55,7 +76,7 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
 
     @Override
     public List<AssignmentGroup> getAssignmentGroups(int id) {
-        String path = "/api/v1/courses/"+id+"/assignment_groups?include[]=assignments&include[]=submission";
+        String path = "/api/v1/courses/"+id+"/assignment_groups?include[]=assignments&include[]=submission&per_page=100";
         String json = makeRequest(path);
         List<AssignmentGroup> assignmentGroups = new ArrayList<>();
 

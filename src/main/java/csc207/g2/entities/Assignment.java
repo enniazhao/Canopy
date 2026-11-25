@@ -3,10 +3,8 @@ package csc207.g2.entities;
 import com.google.gson.annotations.SerializedName;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Data
-@NoArgsConstructor
 @AllArgsConstructor
 public class Assignment {
 
@@ -23,4 +21,7 @@ public class Assignment {
     private int courseId;
     private boolean submitted;
     private float groupWeight;
+
+
+
 }
