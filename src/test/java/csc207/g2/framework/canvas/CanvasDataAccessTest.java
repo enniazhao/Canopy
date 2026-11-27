@@ -212,6 +212,20 @@ class CanvasDataAccessTest {
         assertFalse(dataAccess.validateCredentials(null));
     }
 
+    @Test
+    void validateCredentialsReturnsFalseOnMalformedUrlOrBlankFields() {
+        Configuration malformed = new Configuration();
+        malformed.setCanvasDomain("not a valid url");
+        malformed.setApiKey("some-token");
+
+        Configuration blank = new Configuration();
+        blank.setCanvasDomain("   ");
+        blank.setApiKey("some-token");
+
+        assertFalse(dataAccess.validateCredentials(malformed));
+        assertFalse(dataAccess.validateCredentials(blank));
+    }
+
     private static void sendJson(com.sun.net.httpserver.HttpExchange exchange, int statusCode, String body)
             throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

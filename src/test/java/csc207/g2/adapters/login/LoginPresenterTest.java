@@ -1,0 +1,56 @@
+package csc207.g2.adapters.login;
+
+import csc207.g2.adapters.ViewManagerModel;
+import csc207.g2.usecase.login.LoginOutputData;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LoginPresenterTest {
+
+    @Test
+    void prepareSuccessViewUpdatesLoginStateAndNavigatesToDashboard() {
+        LoginViewModel loginViewModel = new LoginViewModel();
+        loginViewModel.getState().setErrorMessage("old error");
+        ViewManagerModel viewManagerModel = new ViewManagerModel();
+        List<String> navigatedViews = new ArrayList<>();
+        viewManagerModel.addPropertyChangeListener(evt -> navigatedViews.add((String) evt.getNewValue()));
+
+        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        presenter.prepareSuccessView(new LoginOutputData(true));
+
+        assertTrue(loginViewModel.getState().isLoggedIn());
+        assertNull(loginViewModel.getState().getErrorMessage());
+        assertEquals("dashboard", viewManagerModel.getState());
+        assertEquals(List.of("dashboard"), navigatedViews);
+    }
+
+    @Test
+    void prepareFailViewUpdatesLoginStateAndNavigatesToLogin() {
+        LoginViewModel loginViewModel = new LoginViewModel();
+        ViewManagerModel viewManagerModel = new ViewManagerModel();
+        List<String> navigatedViews = new ArrayList<>();
+        viewManagerModel.addPropertyChangeListener(evt -> navigatedViews.add((String) evt.getNewValue()));
+
+        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        presenter.prepareFailView(null);
+
+        assertFalse(loginViewModel.getState().isLoggedIn());
+        assertNull(loginViewModel.getState().getErrorMessage());
+        assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(List.of(LoginViewModel.VIEW_NAME), navigatedViews);
+
+        presenter.prepareFailView("Invalid token");
+
+        assertFalse(loginViewModel.getState().isLoggedIn());
+        assertEquals("Invalid token", loginViewModel.getState().getErrorMessage());
+        assertEquals(LoginViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(List.of(LoginViewModel.VIEW_NAME, LoginViewModel.VIEW_NAME), navigatedViews);
+    }
+}

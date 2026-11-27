@@ -32,5 +32,8 @@ public class LoginPresenter implements LoginOutputBoundary {
         state.setErrorMessage(errorMessage);
         state.setLoggedIn(false);
         loginViewModel.firePropertyChange();
+
+        viewManagerModel.setState(LoginViewModel.VIEW_NAME);
+        viewManagerModel.firePropertyChange();
     }
 }

@@ -2,6 +2,7 @@ package csc207.g2.framework.storage;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 import csc207.g2.entities.Configuration;
 import csc207.g2.usecase.ConfigDataAccessInterface;
 import lombok.SneakyThrows;
@@ -37,8 +38,8 @@ public class JsonConfigDataAccess implements ConfigDataAccessInterface {
         if (cachedConfig == null) {
             try {
                 cachedConfig = GSON.fromJson(Files.readString(configFile), Configuration.class);
-            } catch (NoSuchFileException ignored) {
-                // A new installation starts with an empty configuration.
+            } catch (NoSuchFileException | JsonParseException ignored) {
+                // A new or unreadable installation starts with an empty configuration.
             }
             if (cachedConfig == null) {
                 cachedConfig = new Configuration();

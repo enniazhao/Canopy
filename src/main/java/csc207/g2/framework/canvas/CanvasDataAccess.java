@@ -70,17 +70,21 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
 
     @Override
     public boolean validateCredentials(Configuration config) {
-        if (config == null || config.getCanvasDomain() == null || config.getApiKey() == null) {
+        if (config == null
+                || config.getCanvasDomain() == null || config.getCanvasDomain().isBlank()
+                || config.getApiKey() == null || config.getApiKey().isBlank()) {
             return false;
         }
         OkHttpClient client = new OkHttpClient();
-        Request request = new Request.Builder()
-                .url(config.getCanvasDomain() + "/api/v1/users/self")
-                .addHeader("Authorization", "Bearer " + config.getApiKey())
-                .build();
-        try (Response response = client.newCall(request).execute()) {
-            return response.isSuccessful();
-        } catch (IOException e) {
+        try {
+            Request request = new Request.Builder()
+                    .url(config.getCanvasDomain() + "/api/v1/users/self")
+                    .addHeader("Authorization", "Bearer " + config.getApiKey())
+                    .build();
+            try (Response response = client.newCall(request).execute()) {
+                return response.isSuccessful();
+            }
+        } catch (IOException | IllegalArgumentException e) {
             return false;
         }
     }

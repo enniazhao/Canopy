@@ -20,15 +20,7 @@ public class LoginInteractor implements LoginInputBoundary {
             return;
         }
 
-        if (!domain.startsWith("https://")) {
-            domain = "https://" + domain;
-        }
-        if (domain.endsWith("/")) {
-            domain = domain.substring(0, domain.length() - 1);
-        }
-        Configuration candidate = new Configuration();
-        candidate.setCanvasDomain(domain);
-        candidate.setApiKey(token);
+        Configuration candidate = buildNormalizedConfiguration(domain, token);
         if (!canvasDataAccess.validateCredentials(candidate)) {
             presenter.prepareFailView("Failed to log in with provided token");
             return;
@@ -38,5 +30,42 @@ public class LoginInteractor implements LoginInputBoundary {
             return;
         }
         presenter.prepareSuccessView(new LoginOutputData(true));
+    }
+
+    @Override
+    public void attemptAutoLogin() {
+        Configuration saved = configDataAccess.loadConfig();
+        if (saved == null
+                || saved.getCanvasDomain() == null || saved.getCanvasDomain().isBlank()
+                || saved.getApiKey() == null || saved.getApiKey().isBlank()) {
+            presenter.prepareFailView(null);
+            return;
+        }
+
+        Configuration candidate = buildNormalizedConfiguration(saved.getCanvasDomain(), saved.getApiKey());
+        if (!canvasDataAccess.validateCredentials(candidate)) {
+            presenter.prepareFailView("Saved Canvas credentials could not be verified. Please log in again.");
+            return;
+        }
+
+        if (!candidate.equals(saved)) {
+            configDataAccess.saveConfig(candidate, true);
+        }
+        presenter.prepareSuccessView(new LoginOutputData(true));
+    }
+
+    private static Configuration buildNormalizedConfiguration(String rawDomain, String rawToken) {
+        String domain = rawDomain.strip();
+        String token = rawToken.strip();
+        if (!domain.startsWith("https://") && !domain.startsWith("http://")) {
+            domain = "https://" + domain;
+        }
+        while (domain.endsWith("/")) {
+            domain = domain.substring(0, domain.length() - 1);
+        }
+        Configuration candidate = new Configuration();
+        candidate.setCanvasDomain(domain);
+        candidate.setApiKey(token);
+        return candidate;
     }
 }

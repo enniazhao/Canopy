@@ -82,6 +82,83 @@ class LoginInteractorTest {
         assertEquals("Couldn't save Canvas credentials", presenter.errorMessage);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            ",",
+            ", token",
+            "'', token",
+            "'   ', token",
+            "https://canvas.example,",
+            "https://canvas.example, ''",
+            "https://canvas.example, '   '"
+    })
+    void attemptAutoLogin_missingOrBlankSavedCredentials_failsSilentlyWithoutValidating(String domain, String token) {
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain(domain);
+        saved.setApiKey(token);
+        config.savedConfig = saved;
+
+        interactor.attemptAutoLogin();
+
+        assertNull(canvas.validatedCandidate);
+        assertNull(config.saveAttempt);
+        assertNull(presenter.output);
+        assertTrue(presenter.failCalled);
+        assertNull(presenter.errorMessage);
+    }
+
+    @Test
+    void attemptAutoLogin_invalidSavedCredentials_callsFailViewWithMessage() {
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain("https://canvas.example");
+        saved.setApiKey("expired-token");
+        config.savedConfig = saved;
+
+        interactor.attemptAutoLogin();
+
+        assertNotNull(canvas.validatedCandidate);
+        assertEquals("https://canvas.example", canvas.validatedCandidate.getCanvasDomain());
+        assertEquals("expired-token", canvas.validatedCandidate.getApiKey());
+        assertNull(config.saveAttempt);
+        assertNull(presenter.output);
+        assertTrue(presenter.failCalled);
+        assertEquals("Saved Canvas credentials could not be verified. Please log in again.", presenter.errorMessage);
+    }
+
+    @Test
+    void attemptAutoLogin_validNormalizedSavedCredentials_skipsSaveAndCallsSuccessView() {
+        canvas.valid = true;
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain("https://canvas.example");
+        saved.setApiKey("valid-token");
+        config.savedConfig = saved;
+
+        interactor.attemptAutoLogin();
+
+        assertEquals(saved, canvas.validatedCandidate);
+        assertNull(config.saveAttempt);
+        assertEquals(new LoginOutputData(true), presenter.output);
+        assertNull(presenter.errorMessage);
+    }
+
+    @Test
+    void attemptAutoLogin_validUnnormalizedSavedCredentials_normalizesSavesAndCallsSuccessView() {
+        canvas.valid = true;
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain("canvas.example/");
+        saved.setApiKey(" valid-token ");
+        config.savedConfig = saved;
+
+        interactor.attemptAutoLogin();
+
+        assertEquals("https://canvas.example", canvas.validatedCandidate.getCanvasDomain());
+        assertEquals("valid-token", canvas.validatedCandidate.getApiKey());
+        assertSame(canvas.validatedCandidate, config.saveAttempt);
+        assertTrue(config.silent);
+        assertEquals(new LoginOutputData(true), presenter.output);
+        assertNull(presenter.errorMessage);
+    }
+
     private static final class FakeCanvasDataAccess implements CanvasDataAccessInterface {
         private boolean valid;
         private Configuration validatedCandidate;
@@ -133,6 +210,7 @@ class LoginInteractorTest {
     private static final class FakeLoginPresenter implements LoginOutputBoundary {
         private LoginOutputData output;
         private String errorMessage;
+        private boolean failCalled;
 
         @Override
         public void prepareSuccessView(LoginOutputData data) {
@@ -141,6 +219,7 @@ class LoginInteractorTest {
 
         @Override
         public void prepareFailView(String errorMessage) {
+            this.failCalled = true;
             this.errorMessage = errorMessage;
         }
     }

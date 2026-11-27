@@ -64,6 +64,8 @@ public class AppBuilder {
     private CourseSummaryPanel courseSummaryPanel;
     private SettingsPanel settingsPanel;
     private SyncController syncController;
+    private LoginController loginController;
+    private Page currentPage;
 
     public AppBuilder() {
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -93,11 +95,11 @@ public class AppBuilder {
         LoginViewModel loginViewModel = new LoginViewModel();
         LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel);
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
-        LoginController loginController = new LoginController(loginInteractor);
+        this.loginController = new LoginController(loginInteractor);
 
         LoginView loginView = new LoginView(
                 loginViewModel,
-                loginController,
+                this.loginController,
                 () -> showPage(Page.DESIGN_SYSTEM)
         );
         pages.add(loginView, Page.LOGIN.name());
@@ -146,7 +148,12 @@ public class AppBuilder {
     }
 
     public JFrame build() {
-        showPage(Page.LOGIN);
+        if (loginController != null) {
+            loginController.attemptAutoLogin();
+        }
+        if (currentPage == null) {
+            showPage(Page.LOGIN);
+        }
         return frame;
     }
 
@@ -238,6 +245,10 @@ public class AppBuilder {
     }
 
     private void showPage(Page page) {
+        if (page == currentPage) {
+            return;
+        }
+        currentPage = page;
         cards.show(pages, page.name());
         if (page == Page.DASHBOARD) {
             frame.setMinimumSize(new Dimension(960, 620));
