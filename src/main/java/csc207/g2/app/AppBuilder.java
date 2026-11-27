@@ -36,6 +36,7 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Composition root for Canopy.
@@ -85,8 +86,9 @@ public class AppBuilder {
     }
 
     public AppBuilder addSyncUseCase() {
+
         SyncCoursesOutputBoundary syncPresenter = new SyncPresenter(dashboardViewModel);
-        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter);
+        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter, canvasDataAccess);
         this.syncController = new SyncController(syncInteractor);
         return this;
     }
@@ -134,7 +136,7 @@ public class AppBuilder {
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 filter -> System.out.println("Filter: " + filter),
-                syncController::onSyncClicked,
+                () -> CompletableFuture.runAsync(syncController::onSyncClicked),
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
                 taskDetailPanel,

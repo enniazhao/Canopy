@@ -1,5 +1,6 @@
 package csc207.g2.usecase.sync;
 
+import csc207.g2.entities.Course;
 import csc207.g2.entities.TaskFilter.Kind;
 
 import java.util.List;
