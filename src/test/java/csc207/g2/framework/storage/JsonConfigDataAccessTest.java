@@ -67,4 +67,15 @@ class JsonConfigDataAccessTest {
         assertFalse(store.saveConfig("https://canvas.example", "unsaved-token", true));
         assertSame(cached, store.loadConfig());
     }
+
+    @Test
+    void malformedConfigFileReturnsEmptyConfiguration() throws IOException {
+        Path configFile = configDirectory.resolve("config.json");
+        Files.writeString(configFile, "{not valid json");
+        JsonConfigDataAccess store = new JsonConfigDataAccess(configFile);
+
+        Configuration loaded = store.loadConfig();
+        assertNull(loaded.getCanvasDomain());
+        assertNull(loaded.getApiKey());
+    }
 }

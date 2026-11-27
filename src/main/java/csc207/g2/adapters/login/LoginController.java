@@ -16,4 +16,8 @@ public class LoginController {
         LoginInputData data = new LoginInputData(canvasDomain, canvasToken);
         loginInteractor.execute(data);
     }
+
+    public void attemptAutoLogin() {
+        loginInteractor.attemptAutoLogin();
+    }
 }
