@@ -52,7 +52,7 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                     taskRows.add(new TaskRowData(
                             String.valueOf(assignment.getId()),
                             assignment.getName(),
-                            course.getCode(),
+                            course.getFormattedCode(),
                             toLocalDueDate(assignment.getDueDate()),
                             0,
                             false, // TODO(#25): read local completed state instead of defaulting to false

@@ -4,10 +4,22 @@ import com.google.gson.annotations.SerializedName;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 @Getter
 @AllArgsConstructor
 public class Course {
-    int id;
+    private static final Pattern COURSE_CODE_REGEX =
+            Pattern.compile("\\b([A-Z]{3}[A-D0-9]\\d{2})(?=[HY]\\d|\\b)");    int id;
     @SerializedName("course_code")  String code;
     @SerializedName("name")  String title;
+
+    public String getFormattedCode() {
+        Matcher matcher = COURSE_CODE_REGEX.matcher(code);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return code;
+    }
 }
