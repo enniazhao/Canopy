@@ -1,5 +1,7 @@
 package csc207.g2.adapters.dashboard;
 
+import csc207.g2.adapters.tasks.TaskRowData;
+import csc207.g2.entities.Assignment;
 import csc207.g2.entities.TaskFilter.Kind;
 import lombok.Getter;
 
@@ -17,6 +19,8 @@ public class DashboardViewModel {
 
     @Getter
     private List<String> courses = List.of();
+    @Getter
+    private List<TaskRowData> taskRows = List.of();
     @Getter
     private Map<Kind, Integer> counts = Map.of();
     @Getter
@@ -38,6 +42,11 @@ public class DashboardViewModel {
     public void setCoursesAndCounts(List<String> courses, Map<Kind, Integer> counts) {
         this.courses = courses;
         this.counts = counts;
+        support.firePropertyChange(STATE_CHANGED, null, this);
+    }
+
+    public void setTaskRows(List<TaskRowData> taskRows){
+        this.taskRows = taskRows;
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 

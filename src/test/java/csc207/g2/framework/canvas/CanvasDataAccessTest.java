@@ -5,6 +5,7 @@ import csc207.g2.entities.Assignment;
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.Course;
+import csc207.g2.entities.SubmissionState;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,7 +71,7 @@ class CanvasDataAccessTest {
                 ]
                 """;
 
-        server.createContext("/api/v1/courses/", exchange -> {
+        server.createContext("/api/v1/courses", exchange -> {
             authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             requestMethod.set(exchange.getRequestMethod());
             requestPath.set(exchange.getRequestURI().toString());
@@ -80,7 +81,7 @@ class CanvasDataAccessTest {
         List<Course> courses = dataAccess.getCourses();
 
         assertEquals("GET", requestMethod.get());
-        assertEquals("/api/v1/courses/", requestPath.get());
+        assertEquals("/api/v1/courses", requestPath.get());
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(2, courses.size());
 
@@ -95,7 +96,7 @@ class CanvasDataAccessTest {
 
     @Test
     void getCoursesReturnsEmptyListForEmptyJsonArray() {
-        server.createContext("/api/v1/courses/", exchange -> sendJson(exchange, 200, "[]"));
+        server.createContext("/api/v1/courses", exchange -> sendJson(exchange, 200, "[]"));
 
         List<Course> courses = dataAccess.getCourses();
 
@@ -105,7 +106,7 @@ class CanvasDataAccessTest {
     @Test
     void getCoursesUsesCredentialsSavedAfterConstruction() {
         AtomicReference<String> authHeader = new AtomicReference<>();
-        server.createContext("/api/v1/courses/", exchange -> {
+        server.createContext("/api/v1/courses", exchange -> {
             authHeader.set(exchange.getRequestHeaders().getFirst("Authorization"));
             sendJson(exchange, 200, "[]");
         });
@@ -180,6 +181,56 @@ class CanvasDataAccessTest {
         assertEquals(5002, ps2.getId());
         assertNull(ps2.getDescription());
         assertNull(ps2.getDueDate());
+    }
+
+    @Test
+    void getAssignmentGroupsParsesSubmissionWorkflowState() {
+        String responseBody = """
+                [
+                  {
+                    "name": "Labs",
+                    "group_weight": 20.0,
+                    "assignments": [
+                      { "id": 1, "name": "Submitted", "submission": { "workflow_state": "submitted" } },
+                      { "id": 2, "name": "Graded", "submission": { "workflow_state": "graded", "submitted_at": "2026-11-20T12:00:00Z" } },
+                      { "id": 3, "name": "Pending", "submission": { "workflow_state": "pending_review" } },
+                      { "id": 4, "name": "Unsubmitted", "submission": { "workflow_state": "unsubmitted" } },
+                      { "id": 5, "name": "Deleted", "submission": { "workflow_state": "deleted" } },
+                      { "id": 6, "name": "No submission" },
+                      { "id": 7, "name": "Null submission", "submission": null },
+                      { "id": 8, "name": "Unknown state", "submission": { "workflow_state": "something_new" } },
+                      { "id": 9, "name": "Graded, never handed in", "submission": { "workflow_state": "graded", "submitted_at": null } }
+                    ]
+                  }
+                ]
+                """;
+
+        server.createContext("/api/v1/courses/101/assignment_groups", exchange ->
+                sendJson(exchange, 200, responseBody));
+
+        List<Assignment> assignments = dataAccess.getAssignmentGroups(101).get(0).getAssignments();
+
+        assertEquals(SubmissionState.SUBMITTED, assignments.get(0).getSubmissionState());
+        assertEquals(SubmissionState.GRADED, assignments.get(1).getSubmissionState());
+        assertEquals(SubmissionState.PENDING_REVIEW, assignments.get(2).getSubmissionState());
+        assertEquals(SubmissionState.UNSUBMITTED, assignments.get(3).getSubmissionState());
+        assertEquals(SubmissionState.DELETED, assignments.get(4).getSubmissionState());
+        assertEquals(SubmissionState.UNSUBMITTED, assignments.get(5).getSubmissionState());
+        assertEquals(SubmissionState.UNSUBMITTED, assignments.get(6).getSubmissionState());
+        assertEquals(SubmissionState.UNSUBMITTED, assignments.get(7).getSubmissionState());
+
+        assertTrue(assignments.get(0).isSubmitted());
+        assertTrue(assignments.get(1).isSubmitted());
+        assertTrue(assignments.get(2).isSubmitted());
+        assertFalse(assignments.get(3).isSubmitted());
+        assertFalse(assignments.get(4).isSubmitted());
+        assertFalse(assignments.get(5).isSubmitted());
+        assertEquals("No submission", assignments.get(5).getName());
+
+        assertEquals("2026-11-20T12:00:00Z", assignments.get(1).getSubmittedAt());
+        assertEquals(SubmissionState.GRADED, assignments.get(8).getSubmissionState());
+        assertNull(assignments.get(8).getSubmittedAt());
+        assertFalse(assignments.get(8).isSubmitted());
     }
 
     @Test
