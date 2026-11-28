@@ -11,9 +11,10 @@ import java.util.regex.Pattern;
 @AllArgsConstructor
 public class Course {
     private static final Pattern COURSE_CODE_REGEX =
-            Pattern.compile("\\b([A-Z]{3}[A-D0-9]\\d{2})(?=[HY]\\d|\\b)");    int id;
-    @SerializedName("course_code")  String code;
-    @SerializedName("name")  String title;
+            Pattern.compile("\\b([A-Z]{3}[A-D0-9]\\d{2})(?=[HY]\\d|\\b)");
+    private int id;
+    @SerializedName("course_code")  private String code;
+    @SerializedName("name") private String title;
 
     public String getFormattedCode() {
         Matcher matcher = COURSE_CODE_REGEX.matcher(code);
