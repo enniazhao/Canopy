@@ -64,6 +64,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);
+        pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
         pages.show(pageHost, TASKS);
 

@@ -102,7 +102,7 @@ public class HomePanel extends JPanel {
         todoValue.setText(String.valueOf(open.size()));
 
         List<TaskRowData> next = open.stream()
-                .filter(t -> t.dueAt() != null && !t.dueAt().isBefore(now))
+                .filter(t -> t.dueAt() != null)
                 .sorted(Comparator.comparing(TaskRowData::dueAt))
                 .limit(5)
                 .toList();
@@ -137,7 +137,8 @@ public class HomePanel extends JPanel {
         title.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
 
         String tag = (t.courseCode() == null || t.courseCode().isBlank()) ? "Personal" : t.courseCode();
-        JLabel due = new JLabel("Due " + t.dueAt().format(DUE));
+        boolean late = t.dueAt().isBefore(LocalDateTime.now());
+        JLabel due = new JLabel((late ? "Overdue \u2022 " : "Due ") + t.dueAt().format(DUE));
         due.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         due.putClientProperty(FlatClientProperties.STYLE, MUTED);
         JPanel meta = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
