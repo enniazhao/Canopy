@@ -1,4 +1,73 @@
 package csc207.g2.framework.storage;
 
-public class JsonLocalTaskDataAccess {
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import csc207.g2.entities.LocalTaskData;
+import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Objects;
+
+public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .create();
+
+    private final Path tasksFile;
+
+    public JsonLocalTaskDataAccess() {
+        this(Path.of("tasks.json"));
+    }
+
+    public JsonLocalTaskDataAccess(Path tasksFile) {
+        this.tasksFile = tasksFile.toAbsolutePath();
+    }
+
+    @Override
+    public synchronized LocalTaskData loadLocalData() {
+        LocalTaskData data = null;
+        try {
+            data = GSON.fromJson(Files.readString(tasksFile), LocalTaskData.class);
+        } catch (NoSuchFileException ignored) {
+            // First launch starts with empty data.
+        } catch (JsonParseException e) {
+            // Keep a copy, because the next save replaces the unreadable file.
+            backUpUnreadableFile();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read " + tasksFile, e);
+        }
+        return data == null ? new LocalTaskData() : data;
+    }
+
+    private void backUpUnreadableFile() {
+        try {
+            Path backup = Files.createTempFile(tasksFile.getParent(), "tasks-unreadable-", ".json");
+            Files.copy(tasksFile, backup, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not back up " + tasksFile, e);
+        }
+    }
+
+    @Override
+    public synchronized void saveLocalData(LocalTaskData data) {
+        Objects.requireNonNull(data, "data");
+        try {
+            Path temporaryFile = Files.createTempFile(tasksFile.getParent(), ".tasks-", ".tmp");
+            try {
+                Files.writeString(temporaryFile, GSON.toJson(data));
+                Files.move(temporaryFile, tasksFile,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporaryFile);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write " + tasksFile, e);
+        }
+    }
 }

@@ -1,4 +1,4 @@
-package csc207.g2.usecase;
+package csc207.g2.usecase.tasks;
 
 import csc207.g2.entities.LocalTaskData;
 
