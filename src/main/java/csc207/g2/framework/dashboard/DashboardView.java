@@ -5,6 +5,7 @@ import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
+import csc207.g2.framework.tasks.TaskListPanel;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -57,6 +58,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     pages.show(pageHost, TASKS);
+                    if (taskList instanceof TaskListPanel panel) {
+                        panel.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                                : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
+                    }
                     onFilter.accept(filter);
                 },
                 () -> BackgroundTask.run(onSync, () -> { }, failure -> {
@@ -69,6 +74,9 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 },
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME));
+        if (taskList instanceof TaskListPanel panel) {
+            panel.setCourseMover(sidebar::moveCourse);
+        }
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);

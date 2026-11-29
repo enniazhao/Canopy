@@ -27,6 +27,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.HashMap;
 
 /**
  * Responsive navigation sidebar for the main dashboard.
@@ -37,6 +38,7 @@ public class SidebarPanel extends JPanel {
     private static final int MIN_WIDTH = 220;
     private static final int MAX_WIDTH = 280;
     private static final int HORIZONTAL_MARGIN = 12;
+    public static final String PERSONAL = "Personal Tasks";
 
     private final Consumer<TaskFilter> onFilter;
     private final Runnable onSync;
@@ -48,6 +50,8 @@ public class SidebarPanel extends JPanel {
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
     private final JPanel courseList = new JPanel();
     private final List<JToggleButton> courseButtons = new ArrayList<>();
+    private final Map<String, CourseGroup> groups = new HashMap<>();
+    private List<String> allCourses = List.of();
     private final JButton syncButton = new JButton("Sync Courses");
 
     private JToggleButton todoButton;
@@ -87,24 +91,40 @@ public class SidebarPanel extends JPanel {
 
     // ---- public API ----
 
-    /** Replaces the course buttons. "Personal Tasks" always stays last. */
+    /** Replaces the course buttons, grouped Active / Miscellaneous / Archived. "Personal Tasks" stays last. */
     public void setCourses(List<String> codes) {
-        // Task changes also notify the sidebar; rebuilding then would lose the selected course.
-        if (courseList.getComponentCount() > 0
-                && codes.equals(courseButtons.stream().map(JToggleButton::getText).toList())) {
-            return;
-        }
+        allCourses = new ArrayList<>(codes);
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
         }
         courseButtons.clear();
         courseList.removeAll();
-        for (String code : codes) {
-            JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
-            courseButtons.add(b);
-            courseList.add(b);
+
+        List<String> items = new ArrayList<>(codes);
+        items.add(PERSONAL);
+        for (CourseGroup group : CourseGroup.values()) {
+            List<String> inGroup = items.stream()
+                    .filter(c -> groups.getOrDefault(c, CourseGroup.ACTIVE) == group)
+                    .toList();
+            if (inGroup.isEmpty()) {
+                continue;
+            }
+            JLabel heading = new JLabel(group.toString());
+            heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+            heading.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+            heading.setBorder(BorderFactory.createEmptyBorder(8, 0, 2, 0));
+            courseList.add(heading);
+            for (String code : inGroup) {
+                if (PERSONAL.equals(code)) {
+                    courseList.add(personalButton);
+                    continue;
+                }
+                JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
+                courseButtons.add(b);
+                courseList.add(b);
+            }
         }
-        courseList.add(personalButton);
         courseList.revalidate();
         courseList.repaint();
     }
@@ -116,6 +136,20 @@ public class SidebarPanel extends JPanel {
                 b.setSelected(true);
                 onFilter.accept(new TaskFilter(Kind.COURSE, code));
                 return;
+            }
+        }
+    }
+
+    /** Moves a course to another section and keeps it highlighted. */
+    public void moveCourse(String code, CourseGroup group) {
+        groups.put(code, group);
+        setCourses(allCourses);
+        if (PERSONAL.equals(code)) {
+            personalButton.setSelected(true);
+        }
+        for (JToggleButton b : courseButtons) {
+            if (b.getText().equals(code)) {
+                b.setSelected(true);
             }
         }
     }
