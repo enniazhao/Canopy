@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-/** The sidebar's task counts. Submitted or checked-off tasks are neither upcoming nor overdue. */
+/** The sidebar's task counts. A task is done once it is submitted or checked off. */
 final class TaskCounts {
 
     private TaskCounts() {
@@ -17,10 +17,14 @@ final class TaskCounts {
         int upcoming = 0;
         int overdue = 0;
         int completed = 0;
+        int todo = 0;
         for (TaskRowData row : rows) {
-            if (row.completed()) {
+            if (row.completed() || row.submitted()) {
                 completed++;
-            } else if (!row.submitted() && row.dueAt() != null) {
+                continue;
+            }
+            todo++;
+            if (row.dueAt() != null) {
                 if (row.dueAt().isBefore(now)) {
                     overdue++;
                 } else {
@@ -28,7 +32,7 @@ final class TaskCounts {
                 }
             }
         }
-        return Map.of(Kind.ALL, rows.size(), Kind.UPCOMING, upcoming,
+        return Map.of(Kind.TODO, todo, Kind.ALL, rows.size(), Kind.UPCOMING, upcoming,
                 Kind.OVERDUE, overdue, Kind.COMPLETED, completed);
     }
 }
