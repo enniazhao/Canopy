@@ -1,0 +1,194 @@
+package csc207.g2.framework.dashboard;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.framework.components.UiBadge;
+import csc207.g2.adapters.tasks.TaskRowData;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.UIManager;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.LayoutManager;
+import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/** Landing page: summary cards and the next few outstanding deadlines (click one to open it). */
+public class HomePanel extends JPanel {
+
+    private static final String MUTED = "foreground: $Label.disabledForeground";
+    private static final String ERROR = "foreground: $Component.error.focusedBorderColor";
+    private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("MMM d, h:mm a");
+
+    private final Supplier<List<TaskRowData>> tasks;
+    private final Consumer<TaskRowData> onOpenTask;
+    private final JLabel overdueValue = new JLabel("0");
+    private final JLabel weekValue = new JLabel("0");
+    private final JLabel todoValue = new JLabel("0");
+    private final JPanel deadlines = new JPanel(new GridLayout(0, 1, 0, 8));
+
+    public HomePanel(Supplier<List<TaskRowData>> tasks, Runnable onAddTask, Consumer<TaskRowData> onOpenTask) {
+        super(new BorderLayout(0, 16));
+        this.tasks = tasks;
+        this.onOpenTask = onOpenTask;
+        setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        JLabel title = new JLabel("Home");
+        title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h1");
+        JButton addButton = new JButton("Add Task");
+        addButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
+        addButton.addActionListener(e -> onAddTask.run());
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(title, BorderLayout.WEST);
+        top.add(addButton, BorderLayout.EAST);
+
+        overdueValue.putClientProperty(FlatClientProperties.STYLE, ERROR);
+        JPanel stats = new JPanel(new GridLayout(1, 3, 12, 0));
+        stats.add(statCard("Overdue", overdueValue));
+        stats.add(statCard("Due this week", weekValue));
+        stats.add(statCard("To do", todoValue));
+
+        JLabel header = new JLabel("Next deadlines");
+        header.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+        JPanel listHolder = new JPanel(new BorderLayout());
+        listHolder.add(deadlines, BorderLayout.NORTH);
+        JPanel section = new JPanel(new BorderLayout(0, 8));
+        section.add(header, BorderLayout.NORTH);
+        section.add(listHolder, BorderLayout.CENTER);
+
+        JPanel content = new JPanel(new BorderLayout(0, 16));
+        content.add(stats, BorderLayout.NORTH);
+        content.add(section, BorderLayout.CENTER);
+
+        add(top, BorderLayout.NORTH);
+        add(content, BorderLayout.CENTER);
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent e) {
+                refresh();
+            }
+        });
+        refresh();
+    }
+
+    public void refresh() {
+        LocalDateTime now = LocalDateTime.now();
+        List<TaskRowData> open = tasks.get().stream()
+                .filter(t -> !t.completed() && !t.submitted())
+                .toList();
+
+        overdueValue.setText(String.valueOf(open.stream()
+                .filter(t -> t.dueAt() != null && t.dueAt().isBefore(now)).count()));
+        weekValue.setText(String.valueOf(open.stream()
+                .filter(t -> t.dueAt() != null && !t.dueAt().isBefore(now)
+                        && t.dueAt().isBefore(now.plusDays(7))).count()));
+        todoValue.setText(String.valueOf(open.size()));
+
+        List<TaskRowData> next = open.stream()
+                .filter(t -> t.dueAt() != null)
+                .sorted(Comparator.comparing(TaskRowData::dueAt))
+                .limit(5)
+                .toList();
+
+        deadlines.removeAll();
+        if (next.isEmpty()) {
+            JLabel empty = new JLabel("Nothing due soon.");
+            empty.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            deadlines.add(empty);
+        }
+        for (TaskRowData t : next) {
+            deadlines.add(deadlineRow(t));
+        }
+        revalidate();
+        repaint();
+    }
+
+    private Card statCard(String caption, JLabel value) {
+        value.putClientProperty(FlatClientProperties.STYLE_CLASS, "h1");
+        JLabel label = new JLabel(caption);
+        label.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        label.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        Card card = new Card(new BorderLayout(0, 4));
+        card.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        card.add(value, BorderLayout.CENTER);
+        card.add(label, BorderLayout.SOUTH);
+        return card;
+    }
+
+    private Card deadlineRow(TaskRowData t) {
+        JLabel title = new JLabel(t.title());
+        title.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+
+        String tag = (t.courseCode() == null || t.courseCode().isBlank()) ? "Personal" : t.courseCode();
+        boolean late = t.dueAt().isBefore(LocalDateTime.now());
+        JLabel due = new JLabel((late ? "Overdue \u2022 " : "Due ") + t.dueAt().format(DUE));
+        due.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        due.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        JPanel meta = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        meta.setOpaque(false);
+        meta.add(UiBadge.pill(tag, null, 2, 7, "mini"));
+        meta.add(due);
+
+        JPanel text = new JPanel(new GridLayout(2, 1, 0, 4));
+        text.setOpaque(false);
+        text.add(title);
+        text.add(meta);
+
+        JLabel arrow = new JLabel("\u203A");
+        arrow.putClientProperty(FlatClientProperties.STYLE, MUTED);
+
+        Card row = new Card(new BorderLayout(10, 0));
+        row.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        row.add(text, BorderLayout.CENTER);
+        row.add(arrow, BorderLayout.EAST);
+        row.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                onOpenTask.accept(t);
+            }
+        });
+        return row;
+    }
+
+    /** Rounded card, painted like the task list rows. */
+    private static class Card extends JPanel {
+        Card(LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color bg = UIManager.getColor("TextField.background");
+            if (bg == null) bg = getBackground();
+            g2.setColor(bg);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            Color border = UIManager.getColor("Component.borderColor");
+            if (border == null) border = Color.GRAY;
+            g2.setColor(border);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+}
