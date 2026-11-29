@@ -1,6 +1,9 @@
 package csc207.g2.adapters.dashboard;
 
+import csc207.g2.adapters.tasks.TaskRowData;
+import csc207.g2.entities.Assignment;
 import csc207.g2.entities.TaskFilter.Kind;
+import lombok.Getter;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
@@ -14,9 +17,15 @@ public class DashboardViewModel {
 
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
+    @Getter
     private List<String> courses = List.of();
+    @Getter
+    private List<TaskRowData> taskRows = List.of();
+    @Getter
     private Map<Kind, Integer> counts = Map.of();
+    @Getter
     private boolean syncing = false;
+    @Getter
     private String errorMessage;
 
     public void setErrorMessage(String errorMessage) {
@@ -36,20 +45,9 @@ public class DashboardViewModel {
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 
-    public List<String> getCourses() {
-        return courses;
-    }
-
-    public Map<Kind, Integer> getCounts() {
-        return counts;
-    }
-
-    public boolean isSyncing() {
-        return syncing;
-    }
-
-    public String getErrorMessage() {
-        return errorMessage;
+    public void setTaskRows(List<TaskRowData> taskRows){
+        this.taskRows = taskRows;
+        support.firePropertyChange(STATE_CHANGED, null, this);
     }
 
     public void addPropertyChangeListener(PropertyChangeListener listener) {

@@ -2,7 +2,7 @@ package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.framework.components.UiBadge;
-import csc207.g2.framework.tasks.TaskListPanel.TaskRowData;
+import csc207.g2.adapters.tasks.TaskRowData;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;

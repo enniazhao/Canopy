@@ -1,7 +1,10 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.framework.components.ScrollableStackPanel;
+import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.components.UiBadge;
 
 import javax.swing.BorderFactory;
@@ -31,6 +34,8 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -47,21 +52,7 @@ import java.util.function.Predicate;
  * Center-left task list view with live search, sorting, completion checkboxes,
  * due-date urgency indicators, and row selection.
  */
-public class TaskListPanel extends JPanel {
-
-    public record TaskRowData(String id,
-                              String title,
-                              String courseCode,
-                              LocalDateTime dueAt,
-                              double weightPercent,
-                              boolean completed,
-                              boolean submitted) {
-
-        public TaskRowData withCompleted(boolean newCompleted) {
-            return new TaskRowData(id, title, courseCode, dueAt, weightPercent, newCompleted, submitted);
-        }
-    }
-
+public class TaskListPanel extends JPanel implements PropertyChangeListener {
     public enum SortOption {
         DUE_DATE("Due Date"),
         WEIGHT("Weight"),
@@ -93,11 +84,15 @@ public class TaskListPanel extends JPanel {
     private List<TaskRowData> allTasks = new ArrayList<>();
     private String selectedTaskId;
     private Predicate<TaskRowData> viewFilter;
+    private DashboardViewModel viewModel;
 
-    public TaskListPanel(Consumer<TaskRowData> onSelectTask,
+    public TaskListPanel(DashboardViewModel viewModel,
+                         Consumer<TaskRowData> onSelectTask,
                          BiConsumer<TaskRowData, Boolean> onToggleComplete,
                          Runnable onAddTask) {
         super(new BorderLayout());
+        this.viewModel = viewModel;
+        this.viewModel.addPropertyChangeListener(this);
         this.onSelectTask = onSelectTask;
         this.onToggleComplete = onToggleComplete;
         this.onAddTask = onAddTask;
@@ -111,6 +106,19 @@ public class TaskListPanel extends JPanel {
         add(scroll, BorderLayout.CENTER);
 
         renderVisibleTasks();
+    }
+
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        if (DashboardViewModel.ERROR_CHANGED.equals(evt.getPropertyName())) {
+            String msg = viewModel.getErrorMessage();
+            if (msg != null && !msg.isBlank()) {
+                Toast.error(msg);
+            }
+        } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+            this.setTasks(viewModel.getTaskRows());
+        }
     }
 
     public void setTasks(List<TaskRowData> tasks) {

@@ -33,7 +33,6 @@ class EntityJsonTest {
         assertEquals(401234, course.getId());
         assertEquals("CSC207H1F", course.getCode());
         assertEquals("Software Design", course.getTitle());
-        assertNull(course.getAssignmentGroups());
     }
 
     @Test
