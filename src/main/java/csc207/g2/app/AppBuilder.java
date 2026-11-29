@@ -33,6 +33,7 @@ import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.entities.TaskFilter;
+import csc207.g2.framework.dashboard.HomePanel;
 
 import java.time.LocalDateTime;
 import javax.swing.JFrame;
@@ -142,6 +143,7 @@ public class AppBuilder {
                 () -> openAddTaskDialog(initialCourses)
         );
 
+        HomePanel homePanel = new HomePanel(taskListPanel::getTasks, () -> openAddTaskDialog(initialCourses), this::openTaskFromHome);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 this::applyFilter,
@@ -150,7 +152,8 @@ public class AppBuilder {
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
-                settingsPanel
+                settingsPanel,
+                homePanel
         );
 
         PreviewDataSeeder.seed(dashboardViewModel, taskListPanel, courseSummaryPanel, initialCourses);
@@ -172,6 +175,12 @@ public class AppBuilder {
                 case COURSE -> t.courseCode() != null && t.courseCode().equals(filter.courseCode());
             };
         });
+    }
+
+    private void openTaskFromHome(TaskRowData task) {
+        dashboardView.openTasks();
+        taskListPanel.selectTask(task.id());
+        onTaskSelected(task);
     }
 
     public JFrame build() {
