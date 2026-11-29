@@ -1,6 +1,8 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.components.UiBadge;
@@ -16,6 +18,7 @@ import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -23,7 +26,6 @@ import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.GridLayout;
 import java.net.URI;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -32,24 +34,6 @@ import java.util.function.Consumer;
  * Right-hand detail pane displaying either a Canvas assignment or a custom task.
  */
 public class TaskDetailPanel extends JPanel {
-
-    public record TaskDetailData(String id,
-                                 boolean isCanvasAssignment,
-                                 String title,
-                                 String courseCode,
-                                 LocalDateTime dueAt,
-                                 Double pointsPossible,
-                                 double weightPercent,
-                                 boolean submitted,
-                                 boolean completed,
-                                 String descriptionOrNotes,
-                                 String htmlUrl) {
-
-        public TaskDetailData withCompleted(boolean newCompleted) {
-            return new TaskDetailData(id, isCanvasAssignment, title, courseCode, dueAt,
-                    pointsPossible, weightPercent, submitted, newCompleted, descriptionOrNotes, htmlUrl);
-        }
-    }
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final String EMPTY = "empty";
@@ -65,9 +49,19 @@ public class TaskDetailPanel extends JPanel {
 
     private TaskDetailData currentTask;
 
-    public TaskDetailPanel(BiConsumer<TaskDetailData, Boolean> onToggleComplete,
+    public TaskDetailPanel(DashboardViewModel viewModel,
+                           BiConsumer<TaskDetailData, Boolean> onToggleComplete,
                            Consumer<TaskDetailData> onDeleteTask) {
         setLayout(rootCards);
+        viewModel.addPropertyChangeListener(event -> {
+            if (DashboardViewModel.STATE_CHANGED.equals(event.getPropertyName())) {
+                if (SwingUtilities.isEventDispatchThread()) {
+                    refresh(viewModel);
+                } else {
+                    SwingUtilities.invokeLater(() -> refresh(viewModel));
+                }
+            }
+        });
 
         add(buildEmptyState(), EMPTY);
         add(contentWrapper, CONTENT);
@@ -76,6 +70,18 @@ public class TaskDetailPanel extends JPanel {
         this.onDeleteTask = onDeleteTask;
 
         clearSelection();
+    }
+
+    /** Redraws the selected task from the latest rows, or clears the pane if it is gone. */
+    private void refresh(DashboardViewModel viewModel) {
+        if (currentTask == null) {
+            return;
+        }
+        setTask(viewModel.getTaskRows().stream()
+                .filter(row -> row.id().equals(currentTask.id()))
+                .findFirst()
+                .map(TaskDetailData::from)
+                .orElse(null));
     }
 
     public void clearSelection() {
@@ -252,15 +258,12 @@ public class TaskDetailPanel extends JPanel {
             bar.add(openCanvasBtn, BorderLayout.WEST);
         } else {
             JButton deleteBtn = new JButton("Delete Task");
-            deleteBtn.putClientProperty(FlatClientProperties.STYLE,
-                    "foreground: $Component.error.focusedBorderColor;"
-                            + "borderColor: $Component.error.focusedBorderColor");
+            deleteBtn.putClientProperty(FlatClientProperties.STYLE_CLASS, "danger");
             deleteBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             deleteBtn.addActionListener(e -> {
                 if (onDeleteTask != null) {
                     onDeleteTask.accept(task);
                 }
-                clearSelection();
             });
             bar.add(deleteBtn, BorderLayout.WEST);
         }
@@ -272,11 +275,8 @@ public class TaskDetailPanel extends JPanel {
             if (currentTask == null) {
                 return;
             }
-            boolean nextState = !currentTask.completed();
-            TaskDetailData updated = currentTask.withCompleted(nextState);
-            setTask(updated);
             if (onToggleComplete != null) {
-                onToggleComplete.accept(updated, nextState);
+                onToggleComplete.accept(currentTask, !currentTask.completed());
             }
         });
         bar.add(toggleCompleteBtn, BorderLayout.EAST);
@@ -305,6 +305,7 @@ public class TaskDetailPanel extends JPanel {
             return "";
         }
         String text = html
+                .replaceAll("(?is)<(script|style)[^>]*>.*?</\1>", "")
                 .replaceAll("(?i)<br\\s*/?>", "\n")
                 .replaceAll("(?i)</p>", "\n\n")
                 .replaceAll("(?i)</div>", "\n")

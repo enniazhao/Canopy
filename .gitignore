@@ -43,3 +43,8 @@ run/config.json
 
 ### Local credentials ###
 /config.json
+
+### Local task data ###
+tasks.json
+tasks-unreadable-*.json
+.tasks-*.tmp

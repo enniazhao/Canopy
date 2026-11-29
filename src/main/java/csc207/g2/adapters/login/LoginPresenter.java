@@ -1,6 +1,8 @@
 package csc207.g2.adapters.login;
 
 import csc207.g2.adapters.ViewManagerModel;
+import csc207.g2.adapters.settings.SettingsState;
+import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.login.LoginOutputData;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +15,7 @@ public class LoginPresenter implements LoginOutputBoundary {
 
     private final LoginViewModel loginViewModel;
     private final ViewManagerModel viewManagerModel;
+    private final SettingsViewModel settingsViewModel;
 
     @Override
     public void prepareSuccessView(LoginOutputData outputData) {
@@ -20,6 +23,8 @@ public class LoginPresenter implements LoginOutputBoundary {
         state.setErrorMessage(null);
         state.setLoggedIn(true);
         loginViewModel.firePropertyChange();
+        settingsViewModel.update(new SettingsState(outputData.canvasDomain(), outputData.canvasToken(),
+                "Connected to " + outputData.canvasDomain(), null));
 
         // go to the dashboard page
         viewManagerModel.setState("dashboard");

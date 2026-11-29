@@ -1,4 +1,4 @@
-package csc207.g2.entities;
+package csc207.g2.adapters.dashboard;
 
 public record TaskFilter(Kind kind, String courseCode) {
 

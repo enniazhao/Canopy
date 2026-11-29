@@ -52,6 +52,13 @@ public final class Theme {
                         + " borderColor: $Button.default.background;"
                         + " hoverBackground: $Button.default.hoverBackground;"
                         + " pressedBackground: $Button.default.pressedBackground;"
+                        + " font: $semibold.font"),
+                // Style class for destructive actions: solid red, readable in light and dark mode.
+                Map.entry("[style]Button.danger", "background: #C0392B;"
+                        + " foreground: #FFFFFF;"
+                        + " borderColor: #C0392B;"
+                        + " hoverBackground: #A93226;"
+                        + " pressedBackground: #922B21;"
                         + " font: $semibold.font")
         ));
 

@@ -1,8 +1,8 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import csc207.g2.entities.TaskFilter;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.adapters.dashboard.TaskFilter;
+import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.ThemeToggle;
 
@@ -89,6 +89,11 @@ public class SidebarPanel extends JPanel {
 
     /** Replaces the course buttons. "Personal Tasks" always stays last. */
     public void setCourses(List<String> codes) {
+        // Task changes also notify the sidebar; rebuilding then would lose the selected course.
+        if (courseList.getComponentCount() > 0
+                && codes.equals(courseButtons.stream().map(JToggleButton::getText).toList())) {
+            return;
+        }
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
         }

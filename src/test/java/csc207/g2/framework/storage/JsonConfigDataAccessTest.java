@@ -46,11 +46,11 @@ class JsonConfigDataAccessTest {
         Configuration candidate = new Configuration();
         candidate.setCanvasDomain("https://canvas.example");
         candidate.setApiKey("saved-token");
-        assertTrue(store.saveConfig(candidate, true));
+        assertTrue(store.saveConfig(candidate));
         assertSame(candidate, store.loadConfig());
         assertEquals(candidate, new JsonConfigDataAccess(configFile).loadConfig());
 
-        store.clearConfig(true);
+        store.clearConfig();
         Configuration cleared = store.loadConfig();
         assertNull(cleared.getApiKey());
         assertNull(cleared.getCanvasDomain());
@@ -64,7 +64,7 @@ class JsonConfigDataAccessTest {
         Configuration cached = store.loadConfig();
         Files.createDirectory(configFile);
 
-        assertFalse(store.saveConfig("https://canvas.example", "unsaved-token", true));
+        assertFalse(store.saveConfig("https://canvas.example", "unsaved-token"));
         assertSame(cached, store.loadConfig());
     }
 
