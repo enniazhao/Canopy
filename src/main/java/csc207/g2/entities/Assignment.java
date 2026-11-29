@@ -21,6 +21,21 @@ public class Assignment {
     private String htmlUrl;
     @SerializedName("course_id")
     private int courseId;
-    private boolean submitted;
     private float groupWeight;
+    private SubmissionState submissionState;
+    /** When the student handed it in (ISO-8601 UTC), or null if they never did. */
+    private String submittedAt;
+
+    public boolean isSubmitted() {
+        if (submissionState == null) {
+            return false;
+        }
+        return switch (submissionState) {
+            case SUBMITTED, PENDING_REVIEW -> true;
+            // Canvas also marks work "graded" when an instructor enters a mark with nothing handed in
+            // (a zero for missing work, an excusal, an on-paper test), so only count it with a hand-in time.
+            case GRADED -> submittedAt != null;
+            case UNSUBMITTED, DELETED -> false;
+        };
+    }
 }

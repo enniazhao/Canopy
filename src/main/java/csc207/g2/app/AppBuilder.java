@@ -7,6 +7,7 @@ import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
+import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.Configuration;
 import csc207.g2.framework.canvas.CanvasDataAccess;
 import csc207.g2.framework.components.Toast;
@@ -38,6 +39,7 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Composition root for Canopy.
@@ -87,8 +89,9 @@ public class AppBuilder {
     }
 
     public AppBuilder addSyncUseCase() {
+
         SyncCoursesOutputBoundary syncPresenter = new SyncPresenter(dashboardViewModel);
-        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter);
+        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter, canvasDataAccess);
         this.syncController = new SyncController(syncInteractor);
         return this;
     }
@@ -128,6 +131,7 @@ public class AppBuilder {
                 task -> Toast.info("Deleted: " + task.title())
         );
         taskListPanel = new TaskListPanel(
+                dashboardViewModel,
                 this::onTaskSelected,
                 (task, completed) -> Toast.info((completed ? "Completed: " : "Reopened: ") + task.title()),
                 () -> openAddTaskDialog(initialCourses)
@@ -237,7 +241,7 @@ public class AppBuilder {
         return Optional.of(saved);
     }
 
-    private void onTaskSelected(TaskListPanel.TaskRowData selected) {
+    private void onTaskSelected(TaskRowData selected) {
         boolean isCanvasTask = selected.courseCode() != null;
         taskDetailPanel.setTask(new TaskDetailPanel.TaskDetailData(
                 selected.id(),
