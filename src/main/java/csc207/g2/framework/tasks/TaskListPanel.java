@@ -4,7 +4,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.framework.components.ScrollableStackPanel;
-import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.components.UiBadge;
 
 import javax.swing.BorderFactory;
@@ -109,12 +108,8 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (DashboardViewModel.ERROR_CHANGED.equals(evt.getPropertyName())) {
-            String msg = viewModel.getErrorMessage();
-            if (msg != null && !msg.isBlank()) {
-                Toast.error(msg);
-            }
-        } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+        // Errors are shown by DashboardView, so only state changes matter here.
+        if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
             this.setTasks(viewModel.getTaskRows());
         }
     }
@@ -273,10 +268,14 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     }
 
     private JPanel buildRowBody(TaskRowData task) {
-        String safeTitle = UiBadge.escapeHtml(task.title());
-        JLabel titleLabel = new JLabel(task.completed()
-                ? "<html><s>" + safeTitle + "</s></html>"
-                : safeTitle);
+        JLabel titleLabel = new JLabel();
+        if (task.completed()) {
+            titleLabel.setText("<html><s>" + UiBadge.escapeHtml(task.title()) + "</s></html>");
+        } else {
+            // Show the title exactly as typed, even if it looks like HTML.
+            titleLabel.putClientProperty("html.disable", Boolean.TRUE);
+            titleLabel.setText(task.title());
+        }
         titleLabel.putClientProperty(FlatClientProperties.STYLE,
                 task.completed() ? MUTED : "font: $semibold.font");
 

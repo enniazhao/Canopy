@@ -22,7 +22,7 @@ import java.awt.Dimension;
 import java.util.function.BiConsumer;
 
 /**
- * Settings screen for managing the Canvas connection and logout[cite: 5].
+ * Settings screen for managing the Canvas connection and logout.
  */
 public class SettingsPanel extends JPanel {
 
@@ -33,8 +33,8 @@ public class SettingsPanel extends JPanel {
     private final JPasswordField apiKeyField = new JPasswordField(26);
 
     /**
-     * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked[cite: 5]
-     * @param onLogout called when "Log Out" is clicked[cite: 5]
+     * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked
+     * @param onLogout called when "Log Out" is clicked
      */
     public SettingsPanel(BiConsumer<String, String> onSave, Runnable onLogout) {
         super(new BorderLayout());
@@ -55,7 +55,7 @@ public class SettingsPanel extends JPanel {
         setConnectionInfo("", "");
     }
 
-    /** Populates the current Canvas domain and masked token preview[cite: 5]. */
+    /** Populates the current Canvas domain and masked token preview. */
     public void setConnectionInfo(String canvasDomain, String apiKey) {
         String safeDomain = canvasDomain != null ? canvasDomain.strip() : "";
         String safeKey = apiKey != null ? apiKey.strip() : "";
@@ -155,7 +155,7 @@ public class SettingsPanel extends JPanel {
         JLabel heading = new JLabel("Account");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
 
-        JLabel desc = new JLabel("Clear saved credentials from config.json and return to login[cite: 5].");
+        JLabel desc = new JLabel("Clear saved credentials from config.json and return to login.");
         desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
