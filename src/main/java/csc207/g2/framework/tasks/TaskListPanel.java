@@ -127,6 +127,11 @@ public class TaskListPanel extends JPanel {
         return List.copyOf(allTasks);
     }
 
+    public void selectTask(String id) {
+        selectedTaskId = id;
+        renderVisibleTasks();
+    }
+
     private JPanel buildToolbar() {
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search assignments...");
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);

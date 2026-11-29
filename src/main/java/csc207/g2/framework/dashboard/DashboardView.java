@@ -103,6 +103,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         return new SplitPane(list, detail, 0.44, 460);
     }
 
+    public void openTasks() {
+        sidebar.selectTodo();
+    }
+
     private void resizeSidebar() {
         int available = getWidth() - CONTENT_MIN;
         int w = Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.min((int) (getWidth() * 0.22), available)));

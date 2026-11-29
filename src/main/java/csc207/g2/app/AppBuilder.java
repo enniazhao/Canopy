@@ -134,7 +134,7 @@ public class AppBuilder {
                 () -> openAddTaskDialog(initialCourses)
         );
 
-        HomePanel homePanel = new HomePanel(taskListPanel::getTasks, () -> openAddTaskDialog(initialCourses));
+        HomePanel homePanel = new HomePanel(taskListPanel::getTasks, () -> openAddTaskDialog(initialCourses), this::openTaskFromHome);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 this::applyFilter,
@@ -166,6 +166,12 @@ public class AppBuilder {
                 case COURSE -> t.courseCode() != null && t.courseCode().equals(filter.courseCode());
             };
         });
+    }
+
+    private void openTaskFromHome(TaskListPanel.TaskRowData task) {
+        dashboardView.openTasks();
+        taskListPanel.selectTask(task.id());
+        onTaskSelected(task);
     }
 
     public JFrame build() {

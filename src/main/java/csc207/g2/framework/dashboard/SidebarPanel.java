@@ -115,6 +115,11 @@ public class SidebarPanel extends JPanel {
         }
     }
 
+    public void selectTodo() {
+        todoButton.setSelected(true);
+        onFilter.accept(TaskFilter.of(Kind.TODO));
+    }
+
     public void setCounts(Map<Kind, Integer> values) {
         values.forEach((kind, n) -> {
             JLabel label = counts.get(kind);
