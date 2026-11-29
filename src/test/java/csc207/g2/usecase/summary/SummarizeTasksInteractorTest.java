@@ -30,7 +30,7 @@ class SummarizeTasksInteractorTest {
 
         new SummarizeTasksInteractor(result::set, CLOCK).execute(new SummarizeTasksInputData(tasks, courses));
 
-        assertEquals(new TaskCountsData(5, 1, 1, 1), result.get().counts());
+        assertEquals(new TaskCountsData(3, 5, 1, 1, 2), result.get().counts());
         assertEquals(new CourseProgressData("CSC207", "Software Design", 1, 3,
                 List.of(new CourseProgressData.Group("Labs", 10, 3))), result.get().courses().get(0));
     }

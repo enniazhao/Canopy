@@ -8,10 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Counts tasks and works out each course's progress. Submitted or checked-off tasks are neither upcoming
- * nor overdue.
- */
+/** Counts tasks and works out each course's progress. A task counts as done once submitted or checked off. */
 @RequiredArgsConstructor
 public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
 
@@ -29,10 +26,14 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
         int upcoming = 0;
         int overdue = 0;
         int completed = 0;
+        int todo = 0;
         for (TaskSnapshot task : tasks) {
-            if (task.completed()) {
+            if (task.completed() || task.submitted()) {
                 completed++;
-            } else if (!task.submitted() && task.dueAt() != null) {
+                continue;
+            }
+            todo++;
+            if (task.dueAt() != null) {
                 if (task.dueAt().isBefore(now)) {
                     overdue++;
                 } else {
@@ -40,7 +41,7 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
                 }
             }
         }
-        return new TaskCountsData(tasks.size(), upcoming, overdue, completed);
+        return new TaskCountsData(todo, tasks.size(), upcoming, overdue, completed);
     }
 
     private static List<CourseProgressData> progress(List<CourseGroups> courses, List<TaskSnapshot> tasks) {
