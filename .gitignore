@@ -40,3 +40,6 @@ build/
 
 run/
 run/config.json
+
+### Local credentials ###
+/config.json
