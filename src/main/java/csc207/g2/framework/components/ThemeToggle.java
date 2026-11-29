@@ -15,11 +15,15 @@ import java.awt.RenderingHints;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
+import java.awt.geom.RoundRectangle2D;
 
 /**
  * Pill-shaped light/dark mode switch with an animated sun and moon knob.
  */
 public class ThemeToggle extends JToggleButton {
+
+    private static final int TRACK_WIDTH = 52;
+    private static final int TRACK_HEIGHT = 26;
 
     private float progress;
     private final Timer animator;
@@ -28,9 +32,9 @@ public class ThemeToggle extends JToggleButton {
         setSelected(Theme.isDark());
         this.progress = isSelected() ? 1f : 0f;
 
-        setPreferredSize(new Dimension(52, 26));
-        setMinimumSize(new Dimension(52, 26));
-        setMaximumSize(new Dimension(52, 26));
+        setPreferredSize(new Dimension(TRACK_WIDTH, TRACK_HEIGHT));
+        setMinimumSize(new Dimension(TRACK_WIDTH, TRACK_HEIGHT));
+        setMaximumSize(new Dimension(TRACK_WIDTH, TRACK_HEIGHT));
         setContentAreaFilled(false);
         setBorderPainted(false);
         setFocusPainted(false);
@@ -71,8 +75,11 @@ public class ThemeToggle extends JToggleButton {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
-        int w = getWidth();
-        int h = getHeight();
+        // Layouts may stretch the button, so keep the pill at its own size, centred, with room for its outline.
+        float w = Math.min(getWidth(), TRACK_WIDTH) - 1f;
+        float h = Math.min(getHeight(), TRACK_HEIGHT) - 1f;
+        g2.translate((getWidth() - w) / 2.0, (getHeight() - h) / 2.0);
+        RoundRectangle2D track = new RoundRectangle2D.Float(0, 0, w, h, h, h);
 
         Color lightTrack = UIManager.getColor("TextField.background");
         if (lightTrack == null) lightTrack = new Color(0xE9ECEF);
@@ -80,19 +87,19 @@ public class ThemeToggle extends JToggleButton {
         if (darkTrack == null) darkTrack = Color.decode(Theme.ACCENT_COLOR);
 
         g2.setColor(blend(lightTrack, darkTrack, progress));
-        g2.fillRoundRect(0, 0, w, h, h, h);
+        g2.fill(track);
 
         if (progress < 1f) {
             Color border = UIManager.getColor("Component.borderColor");
             if (border != null) {
                 g2.setColor(new Color(border.getRed(), border.getGreen(), border.getBlue(),
-                        Math.round(255 * (1f - progress))));
-                g2.drawRoundRect(0, 0, w - 1, h - 1, h, h);
+                        Math.round(border.getAlpha() * (1f - progress))));
+                g2.draw(track);
             }
         }
 
         int pad = 3;
-        int knobSize = h - pad * 2;
+        float knobSize = h - pad * 2;
         float knobX = pad + progress * (w - knobSize - pad * 2);
 
         Color lightKnob = Color.decode(Theme.ACCENT_COLOR);

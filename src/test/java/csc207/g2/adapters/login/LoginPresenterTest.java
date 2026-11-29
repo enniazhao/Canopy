@@ -1,6 +1,7 @@
 package csc207.g2.adapters.login;
 
 import csc207.g2.adapters.ViewManagerModel;
+import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.usecase.login.LoginOutputData;
 import org.junit.jupiter.api.Test;
 
@@ -22,8 +23,8 @@ class LoginPresenterTest {
         List<String> navigatedViews = new ArrayList<>();
         viewManagerModel.addPropertyChangeListener(evt -> navigatedViews.add((String) evt.getNewValue()));
 
-        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel);
-        presenter.prepareSuccessView(new LoginOutputData(true));
+        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel, new SettingsViewModel());
+        presenter.prepareSuccessView(new LoginOutputData(true, "https://canvas.example", "token"));
 
         assertTrue(loginViewModel.getState().isLoggedIn());
         assertNull(loginViewModel.getState().getErrorMessage());
@@ -38,7 +39,7 @@ class LoginPresenterTest {
         List<String> navigatedViews = new ArrayList<>();
         viewManagerModel.addPropertyChangeListener(evt -> navigatedViews.add((String) evt.getNewValue()));
 
-        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        LoginPresenter presenter = new LoginPresenter(loginViewModel, viewManagerModel, new SettingsViewModel());
         presenter.prepareFailView(null);
 
         assertFalse(loginViewModel.getState().isLoggedIn());

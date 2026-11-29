@@ -1,15 +1,10 @@
 package csc207.g2.usecase.login;
 
-import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
-import csc207.g2.entities.Course;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -62,8 +57,7 @@ class LoginInteractorTest {
         assertEquals("https://canvas.example", candidate.getCanvasDomain());
         assertEquals("valid-token", candidate.getApiKey());
         assertSame(candidate, config.loadConfig());
-        assertTrue(config.silent);
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
@@ -137,7 +131,7 @@ class LoginInteractorTest {
 
         assertEquals(saved, canvas.validatedCandidate);
         assertNull(config.saveAttempt);
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
@@ -154,12 +148,11 @@ class LoginInteractorTest {
         assertEquals("https://canvas.example", canvas.validatedCandidate.getCanvasDomain());
         assertEquals("valid-token", canvas.validatedCandidate.getApiKey());
         assertSame(canvas.validatedCandidate, config.saveAttempt);
-        assertTrue(config.silent);
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
-    private static final class FakeCanvasDataAccess implements CanvasDataAccessInterface {
+    private static final class FakeCanvasDataAccess implements CredentialsValidatorInterface {
         private boolean valid;
         private Configuration validatedCandidate;
 
@@ -168,21 +161,10 @@ class LoginInteractorTest {
             validatedCandidate = candidate;
             return valid;
         }
-
-        @Override
-        public List<Course> getCourses() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public List<AssignmentGroup> getAssignmentGroups(int id) {
-            throw new UnsupportedOperationException();
-        }
     }
 
-    private static final class FakeConfigDataAccess implements ConfigDataAccessInterface {
+    private static final class FakeConfigDataAccess implements LoginDataAccessInterface {
         private boolean saveSucceeds = true;
-        private boolean silent;
         private Configuration savedConfig = new Configuration();
         private Configuration saveAttempt;
 
@@ -192,18 +174,12 @@ class LoginInteractorTest {
         }
 
         @Override
-        public boolean saveConfig(Configuration candidate, boolean silent) {
+        public boolean saveConfig(Configuration candidate) {
             saveAttempt = candidate;
-            this.silent = silent;
             if (saveSucceeds) {
                 savedConfig = candidate;
             }
             return saveSucceeds;
-        }
-
-        @Override
-        public void clearConfig(boolean silent) {
-            throw new UnsupportedOperationException();
         }
     }
 

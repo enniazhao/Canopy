@@ -2,9 +2,13 @@ package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.dashboard.TaskFilter;
+import csc207.g2.adapters.search.SearchTasksController;
+import csc207.g2.adapters.search.SortOption;
+import csc207.g2.adapters.search.TaskListState;
+import csc207.g2.adapters.search.TaskListViewModel;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.framework.components.ScrollableStackPanel;
-import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.components.UiBadge;
 
 import javax.swing.BorderFactory;
@@ -20,6 +24,7 @@ import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -39,37 +44,15 @@ import java.beans.PropertyChangeListener;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * Center-left task list view with live search, sorting, completion checkboxes,
  * due-date urgency indicators, and row selection.
  */
 public class TaskListPanel extends JPanel implements PropertyChangeListener {
-    public enum SortOption {
-        DUE_DATE("Due Date"),
-        WEIGHT("Weight"),
-        NAME("Name");
-
-        private final String label;
-
-        SortOption(String label) {
-            this.label = label;
-        }
-
-        @Override
-        public String toString() {
-            return label;
-        }
-    }
-
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("MMM d, h:mm a");
 
@@ -81,18 +64,22 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private final JComboBox<SortOption> sortBox = new JComboBox<>(SortOption.values());
     private final ScrollableStackPanel listContainer = new ScrollableStackPanel(12, 16, 16, 12);
 
-    private List<TaskRowData> allTasks = new ArrayList<>();
     private String selectedTaskId;
-    private Predicate<TaskRowData> viewFilter;
-    private DashboardViewModel viewModel;
+    private TaskFilter filter = TaskFilter.of(TaskFilter.Kind.TODO);
+    private final DashboardViewModel viewModel;
+    private final TaskListViewModel listViewModel;
+    private final SearchTasksController searchController;
 
     public TaskListPanel(DashboardViewModel viewModel,
+                         TaskListViewModel listViewModel,
+                         SearchTasksController searchController,
                          Consumer<TaskRowData> onSelectTask,
                          BiConsumer<TaskRowData, Boolean> onToggleComplete,
                          Runnable onAddTask) {
         super(new BorderLayout());
         this.viewModel = viewModel;
-        this.viewModel.addPropertyChangeListener(this);
+        this.listViewModel = listViewModel;
+        this.searchController = searchController;
         this.onSelectTask = onSelectTask;
         this.onToggleComplete = onToggleComplete;
         this.onAddTask = onAddTask;
@@ -105,39 +92,38 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         add(scroll, BorderLayout.CENTER);
 
-        renderVisibleTasks();
+        viewModel.addPropertyChangeListener(this);
+        listViewModel.addPropertyChangeListener(event -> render(listViewModel.getState()));
+        search();
     }
-
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
-        if (DashboardViewModel.ERROR_CHANGED.equals(evt.getPropertyName())) {
-            String msg = viewModel.getErrorMessage();
-            if (msg != null && !msg.isBlank()) {
-                Toast.error(msg);
-            }
-        } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
-            this.setTasks(viewModel.getTaskRows());
+        // Use cases report from background threads; Swing may only be updated on the event dispatch thread.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> propertyChange(evt));
+            return;
+        }
+        // Errors are shown by DashboardView, so only state changes matter here.
+        if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+            search();
         }
     }
 
-    public void setTasks(List<TaskRowData> tasks) {
-        this.allTasks = tasks != null ? new ArrayList<>(tasks) : new ArrayList<>();
-        renderVisibleTasks();
+    /** Asks for the tasks matching the search box, in the chosen order. The list redraws with the answer. */
+    private void search() {
+        searchController.execute(searchField.getText(), (SortOption) sortBox.getSelectedItem(), filter);
     }
 
-    public void setViewFilter(Predicate<TaskRowData> filter) {
-        this.viewFilter = filter;
-        renderVisibleTasks();
-    }
-
-    public List<TaskRowData> getTasks() {
-        return List.copyOf(allTasks);
+    /** Shows the tasks belonging to the chosen sidebar filter. */
+    public void setViewFilter(TaskFilter filter) {
+        this.filter = filter;
+        search();
     }
 
     public void selectTask(String id) {
         selectedTaskId = id;
-        renderVisibleTasks();
+        search();
     }
 
     private JPanel buildToolbar() {
@@ -145,17 +131,17 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(DocumentEvent e) { renderVisibleTasks(); }
+            public void insertUpdate(DocumentEvent e) { search(); }
 
             @Override
-            public void removeUpdate(DocumentEvent e) { renderVisibleTasks(); }
+            public void removeUpdate(DocumentEvent e) { search(); }
 
             @Override
-            public void changedUpdate(DocumentEvent e) { renderVisibleTasks(); }
+            public void changedUpdate(DocumentEvent e) { search(); }
         });
 
         sortBox.setToolTipText("Sort tasks by");
-        sortBox.addActionListener(e -> renderVisibleTasks());
+        sortBox.addActionListener(e -> search());
 
         JButton addButton = new JButton("Add Task");
         addButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
@@ -178,26 +164,17 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         return header;
     }
 
-    private void renderVisibleTasks() {
+    private void render(TaskListState state) {
         listContainer.removeAll();
 
-        String query = searchField.getText().strip().toLowerCase(Locale.ROOT);
-        SortOption sort = (SortOption) sortBox.getSelectedItem();
-
-        List<TaskRowData> filtered = allTasks.stream()
-                .filter(t -> viewFilter == null || viewFilter.test(t))
-                .filter(t -> matchesQuery(t, query))
-                .sorted(comparatorFor(sort != null ? sort : SortOption.DUE_DATE))
-                .toList();
-
-        if (filtered.isEmpty()) {
-            listContainer.add(buildEmptyState(!query.isEmpty()));
+        if (state.rows().isEmpty()) {
+            listContainer.add(buildEmptyState(state.query()));
         } else {
-            for (int i = 0; i < filtered.size(); i++) {
+            for (int i = 0; i < state.rows().size(); i++) {
                 if (i > 0) {
                     listContainer.add(Box.createVerticalStrut(6));
                 }
-                listContainer.add(buildTaskRow(filtered.get(i)));
+                listContainer.add(buildTaskRow(state.rows().get(i)));
             }
         }
 
@@ -205,13 +182,13 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         listContainer.repaint();
     }
 
-    private JPanel buildEmptyState(boolean hasSearch) {
+    private JPanel buildEmptyState(String query) {
         JPanel empty = new JPanel(new BorderLayout());
         empty.setOpaque(false);
         empty.setBorder(BorderFactory.createEmptyBorder(48, 20, 48, 20));
 
-        String msg = hasSearch
-                ? "No assignments match \"" + searchField.getText().strip() + "\"."
+        String msg = !query.isEmpty()
+                ? "No assignments match \"" + query + "\"."
                 : "No tasks in this view. Click \"Add Task\" to create one.";
         JLabel label = new JLabel(msg, SwingConstants.CENTER);
         label.putClientProperty(FlatClientProperties.STYLE, MUTED);
@@ -258,7 +235,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
                 if (onSelectTask != null) {
                     onSelectTask.accept(task);
                 }
-                renderVisibleTasks();
+                search();
             }
         });
 
@@ -273,27 +250,23 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         checkbox.setFocusable(false);
         checkbox.setVerticalAlignment(SwingConstants.TOP);
         checkbox.addActionListener(e -> {
-            boolean checked = checkbox.isSelected();
-            TaskRowData updated = task.withCompleted(checked);
-            for (int i = 0; i < allTasks.size(); i++) {
-                if (Objects.equals(allTasks.get(i).id(), task.id())) {
-                    allTasks.set(i, updated);
-                    break;
-                }
-            }
             if (onToggleComplete != null) {
-                onToggleComplete.accept(updated, checked);
+                // The row redraws from the view model once the change is saved.
+                onToggleComplete.accept(task, checkbox.isSelected());
             }
-            renderVisibleTasks();
         });
         return checkbox;
     }
 
     private JPanel buildRowBody(TaskRowData task) {
-        String safeTitle = UiBadge.escapeHtml(task.title());
-        JLabel titleLabel = new JLabel(task.completed()
-                ? "<html><s>" + safeTitle + "</s></html>"
-                : safeTitle);
+        JLabel titleLabel = new JLabel();
+        if (task.completed()) {
+            titleLabel.setText("<html><s>" + UiBadge.escapeHtml(task.title()) + "</s></html>");
+        } else {
+            // Show the title exactly as typed, even if it looks like HTML.
+            titleLabel.putClientProperty("html.disable", Boolean.TRUE);
+            titleLabel.setText(task.title());
+        }
         titleLabel.putClientProperty(FlatClientProperties.STYLE,
                 task.completed() ? MUTED : "font: $semibold.font");
 
@@ -349,23 +322,4 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         return dueLabel;
     }
 
-    private static boolean matchesQuery(TaskRowData task, String query) {
-        if (query.isEmpty()) return true;
-        String title = task.title() != null ? task.title().toLowerCase(Locale.ROOT) : "";
-        String course = task.courseCode() != null ? task.courseCode().toLowerCase(Locale.ROOT) : "personal";
-        return title.contains(query) || course.contains(query);
-    }
-
-    private static Comparator<TaskRowData> comparatorFor(SortOption option) {
-        return switch (option) {
-            case DUE_DATE -> Comparator.comparing(
-                    TaskRowData::dueAt,
-                    Comparator.nullsLast(Comparator.naturalOrder()));
-            case WEIGHT -> Comparator.comparingDouble(TaskRowData::weightPercent).reversed()
-                    .thenComparing(TaskRowData::title, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-            case NAME -> Comparator.comparing(
-                    TaskRowData::title,
-                    Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
-        };
-    }
 }

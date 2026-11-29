@@ -1,7 +1,13 @@
-package csc207.g2.entities;
+package csc207.g2.framework.canvas;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import csc207.g2.entities.Assignment;
+import csc207.g2.entities.AssignmentGroup;
+import csc207.g2.entities.Configuration;
+import csc207.g2.entities.Course;
+import csc207.g2.entities.CustomTask;
+import csc207.g2.entities.LocalTaskData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -13,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class EntityJsonTest {
+class CanvasJsonTest {
 
-    private final Gson gson = new Gson();
+    private final Gson gson = CanvasJson.builder().create();
 
     @Test
     void deserializesCourseFromCanvasJson() {

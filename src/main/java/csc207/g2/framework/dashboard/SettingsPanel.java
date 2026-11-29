@@ -1,8 +1,14 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.login.LoginController;
+import csc207.g2.adapters.logout.LogoutController;
+import csc207.g2.adapters.settings.SettingsState;
+import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.ScrollableStackPanel;
+import csc207.g2.framework.components.Toast;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -15,6 +21,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -22,7 +29,7 @@ import java.awt.Dimension;
 import java.util.function.BiConsumer;
 
 /**
- * Settings screen for managing the Canvas connection and logout[cite: 5].
+ * Settings screen for managing the Canvas connection and logout.
  */
 public class SettingsPanel extends JPanel {
 
@@ -31,20 +38,23 @@ public class SettingsPanel extends JPanel {
     private final JLabel currentConnectionLabel = new JLabel();
     private final JTextField domainField = new JTextField(26);
     private final JPasswordField apiKeyField = new JPasswordField(26);
+    private final JButton saveButton = new JButton("Save Changes");
+    private final JButton logoutButton = new JButton("Log Out");
 
     /**
-     * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked[cite: 5]
-     * @param onLogout called when "Log Out" is clicked[cite: 5]
+     * @param viewModel      the saved connection and the latest result
+     * @param saveController checks and saves new credentials
+     * @param logout         logs the user out
      */
-    public SettingsPanel(BiConsumer<String, String> onSave, Runnable onLogout) {
+    public SettingsPanel(SettingsViewModel viewModel, LoginController saveController, LogoutController logout) {
         super(new BorderLayout());
 
         add(buildHeader(), BorderLayout.NORTH);
 
         ScrollableStackPanel page = new ScrollableStackPanel(4, 24, 24, 24);
-        page.add(buildConnectionCard(onSave));
+        page.add(buildConnectionCard((domain, token) -> save(saveController, domain, token)));
         page.add(Box.createVerticalStrut(16));
-        page.add(buildAccountCard(onLogout));
+        page.add(buildAccountCard(logout::execute));
 
         JScrollPane scroll = new JScrollPane(page);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -53,10 +63,38 @@ public class SettingsPanel extends JPanel {
         add(scroll, BorderLayout.CENTER);
 
         setConnectionInfo("", "");
+        viewModel.addPropertyChangeListener(event -> {
+            SettingsState state = viewModel.getState();
+            if (SwingUtilities.isEventDispatchThread()) {
+                show(state);
+            } else {
+                SwingUtilities.invokeLater(() -> show(state));
+            }
+        });
     }
 
-    /** Populates the current Canvas domain and masked token preview[cite: 5]. */
-    public void setConnectionInfo(String canvasDomain, String apiKey) {
+    private void show(SettingsState state) {
+        if (state.error() != null) {
+            // Leave what the user typed in place so it can be corrected.
+            Toast.error(state.error());
+            return;
+        }
+        setConnectionInfo(state.canvasDomain(), state.apiKey());
+        if (state.notice() != null) {
+            Toast.success(state.notice());
+        }
+    }
+
+    private void save(LoginController saveController, String domain, String token) {
+        setSaving(true);
+        BackgroundTask.run(
+                () -> saveController.execute(domain, token),
+                () -> setSaving(false),
+                failure -> Toast.error("Couldn't save Canvas credentials: " + failure.getMessage()));
+    }
+
+    /** Populates the current Canvas domain and masked token preview. */
+    private void setConnectionInfo(String canvasDomain, String apiKey) {
         String safeDomain = canvasDomain != null ? canvasDomain.strip() : "";
         String safeKey = apiKey != null ? apiKey.strip() : "";
 
@@ -68,6 +106,13 @@ public class SettingsPanel extends JPanel {
         } else {
             currentConnectionLabel.setText("Connected to " + safeDomain + "  •  Token: " + maskToken(safeKey));
         }
+    }
+
+    /** Blocks saving and logging out while credentials are being checked. */
+    private void setSaving(boolean saving) {
+        saveButton.setEnabled(!saving);
+        saveButton.setText(saving ? "Saving..." : "Save Changes");
+        logoutButton.setEnabled(!saving);
     }
 
     private static String maskToken(String token) {
@@ -120,7 +165,6 @@ public class SettingsPanel extends JPanel {
         apiKeyField.setAlignmentX(Component.LEFT_ALIGNMENT);
         apiKeyField.setMaximumSize(new Dimension(440, apiKeyField.getPreferredSize().height));
 
-        JButton saveButton = new JButton("Save Changes");
         saveButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
         saveButton.setAlignmentX(Component.LEFT_ALIGNMENT);
         saveButton.addActionListener(e -> {
@@ -155,7 +199,7 @@ public class SettingsPanel extends JPanel {
         JLabel heading = new JLabel("Account");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
 
-        JLabel desc = new JLabel("Clear saved credentials from config.json and return to login[cite: 5].");
+        JLabel desc = new JLabel("Clear saved credentials from config.json and return to login.");
         desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
@@ -166,11 +210,7 @@ public class SettingsPanel extends JPanel {
         textStack.add(Box.createVerticalStrut(2));
         textStack.add(desc);
 
-        JButton logoutButton = new JButton("Log Out");
-        logoutButton.putClientProperty(FlatClientProperties.STYLE,
-                "foreground: $Component.error.focusedBorderColor;"
-                        + "borderColor: $Component.error.focusedBorderColor;"
-                        + "font: $semibold.font");
+        logoutButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "danger");
         logoutButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         logoutButton.addActionListener(e -> {
             if (onLogout != null) {

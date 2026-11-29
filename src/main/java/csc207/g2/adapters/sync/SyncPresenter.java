@@ -1,19 +1,25 @@
 package csc207.g2.adapters.sync;
 
+import csc207.g2.adapters.coursesummary.CourseOutline;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.tasks.CustomTaskRows;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Assignment;
-import csc207.g2.entities.AssignmentGroup;
-import csc207.g2.entities.Course;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
+import csc207.g2.usecase.sync.SyncedAssignment;
+import csc207.g2.usecase.sync.SyncedCourse;
+import csc207.g2.usecase.sync.SyncedGroup;
+import csc207.g2.usecase.tasks.CustomTaskData;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class SyncPresenter implements SyncCoursesOutputBoundary {
 
@@ -39,29 +45,54 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
     public void prepareSuccessView(SyncCoursesOutputData outputData) {
         dashboardViewModel.setSyncing(false);
 
-        dashboardViewModel.setCoursesAndCounts(outputData.courses().stream().map(Course::getCode).toList(), outputData.counts());
+        Map<String, Integer> courseIds = new LinkedHashMap<>();
+        for (SyncedCourse course : outputData.courses()) {
+            courseIds.putIfAbsent(course.code(), course.id());
+        }
+        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds);
+
         List<TaskRowData> taskRows = new ArrayList<>();
-        for (Course course : outputData.courses()) {
-            List<AssignmentGroup> groups = outputData.assignmentGroupsByCourseId().getOrDefault(course.getId(), List.of());
-            for (AssignmentGroup assignmentGroup : groups) {
-                if (assignmentGroup.getAssignments() == null) {
-                    continue;
-                }
-                for (Assignment assignment : assignmentGroup.getAssignments()) {
-                    System.out.println("Assignment: " + assignment.getName() + " | " + course.getCode());
-                    taskRows.add(new TaskRowData(
-                            String.valueOf(assignment.getId()),
-                            assignment.getName(),
-                            course.getFormattedCode(),
-                            toLocalDueDate(assignment.getDueDate()),
-                            0,
-                            false, // TODO(#25): read local completed state instead of defaulting to false
-                            assignment.isSubmitted()
-                    ));
-                }
+        List<CourseOutline> outlines = new ArrayList<>();
+        for (SyncedCourse course : outputData.courses()) {
+            if (!course.loaded()) {
+                continue; // there is nothing truthful to summarize
             }
+            List<CourseOutline.Group> outlineGroups = new ArrayList<>();
+            for (SyncedGroup group : course.groups()) {
+                List<String> taskIds = new ArrayList<>();
+                for (SyncedAssignment assignment : group.assignments()) {
+                    String id = String.valueOf(assignment.id());
+                    taskIds.add(id);
+                    taskRows.add(new TaskRowData(
+                            id,
+                            assignment.title(),
+                            course.code(),
+                            toLocalDueDate(assignment.dueAt()),
+                            group.weightPercent(),
+                            assignment.completed(),
+                            assignment.submitted(),
+                            true,
+                            assignment.description(),
+                            assignment.pointsPossible(),
+                            assignment.htmlUrl()));
+                }
+                outlineGroups.add(new CourseOutline.Group(group.name(), group.weightPercent(), taskIds));
+            }
+            outlines.add(new CourseOutline(course.code(), course.title(), outlineGroups));
+        }
+        dashboardViewModel.setCourseOutlines(outlines);
+        for (CustomTaskData task : outputData.customTasks()) {
+            taskRows.add(CustomTaskRows.toRow(task, courseIds));
         }
         dashboardViewModel.setTaskRows(taskRows);
+
+        String failed = outputData.courses().stream()
+                .filter(course -> !course.loaded())
+                .map(SyncedCourse::code)
+                .collect(Collectors.joining(", "));
+        if (!failed.isEmpty()) {
+            dashboardViewModel.setErrorMessage("Couldn't load assignments for " + failed);
+        }
     }
 
     @Override
