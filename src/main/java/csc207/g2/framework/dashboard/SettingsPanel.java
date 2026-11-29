@@ -31,6 +31,8 @@ public class SettingsPanel extends JPanel {
     private final JLabel currentConnectionLabel = new JLabel();
     private final JTextField domainField = new JTextField(26);
     private final JPasswordField apiKeyField = new JPasswordField(26);
+    private final JButton saveButton = new JButton("Save Changes");
+    private final JButton logoutButton = new JButton("Log Out");
 
     /**
      * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked
@@ -68,6 +70,13 @@ public class SettingsPanel extends JPanel {
         } else {
             currentConnectionLabel.setText("Connected to " + safeDomain + "  •  Token: " + maskToken(safeKey));
         }
+    }
+
+    /** Blocks saving and logging out while credentials are being checked. */
+    public void setSaving(boolean saving) {
+        saveButton.setEnabled(!saving);
+        saveButton.setText(saving ? "Saving..." : "Save Changes");
+        logoutButton.setEnabled(!saving);
     }
 
     private static String maskToken(String token) {
@@ -120,7 +129,6 @@ public class SettingsPanel extends JPanel {
         apiKeyField.setAlignmentX(Component.LEFT_ALIGNMENT);
         apiKeyField.setMaximumSize(new Dimension(440, apiKeyField.getPreferredSize().height));
 
-        JButton saveButton = new JButton("Save Changes");
         saveButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
         saveButton.setAlignmentX(Component.LEFT_ALIGNMENT);
         saveButton.addActionListener(e -> {
@@ -166,7 +174,6 @@ public class SettingsPanel extends JPanel {
         textStack.add(Box.createVerticalStrut(2));
         textStack.add(desc);
 
-        JButton logoutButton = new JButton("Log Out");
         logoutButton.putClientProperty(FlatClientProperties.STYLE,
                 "foreground: $Component.error.focusedBorderColor;"
                         + "borderColor: $Component.error.focusedBorderColor;"

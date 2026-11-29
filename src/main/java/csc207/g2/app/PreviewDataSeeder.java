@@ -28,11 +28,11 @@ final class PreviewDataSeeder {
         if (taskListPanel != null) {
             taskListPanel.setTasks(List.of(
                     new TaskRowData("1", "Lab 5: Clean Architecture UI", "CSC207",
-                            LocalDateTime.now().plusHours(6), 5, false, false),
+                            LocalDateTime.now().plusHours(6), 5, false, false, true),
                     new TaskRowData("2", "Problem Set 4", "MAT223",
-                            LocalDateTime.now().minusHours(3), 10, false, false),
+                            LocalDateTime.now().minusHours(3), 10, false, false, true),
                     new TaskRowData("3", "Personal Errand", null,
-                            LocalDateTime.now().plusDays(1), 0, false, false)
+                            LocalDateTime.now().plusDays(1), 0, false, false, false)
             ));
         }
 

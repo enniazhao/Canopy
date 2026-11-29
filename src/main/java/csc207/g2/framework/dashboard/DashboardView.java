@@ -7,6 +7,7 @@ import csc207.g2.framework.components.Toast;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
@@ -77,6 +78,11 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        // Use cases report from background threads; Swing may only be updated on the event dispatch thread.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> propertyChange(evt));
+            return;
+        }
         if (DashboardViewModel.ERROR_CHANGED.equals(evt.getPropertyName())) {
             String msg = viewModel.getErrorMessage();
             if (msg != null && !msg.isBlank()) {

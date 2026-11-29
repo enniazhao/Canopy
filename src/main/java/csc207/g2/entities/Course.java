@@ -17,6 +17,9 @@ public class Course {
     @SerializedName("name") private String title;
 
     public String getFormattedCode() {
+        if (code == null || code.isBlank()) {
+            return title == null || title.isBlank() ? "Course " + id : title;
+        }
         Matcher matcher = COURSE_CODE_REGEX.matcher(code);
         if (matcher.find()) {
             return matcher.group(1);

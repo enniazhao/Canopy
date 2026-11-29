@@ -30,19 +30,35 @@ public class SyncCoursesInteractor implements SyncCoursesInputBoundary {
         );
 
         List<Course> syncedCourses;
-        Map<Integer, List<AssignmentGroup>> assignmentGroupsByCourseId = new LinkedHashMap<>();
         try {
             syncedCourses = new ArrayList<>(canvasDataAccess.getCourses());
-            for (Course course : syncedCourses) {
-                assignmentGroupsByCourseId.put(course.getId(), canvasDataAccess.getAssignmentGroups(course.getId()));
-            }
         } catch (Exception e) {
-            // Catches Exception, not RuntimeException: CanvasDataAccess rethrows IOException via @SneakyThrows.
-            String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-            outputBoundary.prepareFailView("Couldn't sync with Canvas: " + reason);
+            outputBoundary.prepareFailView("Couldn't sync with Canvas: " + reason(e));
             return;
         }
 
-        outputBoundary.prepareSuccessView(new SyncCoursesOutputData(syncedCourses, assignmentGroupsByCourseId, counts));
+        Map<Integer, List<AssignmentGroup>> assignmentGroupsByCourseId = new LinkedHashMap<>();
+        List<Course> failedCourses = new ArrayList<>();
+        String failureReason = null;
+        for (Course course : syncedCourses) {
+            try {
+                assignmentGroupsByCourseId.put(course.getId(), canvasDataAccess.getAssignmentGroups(course.getId()));
+            } catch (Exception e) {
+                // One unreadable course must not hide the others.
+                failedCourses.add(course);
+                failureReason = reason(e);
+            }
+        }
+        if (!syncedCourses.isEmpty() && failedCourses.size() == syncedCourses.size()) {
+            outputBoundary.prepareFailView("Couldn't sync with Canvas: " + failureReason);
+            return;
+        }
+
+        outputBoundary.prepareSuccessView(
+                new SyncCoursesOutputData(syncedCourses, assignmentGroupsByCourseId, counts, failedCourses));
+    }
+
+    private static String reason(Exception e) {
+        return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
 }

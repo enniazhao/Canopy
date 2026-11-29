@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class SyncPresenter implements SyncCoursesOutputBoundary {
 
@@ -39,7 +40,9 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
     public void prepareSuccessView(SyncCoursesOutputData outputData) {
         dashboardViewModel.setSyncing(false);
 
-        dashboardViewModel.setCoursesAndCounts(outputData.courses().stream().map(Course::getCode).toList(), outputData.counts());
+        dashboardViewModel.setCoursesAndCounts(
+                outputData.courses().stream().map(Course::getFormattedCode).distinct().toList(),
+                outputData.counts());
         List<TaskRowData> taskRows = new ArrayList<>();
         for (Course course : outputData.courses()) {
             List<AssignmentGroup> groups = outputData.assignmentGroupsByCourseId().getOrDefault(course.getId(), List.of());
@@ -48,7 +51,6 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                     continue;
                 }
                 for (Assignment assignment : assignmentGroup.getAssignments()) {
-                    System.out.println("Assignment: " + assignment.getName() + " | " + course.getCode());
                     taskRows.add(new TaskRowData(
                             String.valueOf(assignment.getId()),
                             assignment.getName(),
@@ -56,12 +58,20 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                             toLocalDueDate(assignment.getDueDate()),
                             0,
                             false, // TODO(#25): read local completed state instead of defaulting to false
-                            assignment.isSubmitted()
+                            assignment.isSubmitted(),
+                            true
                     ));
                 }
             }
         }
         dashboardViewModel.setTaskRows(taskRows);
+
+        if (!outputData.failedCourses().isEmpty()) {
+            dashboardViewModel.setErrorMessage("Couldn't load assignments for "
+                    + outputData.failedCourses().stream()
+                    .map(Course::getFormattedCode)
+                    .collect(Collectors.joining(", ")));
+        }
     }
 
     @Override

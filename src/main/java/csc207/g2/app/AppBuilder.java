@@ -5,12 +5,15 @@ import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
+import csc207.g2.adapters.settings.SettingsPresenter;
+import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.Configuration;
 import csc207.g2.framework.canvas.CanvasDataAccess;
+import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
@@ -38,7 +41,6 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Composition root for Canopy.
@@ -68,6 +70,8 @@ public class AppBuilder {
     private SettingsPanel settingsPanel;
     private SyncController syncController;
     private LoginController loginController;
+    private LoginController settingsController;
+    private LoginView loginView;
     private Page currentPage;
 
     public AppBuilder() {
@@ -101,7 +105,7 @@ public class AppBuilder {
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         this.loginController = new LoginController(loginInteractor);
 
-        LoginView loginView = new LoginView(
+        loginView = new LoginView(
                 loginViewModel,
                 this.loginController,
                 () -> showPage(Page.DESIGN_SYSTEM)
@@ -139,7 +143,7 @@ public class AppBuilder {
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 filter -> System.out.println("Filter: " + filter),
-                () -> CompletableFuture.runAsync(syncController::onSyncClicked),
+                this::startSync,
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
                 taskDetailPanel,
@@ -153,11 +157,11 @@ public class AppBuilder {
     }
 
     public JFrame build() {
-        if (loginController != null) {
-            loginController.attemptAutoLogin();
-        }
         if (currentPage == null) {
             showPage(Page.LOGIN);
+        }
+        if (loginController != null) {
+            loginView.runInBackground(loginController::attemptAutoLogin);
         }
         return frame;
     }
@@ -178,8 +182,17 @@ public class AppBuilder {
     }
 
     private SettingsPanel buildSettingsPanel() {
+        SettingsViewModel settingsViewModel = new SettingsViewModel();
+        settingsController = new LoginController(new LoginInteractor(
+                new SettingsPresenter(settingsViewModel, dashboardViewModel), configDataAccess, canvasDataAccess));
+        settingsViewModel.addPropertyChangeListener(evt -> {
+            if (settingsViewModel.getState()) {
+                SwingUtilities.invokeLater(this::showSavedCredentials);
+            }
+        });
+
         SettingsPanel panel = new SettingsPanel(
-                (domain, apiKey) -> handleSaveCredentials(domain, apiKey, null),
+                this::handleSaveCredentials,
                 this::handleLogout
         );
         loadSavedConfig().ifPresent(cfg ->
@@ -188,23 +201,33 @@ public class AppBuilder {
         return panel;
     }
 
-    private void handleSaveCredentials(String domain, String apiKey, Runnable onSuccess) {
+    private void handleSaveCredentials(String domain, String apiKey) {
         if (domain.isBlank() || apiKey.isBlank()) {
             dashboardViewModel.setErrorMessage("Enter your Canvas URL and API key.");
             return;
         }
+        settingsPanel.setSaving(true);
+        BackgroundTask.run(
+                () -> settingsController.execute(domain, apiKey),
+                () -> settingsPanel.setSaving(false),
+                failure -> dashboardViewModel.setErrorMessage(
+                        "Couldn't save Canvas credentials: " + failure.getMessage()));
+    }
 
-        if (!configDataAccess.saveConfig(domain, apiKey)) {
-            dashboardViewModel.setErrorMessage("Couldn't save Canvas credentials.");
-            return;
-        }
-        if (settingsPanel != null) {
-            settingsPanel.setConnectionInfo(domain, apiKey);
-        }
+    private void showSavedCredentials() {
+        loadSavedConfig().ifPresent(cfg ->
+                settingsPanel.setConnectionInfo(cfg.getCanvasDomain(), cfg.getApiKey()));
         Toast.success("Saved Canvas credentials.");
-        if (onSuccess != null) {
-            onSuccess.run();
-        }
+    }
+
+    private void startSync() {
+        BackgroundTask.run(
+                syncController::onSyncClicked,
+                () -> { },
+                failure -> {
+                    dashboardViewModel.setSyncing(false);
+                    dashboardViewModel.setErrorMessage("Couldn't sync with Canvas: " + failure.getMessage());
+                });
     }
 
     private void handleLogout() {
@@ -225,22 +248,7 @@ public class AppBuilder {
     }
 
     private void onTaskSelected(TaskRowData selected) {
-        boolean isCanvasTask = selected.courseCode() != null;
-        taskDetailPanel.setTask(new TaskDetailData(
-                selected.id(),
-                isCanvasTask,
-                selected.title(),
-                selected.courseCode(),
-                selected.dueAt(),
-                isCanvasTask ? 100.0 : null,
-                selected.weightPercent(),
-                selected.submitted(),
-                selected.completed(),
-                isCanvasTask
-                        ? "<p>Complete the implementation and push your changes before the deadline.</p>"
-                        : "Personal task item.",
-                isCanvasTask ? "https://q.utoronto.ca" : null
-        ));
+        taskDetailPanel.setTask(TaskDetailData.from(selected));
     }
 
     private void openAddTaskDialog(List<String> courses) {

@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CanvasDataAccessTest {
@@ -81,7 +82,7 @@ class CanvasDataAccessTest {
         List<Course> courses = dataAccess.getCourses();
 
         assertEquals("GET", requestMethod.get());
-        assertEquals("/api/v1/courses", requestPath.get());
+        assertEquals("/api/v1/courses?per_page=100", requestPath.get());
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(2, courses.size());
 
@@ -160,7 +161,7 @@ class CanvasDataAccessTest {
 
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(
-                "/api/v1/courses/101/assignment_groups?include[]=assignments&include[]=submission",
+                "/api/v1/courses/101/assignment_groups?include[]=assignments&include[]=submission&per_page=100",
                 requestUri.get()
         );
         assertEquals(1, groups.size());
@@ -275,6 +276,44 @@ class CanvasDataAccessTest {
 
         assertFalse(dataAccess.validateCredentials(malformed));
         assertFalse(dataAccess.validateCredentials(blank));
+    }
+
+    @Test
+    void getCoursesFollowsEveryPageOnTheConfiguredHost() {
+        AtomicReference<String> secondPageAuth = new AtomicReference<>();
+        server.createContext("/api/v1/courses", exchange -> {
+            if (exchange.getRequestURI().getQuery().contains("page=2")) {
+                secondPageAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                sendJson(exchange, 200, "[{\"id\": 2, \"course_code\": \"MAT223\"}]");
+                return;
+            }
+            // A different host in the header must not receive the token.
+            exchange.getResponseHeaders().set("Link",
+                    "<https://elsewhere.invalid/api/v1/courses?page=2&per_page=100>; rel=\"next\"");
+            sendJson(exchange, 200, "[{\"id\": 1, \"course_code\": \"CSC207\"}]");
+        });
+
+        List<Course> courses = dataAccess.getCourses();
+
+        assertEquals(List.of(1, 2), courses.stream().map(Course::getId).toList());
+        assertEquals("Bearer secret-token", secondPageAuth.get());
+    }
+
+    @Test
+    void getCoursesSkipsDateRestrictedCourses() {
+        server.createContext("/api/v1/courses", exchange -> sendJson(exchange, 200,
+                "[{\"id\": 1, \"access_restricted_by_date\": true}, {\"id\": 2, \"course_code\": \"MAT223\"}]"));
+
+        assertEquals(List.of(2), dataAccess.getCourses().stream().map(Course::getId).toList());
+    }
+
+    @Test
+    void errorStatusIsReported() {
+        server.createContext("/api/v1/courses", exchange -> sendJson(exchange, 401, "{\"errors\": []}"));
+
+        CanvasRequestException failure = assertThrows(CanvasRequestException.class, dataAccess::getCourses);
+
+        assertEquals("Canvas returned HTTP 401", failure.getMessage());
     }
 
     private static void sendJson(com.sun.net.httpserver.HttpExchange exchange, int statusCode, String body)

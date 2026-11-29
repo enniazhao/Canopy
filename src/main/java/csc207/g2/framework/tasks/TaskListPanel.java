@@ -19,6 +19,7 @@ import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -108,6 +109,11 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        // Use cases report from background threads; Swing may only be updated on the event dispatch thread.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> propertyChange(evt));
+            return;
+        }
         // Errors are shown by DashboardView, so only state changes matter here.
         if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
             this.setTasks(viewModel.getTaskRows());
