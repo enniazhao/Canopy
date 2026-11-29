@@ -84,6 +84,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private List<TaskRowData> allTasks = new ArrayList<>();
     private String selectedTaskId;
     private Predicate<TaskRowData> viewFilter;
+    private DashboardViewModel viewModel;
 
     public TaskListPanel(DashboardViewModel viewModel,
                          Consumer<TaskRowData> onSelectTask,

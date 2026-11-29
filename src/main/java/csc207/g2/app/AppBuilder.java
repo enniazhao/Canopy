@@ -140,7 +140,7 @@ public class AppBuilder {
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 this::applyFilter,
-                syncController::onSyncClicked,
+                () -> CompletableFuture.runAsync(syncController::onSyncClicked),
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
                 taskDetailPanel,
