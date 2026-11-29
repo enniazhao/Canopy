@@ -1,15 +1,13 @@
 package csc207.g2.adapters.dashboard;
 
 import csc207.g2.adapters.coursesummary.CourseCardData;
-import csc207.g2.adapters.coursesummary.CourseCards;
 import csc207.g2.adapters.coursesummary.CourseOutline;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import lombok.Getter;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +15,7 @@ public class DashboardViewModel {
 
     public static final String STATE_CHANGED = "state";
     public static final String ERROR_CHANGED = "error";
+    public static final String SUMMARY_CHANGED = "summary";
 
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
@@ -26,7 +25,12 @@ public class DashboardViewModel {
     private List<TaskRowData> taskRows = List.of();
     @Getter
     private Map<String, Integer> courseIds = Map.of();
+    @Getter
     private List<CourseOutline> courseOutlines = List.of();
+    @Getter
+    private Map<Kind, Integer> counts = Map.of();
+    @Getter
+    private List<CourseCardData> courseCards = List.of();
     @Getter
     private boolean syncing = false;
     @Getter
@@ -50,19 +54,16 @@ public class DashboardViewModel {
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 
-    /** Counts of the current tasks, as of now. */
-    public Map<Kind, Integer> getCounts() {
-        return TaskCounts.of(taskRows, LocalDateTime.now());
-    }
-
     public void setCourseOutlines(List<CourseOutline> courseOutlines) {
         this.courseOutlines = courseOutlines;
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 
-    /** Course summary cards, reflecting which tasks are currently checked off. */
-    public List<CourseCardData> getCourseCards() {
-        return CourseCards.of(courseOutlines, taskRows);
+    /** Sets the sidebar counts and course cards worked out from the current tasks. */
+    public void setSummary(Map<Kind, Integer> counts, List<CourseCardData> courseCards) {
+        this.counts = counts;
+        this.courseCards = courseCards;
+        support.firePropertyChange(SUMMARY_CHANGED, null, this);
     }
 
     public void setTaskRows(List<TaskRowData> taskRows){

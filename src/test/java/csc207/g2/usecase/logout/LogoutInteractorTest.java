@@ -1,7 +1,5 @@
 package csc207.g2.usecase.logout;
 
-import csc207.g2.entities.Configuration;
-import csc207.g2.usecase.ConfigDataAccessInterface;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -28,23 +26,6 @@ class LogoutInteractorTest {
     }
 
     private void logout(boolean cleared) {
-        ConfigDataAccessInterface config = new ConfigDataAccessInterface() {
-            @Override
-            public Configuration loadConfig() {
-                return new Configuration();
-            }
-
-            @Override
-            public boolean saveConfig(Configuration candidate) {
-                return true;
-            }
-
-            @Override
-            public boolean clearConfig() {
-                events.add("clear");
-                return cleared;
-            }
-        };
         new LogoutInteractor(new LogoutOutputBoundary() {
             @Override
             public void prepareSuccessView() {
@@ -55,6 +36,9 @@ class LogoutInteractorTest {
             public void prepareFailView(String errorMessage) {
                 events.add("fail");
             }
-        }, config).execute();
+        }, () -> {
+            events.add("clear");
+            return cleared;
+        }).execute();
     }
 }

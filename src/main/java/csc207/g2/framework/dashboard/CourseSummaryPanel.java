@@ -43,7 +43,7 @@ public class CourseSummaryPanel extends JPanel {
     public CourseSummaryPanel(DashboardViewModel viewModel, Consumer<String> onViewCourseTasks) {
         super(new BorderLayout());
         viewModel.addPropertyChangeListener(event -> {
-            if (DashboardViewModel.STATE_CHANGED.equals(event.getPropertyName())) {
+            if (DashboardViewModel.SUMMARY_CHANGED.equals(event.getPropertyName())) {
                 if (SwingUtilities.isEventDispatchThread()) {
                     setCourses(viewModel.getCourseCards());
                 } else {

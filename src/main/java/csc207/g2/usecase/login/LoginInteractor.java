@@ -1,15 +1,13 @@
 package csc207.g2.usecase.login;
 
 import csc207.g2.entities.Configuration;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public class LoginInteractor implements LoginInputBoundary {
     private final LoginOutputBoundary presenter;
-    private final ConfigDataAccessInterface configDataAccess;
-    private final CanvasDataAccessInterface canvasDataAccess;
+    private final LoginDataAccessInterface configDataAccess;
+    private final CredentialsValidatorInterface canvasDataAccess;
 
     @Override
     public void execute(LoginInputData inputData) {

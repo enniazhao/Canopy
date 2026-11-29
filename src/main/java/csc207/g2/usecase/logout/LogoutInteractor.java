@@ -1,6 +1,5 @@
 package csc207.g2.usecase.logout;
 
-import csc207.g2.usecase.ConfigDataAccessInterface;
 import lombok.RequiredArgsConstructor;
 
 /** Forgets the saved Canvas credentials. */
@@ -8,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 public class LogoutInteractor implements LogoutInputBoundary {
 
     private final LogoutOutputBoundary presenter;
-    private final ConfigDataAccessInterface configDataAccess;
+    private final LogoutDataAccessInterface configDataAccess;
 
     @Override
     public void execute() {

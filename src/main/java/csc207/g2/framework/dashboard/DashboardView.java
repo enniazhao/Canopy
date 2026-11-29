@@ -1,7 +1,7 @@
 package csc207.g2.framework.dashboard;
 
 import csc207.g2.adapters.dashboard.DashboardViewModel;
-import csc207.g2.entities.TaskFilter;
+import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
@@ -34,6 +34,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     private final DashboardViewModel viewModel;
     private final SidebarPanel sidebar;
+    private final Runnable onTasksChanged;
     private final CardLayout pages = new CardLayout();
     private final JPanel pageHost = new JPanel(pages);
 
@@ -44,8 +45,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskList,
                          JComponent taskDetail,
                          JComponent courseSummary,
-                         JComponent settings) {
+                         JComponent settings,
+                         Runnable onTasksChanged) {
         super(new BorderLayout());
+        this.onTasksChanged = onTasksChanged;
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
 
@@ -94,8 +97,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             }
         } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
             sidebar.setCourses(viewModel.getCourses());
-            sidebar.setCounts(viewModel.getCounts());
             sidebar.setSyncing(viewModel.isSyncing());
+            onTasksChanged.run();
+        } else if (DashboardViewModel.SUMMARY_CHANGED.equals(evt.getPropertyName())) {
+            sidebar.setCounts(viewModel.getCounts());
         }
     }
 

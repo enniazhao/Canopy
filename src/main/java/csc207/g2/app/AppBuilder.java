@@ -5,10 +5,15 @@ import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
+import csc207.g2.adapters.search.SearchTasksController;
+import csc207.g2.adapters.search.SearchTasksPresenter;
+import csc207.g2.adapters.search.TaskListViewModel;
 import csc207.g2.adapters.logout.LogoutController;
 import csc207.g2.adapters.logout.LogoutPresenter;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.summary.SummarizeTasksController;
+import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.adapters.tasks.AddCustomTaskController;
@@ -34,12 +39,12 @@ import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.logout.LogoutInteractor;
+import csc207.g2.usecase.search.SearchTasksInteractor;
+import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
@@ -55,6 +60,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.time.Clock;
 
 /**
  * Composition root for Canopy.
@@ -72,8 +78,8 @@ public class AppBuilder {
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
 
-    private final ConfigDataAccessInterface configDataAccess = new JsonConfigDataAccess();
-    private final CanvasDataAccessInterface canvasDataAccess = new CanvasDataAccess(configDataAccess);
+    private final JsonConfigDataAccess configDataAccess = new JsonConfigDataAccess();
+    private final CanvasDataAccess canvasDataAccess = new CanvasDataAccess(configDataAccess);
     private final LocalTaskDataAccessInterface localTaskDataAccess = new JsonLocalTaskDataAccess();
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
@@ -158,8 +164,15 @@ public class AppBuilder {
                 (task, completed) -> toggleController.execute(task.id(), task.isCanvasAssignment()),
                 task -> deleteController.execute(task.id())
         );
+        TaskListViewModel taskListViewModel = new TaskListViewModel();
+        SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
+                new SearchTasksPresenter(taskListViewModel, dashboardViewModel)), dashboardViewModel);
+        SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
+                new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
         taskListPanel = new TaskListPanel(
                 dashboardViewModel,
+                taskListViewModel,
+                searchController,
                 this::onTaskSelected,
                 (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
                 () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
@@ -174,7 +187,8 @@ public class AppBuilder {
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
-                settingsPanel
+                settingsPanel,
+                summaryController::execute
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(

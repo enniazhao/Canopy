@@ -2,8 +2,9 @@ package csc207.g2.framework.canvas;
 
 import com.google.gson.*;
 import csc207.g2.entities.*;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
+import csc207.g2.usecase.ConfigLoader;
+import csc207.g2.usecase.login.CredentialsValidatorInterface;
+import csc207.g2.usecase.sync.SyncCanvasDataAccessInterface;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -18,26 +19,26 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class CanvasDataAccess implements CanvasDataAccessInterface {
+public class CanvasDataAccess implements SyncCanvasDataAccessInterface, CredentialsValidatorInterface {
 
     /** Parses entities using only their field annotations; used inside the custom Assignment deserializer. */
-    private static final Gson PLAIN_GSON = new Gson();
+    private static final Gson PLAIN_GSON = CanvasJson.builder().create();
 
     /**
      * Canvas nests the submission status at {@code assignment.submission.workflow_state}, which the
-     * entity's annotations can't express, so Assignment gets a deserializer that fills it in.
+     * entity's fields can't express, so Assignment gets a deserializer that fills it in.
      */
-    private static final Gson GSON = new GsonBuilder()
+    private static final Gson GSON = CanvasJson.builder()
             .registerTypeAdapter(Assignment.class,
                     (JsonDeserializer<Assignment>) (json, type, context) -> deserializeAssignment(json))
             .create();
 
     private static final Pattern NEXT_LINK = Pattern.compile("<([^>]*)>\\s*;\\s*rel=\"next\"");
 
-    private final ConfigDataAccessInterface configDataAccess;
+    private final ConfigLoader configDataAccess;
     private final OkHttpClient client = new OkHttpClient();
 
-    public CanvasDataAccess(ConfigDataAccessInterface configDataAccess) {
+    public CanvasDataAccess(ConfigLoader configDataAccess) {
         this.configDataAccess = configDataAccess;
     }
 

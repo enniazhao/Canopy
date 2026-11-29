@@ -1,17 +1,12 @@
 package csc207.g2.adapters.settings;
 
 import csc207.g2.framework.storage.JsonConfigDataAccess;
-import csc207.g2.entities.AssignmentGroup;
-import csc207.g2.entities.Configuration;
-import csc207.g2.entities.Course;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import csc207.g2.usecase.login.LoginInputData;
 import csc207.g2.usecase.login.LoginInteractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -43,23 +38,7 @@ class SettingsSaveTest {
 
     private JsonConfigDataAccess save(boolean accepted) {
         JsonConfigDataAccess config = new JsonConfigDataAccess(directory.resolve("config.json"));
-        CanvasDataAccessInterface canvas = new CanvasDataAccessInterface() {
-            @Override
-            public List<Course> getCourses() {
-                return List.of();
-            }
-
-            @Override
-            public List<AssignmentGroup> getAssignmentGroups(int id) {
-                return List.of();
-            }
-
-            @Override
-            public boolean validateCredentials(Configuration candidate) {
-                return accepted;
-            }
-        };
-        new LoginInteractor(new SettingsPresenter(settings), config, canvas)
+        new LoginInteractor(new SettingsPresenter(settings), config, candidate -> accepted)
                 .execute(new LoginInputData("q.utoronto.ca/", "token"));
         return config;
     }

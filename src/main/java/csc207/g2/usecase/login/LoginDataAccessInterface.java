@@ -1,14 +1,10 @@
-package csc207.g2.usecase;
+package csc207.g2.usecase.login;
 
 import csc207.g2.entities.Configuration;
+import csc207.g2.usecase.ConfigLoader;
 
-public interface ConfigDataAccessInterface {
-
-    /**
-     * Returns the current saved configuration, or an empty configuration if none exists.
-     * Callers should treat the returned configuration as read-only.
-     */
-    Configuration loadConfig();
+/** What logging in needs from configuration storage. */
+public interface LoginDataAccessInterface extends ConfigLoader {
 
     /**
      * Saves the configuration and reports whether it was persisted.
@@ -22,7 +18,4 @@ public interface ConfigDataAccessInterface {
         config.setApiKey(apiKey);
         return saveConfig(config);
     }
-
-    /** Removes the saved credentials and reports whether that was persisted. */
-    boolean clearConfig();
 }

@@ -1,15 +1,10 @@
 package csc207.g2.usecase.login;
 
-import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
-import csc207.g2.entities.Course;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -157,7 +152,7 @@ class LoginInteractorTest {
         assertNull(presenter.errorMessage);
     }
 
-    private static final class FakeCanvasDataAccess implements CanvasDataAccessInterface {
+    private static final class FakeCanvasDataAccess implements CredentialsValidatorInterface {
         private boolean valid;
         private Configuration validatedCandidate;
 
@@ -166,19 +161,9 @@ class LoginInteractorTest {
             validatedCandidate = candidate;
             return valid;
         }
-
-        @Override
-        public List<Course> getCourses() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public List<AssignmentGroup> getAssignmentGroups(int id) {
-            throw new UnsupportedOperationException();
-        }
     }
 
-    private static final class FakeConfigDataAccess implements ConfigDataAccessInterface {
+    private static final class FakeConfigDataAccess implements LoginDataAccessInterface {
         private boolean saveSucceeds = true;
         private Configuration savedConfig = new Configuration();
         private Configuration saveAttempt;
@@ -195,11 +180,6 @@ class LoginInteractorTest {
                 savedConfig = candidate;
             }
             return saveSucceeds;
-        }
-
-        @Override
-        public boolean clearConfig() {
-            throw new UnsupportedOperationException();
         }
     }
 

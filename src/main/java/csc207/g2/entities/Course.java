@@ -1,6 +1,5 @@
 package csc207.g2.entities;
 
-import com.google.gson.annotations.SerializedName;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -13,8 +12,8 @@ public class Course {
     private static final Pattern COURSE_CODE_REGEX =
             Pattern.compile("\\b([A-Z]{3}[A-D0-9]\\d{2})(?=[HY]\\d|\\b)");
     private int id;
-    @SerializedName("course_code")  private String code;
-    @SerializedName("name") private String title;
+    private String code;
+    private String title;
 
     public String getFormattedCode() {
         if (code == null || code.isBlank()) {

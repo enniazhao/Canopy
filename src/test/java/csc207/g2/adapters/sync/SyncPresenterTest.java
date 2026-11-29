@@ -3,19 +3,21 @@ package csc207.g2.adapters.sync;
 import csc207.g2.adapters.coursesummary.CourseCardData;
 import csc207.g2.adapters.coursesummary.GroupRow;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.dashboard.TaskFilter.Kind;
+import csc207.g2.adapters.summary.SummarizeTasksController;
+import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Assignment;
-import csc207.g2.entities.AssignmentGroup;
-import csc207.g2.entities.Course;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
+import csc207.g2.usecase.sync.SyncedAssignment;
+import csc207.g2.usecase.sync.SyncedCourse;
+import csc207.g2.usecase.sync.SyncedGroup;
 import csc207.g2.usecase.tasks.CustomTaskData;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,20 +27,17 @@ class SyncPresenterTest {
 
     @Test
     void sidebarAndTaskRowsUseTheSameCourseCode() {
-        Course course = new Course(1, "CSC207H1 F LEC0101", "Software Design");
-        Course unnamed = new Course(2, null, null);
-        Assignment assignment = new Assignment();
-        assignment.setId(10);
-        assignment.setName("Lab 1");
-        assignment.setDescription("<p>Real text</p>");
-        assignment.setPoints(25);
-        assignment.setHtmlUrl("https://canvas.example/courses/1/assignments/10");
-        AssignmentGroup group = new AssignmentGroup("Labs", null, 10, null, List.of(assignment));
+        SyncedAssignment assignment = new SyncedAssignment(10, "Lab 1", null, "<p>Real text</p>", 25,
+                "https://canvas.example/courses/1/assignments/10", false, true);
+        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true,
+                List.of(new SyncedGroup("Labs", 10, List.of(assignment))));
+        SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, List.of());
         DashboardViewModel viewModel = new DashboardViewModel();
 
-        new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(
-                List.of(course, unnamed), Map.of(1, List.of(group)), List.of(unnamed), Set.of(10),
+        new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(List.of(course, unloaded),
                 List.of(new CustomTaskData("task-1", "Review notes", "", "2026-12-01", 1, false))));
+        new SummarizeTasksController(new SummarizeTasksInteractor(new SummarizeTasksPresenter(viewModel),
+                Clock.systemUTC()), viewModel).execute();
 
         assertEquals(List.of("CSC207", "Course 2"), viewModel.getCourses());
         TaskRowData row = viewModel.getTaskRows().get(0);
