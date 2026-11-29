@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Center-left task list view with live search, sorting, completion checkboxes,
@@ -91,6 +92,7 @@ public class TaskListPanel extends JPanel {
 
     private List<TaskRowData> allTasks = new ArrayList<>();
     private String selectedTaskId;
+    private Predicate<TaskRowData> viewFilter;
 
     public TaskListPanel(Consumer<TaskRowData> onSelectTask,
                          BiConsumer<TaskRowData, Boolean> onToggleComplete,
@@ -113,6 +115,11 @@ public class TaskListPanel extends JPanel {
 
     public void setTasks(List<TaskRowData> tasks) {
         this.allTasks = tasks != null ? new ArrayList<>(tasks) : new ArrayList<>();
+        renderVisibleTasks();
+    }
+
+    public void setViewFilter(Predicate<TaskRowData> filter) {
+        this.viewFilter = filter;
         renderVisibleTasks();
     }
 
@@ -161,6 +168,7 @@ public class TaskListPanel extends JPanel {
         SortOption sort = (SortOption) sortBox.getSelectedItem();
 
         List<TaskRowData> filtered = allTasks.stream()
+                .filter(t -> viewFilter == null || viewFilter.test(t))
                 .filter(t -> matchesQuery(t, query))
                 .sorted(comparatorFor(sort != null ? sort : SortOption.DUE_DATE))
                 .toList();

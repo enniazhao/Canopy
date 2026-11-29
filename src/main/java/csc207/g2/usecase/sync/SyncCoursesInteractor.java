@@ -20,6 +20,7 @@ public class SyncCoursesInteractor implements SyncCoursesInputBoundary {
         // Replace with real Canvas data access / interactor logic when ready
         List<String> syncedCourses = List.of("CSC207", "MAT223", "STA247");
         Map<Kind, Integer> counts = Map.of(
+                Kind.TODO, 9,
                 Kind.ALL, 12,
                 Kind.UPCOMING, 8,
                 Kind.OVERDUE, 1,
