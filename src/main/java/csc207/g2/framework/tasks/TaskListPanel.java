@@ -41,7 +41,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -313,7 +312,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
             dueLabel.setText("Overdue • " + dueAt.format(DUE_FORMAT));
             dueLabel.putClientProperty(FlatClientProperties.STYLE,
                     "font: $semibold.font; foreground: $Component.error.focusedBorderColor");
-        } else if (Duration.between(now, dueAt).toHours() <= 24) {
+        } else if (!dueAt.isAfter(now.plusHours(24))) {
             dueLabel.putClientProperty(FlatClientProperties.STYLE,
                     "font: $semibold.font; foreground: $Component.warning.focusedBorderColor");
         } else {
