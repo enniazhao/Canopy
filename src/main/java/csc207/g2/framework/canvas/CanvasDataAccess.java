@@ -13,8 +13,21 @@ import okhttp3.Response;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class CanvasDataAccess implements CanvasDataAccessInterface {
+
+    /** Parses entities using only their field annotations; used inside the custom Assignment deserializer. */
+    private static final Gson PLAIN_GSON = new Gson();
+
+    /**
+     * Canvas nests the submission status at {@code assignment.submission.workflow_state}, which the
+     * entity's annotations can't express, so Assignment gets a deserializer that fills it in.
+     */
+    private static final Gson GSON = new GsonBuilder()
+            .registerTypeAdapter(Assignment.class,
+                    (JsonDeserializer<Assignment>) (json, type, context) -> deserializeAssignment(json))
+            .create();
 
     private final ConfigDataAccessInterface configDataAccess;
 
@@ -43,12 +56,12 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
     @Override
     public List<Course> getCourses() {
         List<Course> courses = new ArrayList<>();
-        String path = "/api/v1/courses/";
+        String path = "/api/v1/courses";
         String json = makeRequest(path);
         JsonArray array = JsonParser.parseString(json).getAsJsonArray();
         for (JsonElement jsonElement : array) {
-            Course assignment = new Gson().fromJson(jsonElement, Course.class);
-            courses.add(assignment);
+            Course course = GSON.fromJson(jsonElement, Course.class);
+            courses.add(course);
         }
         return courses;
     }
@@ -62,7 +75,7 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
         JsonArray array = JsonParser.parseString(json).getAsJsonArray();
         for (JsonElement jsonElement : array) {
             JsonObject obj = jsonElement.getAsJsonObject();
-            AssignmentGroup assignmentGroup = new Gson().fromJson(obj, AssignmentGroup.class);
+            AssignmentGroup assignmentGroup = GSON.fromJson(obj, AssignmentGroup.class);
             assignmentGroups.add(assignmentGroup);
         }
         return assignmentGroups;
@@ -94,11 +107,47 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
         if (array == null) {
             return assignments; // group has no "assignments" key
         }
-        Gson gson = new Gson();
         for (JsonElement jsonElement : array) {
-            Assignment assignment = gson.fromJson(jsonElement, Assignment.class);
+            Assignment assignment = GSON.fromJson(jsonElement, Assignment.class);
             assignments.add(assignment);
         }
         return assignments;
+    }
+
+    private static Assignment deserializeAssignment(JsonElement json) {
+        Assignment assignment = PLAIN_GSON.fromJson(json, Assignment.class);
+        if (assignment != null && json.isJsonObject()) {
+            JsonObject submission = getObject(json.getAsJsonObject(), "submission");
+            assignment.setSubmissionState(parseSubmissionState(submission));
+            assignment.setSubmittedAt(getString(submission, "submitted_at"));
+        }
+        return assignment;
+    }
+
+    /**
+     * Reads {@code workflow_state} ("submitted", "unsubmitted", "graded", "pending_review", ...) from the
+     * assignment's submission object. A missing submission or an unrecognised state counts as UNSUBMITTED
+     * so the UI never claims a hand-in that Canvas didn't report.
+     */
+    static SubmissionState parseSubmissionState(JsonObject submission) {
+        String state = getString(submission, "workflow_state");
+        if (state == null) {
+            return SubmissionState.UNSUBMITTED;
+        }
+        try {
+            return SubmissionState.valueOf(state.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return SubmissionState.UNSUBMITTED;
+        }
+    }
+
+    private static JsonObject getObject(JsonObject parent, String key) {
+        JsonElement element = parent == null ? null : parent.get(key);
+        return element != null && element.isJsonObject() ? element.getAsJsonObject() : null;
+    }
+
+    private static String getString(JsonObject parent, String key) {
+        JsonElement element = parent == null ? null : parent.get(key);
+        return element != null && element.isJsonPrimitive() ? element.getAsString() : null;
     }
 }

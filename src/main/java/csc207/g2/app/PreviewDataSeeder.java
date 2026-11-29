@@ -1,6 +1,7 @@
 package csc207.g2.app;
 
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.TaskFilter.Kind;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.CourseSummaryPanel.CourseCardData;
@@ -26,11 +27,11 @@ final class PreviewDataSeeder {
                      List<String> courses) {
         if (taskListPanel != null) {
             taskListPanel.setTasks(List.of(
-                    new TaskListPanel.TaskRowData("1", "Lab 5: Clean Architecture UI", "CSC207",
+                    new TaskRowData("1", "Lab 5: Clean Architecture UI", "CSC207",
                             LocalDateTime.now().plusHours(6), 5, false, false),
-                    new TaskListPanel.TaskRowData("2", "Problem Set 4", "MAT223",
+                    new TaskRowData("2", "Problem Set 4", "MAT223",
                             LocalDateTime.now().minusHours(3), 10, false, false),
-                    new TaskListPanel.TaskRowData("3", "Personal Errand", null,
+                    new TaskRowData("3", "Personal Errand", null,
                             LocalDateTime.now().plusDays(1), 0, false, false)
             ));
         }
