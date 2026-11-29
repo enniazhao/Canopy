@@ -42,6 +42,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable onSync;
     private final Runnable onOpenSummary;
     private final Runnable onOpenSettings;
+    private final Runnable onOpenHome;
 
     private final ButtonGroup navGroup = new ButtonGroup();
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
@@ -55,12 +56,14 @@ public class SidebarPanel extends JPanel {
     public SidebarPanel(Consumer<TaskFilter> onFilter,
                         Runnable onSync,
                         Runnable onOpenSummary,
-                        Runnable onOpenSettings) {
+                        Runnable onOpenSettings,
+                        Runnable onOpenHome) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
         this.onOpenSummary = onOpenSummary;
         this.onOpenSettings = onOpenSettings;
+        this.onOpenHome = onOpenHome;
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -112,6 +115,11 @@ public class SidebarPanel extends JPanel {
         }
     }
 
+    public void selectTodo() {
+        todoButton.setSelected(true);
+        onFilter.accept(TaskFilter.of(Kind.TODO));
+    }
+
     public void setCounts(Map<Kind, Integer> values) {
         values.forEach((kind, n) -> {
             JLabel label = counts.get(kind);
@@ -131,7 +139,8 @@ public class SidebarPanel extends JPanel {
     private JScrollPane buildNav() {
         ScrollableStackPanel nav = new ScrollableStackPanel(12, HORIZONTAL_MARGIN, 4, HORIZONTAL_MARGIN);
 
-        nav.add(buildSectionHeader("TASKS"));
+        nav.add(navButton("Home", onOpenHome));
+        nav.add(Box.createVerticalStrut(12));
         nav.add(Box.createVerticalStrut(4));
 
         todoButton = addQuick(nav, "To Do", Kind.TODO);
