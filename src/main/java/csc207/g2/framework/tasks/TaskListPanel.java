@@ -2,6 +2,7 @@ package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.adapters.search.SearchTasksController;
 import csc207.g2.adapters.search.SortOption;
 import csc207.g2.adapters.search.TaskListState;
@@ -64,6 +65,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private final ScrollableStackPanel listContainer = new ScrollableStackPanel(12, 16, 16, 12);
 
     private String selectedTaskId;
+    private TaskFilter filter = TaskFilter.of(TaskFilter.Kind.TODO);
     private final DashboardViewModel viewModel;
     private final TaskListViewModel listViewModel;
     private final SearchTasksController searchController;
@@ -110,7 +112,13 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
 
     /** Asks for the tasks matching the search box, in the chosen order. The list redraws with the answer. */
     private void search() {
-        searchController.execute(searchField.getText(), (SortOption) sortBox.getSelectedItem());
+        searchController.execute(searchField.getText(), (SortOption) sortBox.getSelectedItem(), filter);
+    }
+
+    /** Shows the tasks belonging to the chosen sidebar filter. */
+    public void setViewFilter(TaskFilter filter) {
+        this.filter = filter;
+        search();
     }
 
     private JPanel buildToolbar() {

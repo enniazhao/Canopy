@@ -20,7 +20,7 @@ public class SummarizeTasksPresenter implements SummarizeTasksOutputBoundary {
     public void prepareSuccessView(SummarizeTasksOutputData outputData) {
         TaskCountsData counts = outputData.counts();
         dashboardViewModel.setSummary(
-                Map.of(Kind.ALL, counts.all(), Kind.UPCOMING, counts.upcoming(),
+                Map.of(Kind.TODO, counts.todo(), Kind.ALL, counts.all(), Kind.UPCOMING, counts.upcoming(),
                         Kind.OVERDUE, counts.overdue(), Kind.COMPLETED, counts.completed()),
                 outputData.courses().stream()
                         .map(course -> new CourseCardData(course.code(), course.title(), course.completedCount(),

@@ -166,7 +166,8 @@ public class AppBuilder {
         );
         TaskListViewModel taskListViewModel = new TaskListViewModel();
         SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
-                new SearchTasksPresenter(taskListViewModel, dashboardViewModel)), dashboardViewModel);
+                new SearchTasksPresenter(taskListViewModel, dashboardViewModel), Clock.systemDefaultZone()),
+                dashboardViewModel);
         SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
                 new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
         taskListPanel = new TaskListPanel(
@@ -181,7 +182,7 @@ public class AppBuilder {
 
         dashboardView = new DashboardView(
                 dashboardViewModel,
-                filter -> System.out.println("Filter: " + filter),
+                taskListPanel::setViewFilter,
                 syncController::onSyncClicked,
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
