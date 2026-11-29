@@ -123,6 +123,10 @@ public class TaskListPanel extends JPanel {
         renderVisibleTasks();
     }
 
+    public List<TaskRowData> getTasks() {
+        return List.copyOf(allTasks);
+    }
+
     private JPanel buildToolbar() {
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search assignments...");
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);

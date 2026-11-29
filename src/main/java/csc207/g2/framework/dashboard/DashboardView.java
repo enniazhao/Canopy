@@ -25,6 +25,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private static final String TASKS = "tasks";
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
+    private static final String HOME = "home";
 
     private static final int SIDEBAR_MIN = 160;
     private static final int SIDEBAR_MAX = 260;
@@ -42,7 +43,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskList,
                          JComponent taskDetail,
                          JComponent courseSummary,
-                         JComponent settings) {
+                         JComponent settings,
+                         JComponent home) {
         super(new BorderLayout());
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
@@ -57,11 +59,12 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     pages.show(pageHost, SUMMARY);
                     onCourseSummary.run();
                 },
-                () -> pages.show(pageHost, SETTINGS));
+                () -> pages.show(pageHost, SETTINGS),
+                () -> pages.show(pageHost, HOME));
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);
-        pageHost.add(settings, SETTINGS);
+        pageHost.add(home, HOME);
         pages.show(pageHost, TASKS);
 
         add(sidebar, BorderLayout.WEST);
