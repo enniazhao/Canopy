@@ -146,6 +146,8 @@ public class SidebarPanel extends JPanel {
 
         nav.add(navButton("Home", onOpenHome));
         nav.add(Box.createVerticalStrut(12));
+
+        nav.add(buildSectionHeader("TASKS"));
         nav.add(Box.createVerticalStrut(4));
 
         todoButton = addQuick(nav, "To Do", Kind.TODO);
