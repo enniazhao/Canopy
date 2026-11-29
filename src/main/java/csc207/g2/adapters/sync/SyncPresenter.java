@@ -1,5 +1,6 @@
 package csc207.g2.adapters.sync;
 
+import csc207.g2.adapters.coursesummary.CourseOutline;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.CustomTaskRows;
 import csc207.g2.adapters.tasks.TaskRowData;
@@ -50,27 +51,39 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
         }
         dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds);
         List<TaskRowData> taskRows = new ArrayList<>();
+        List<CourseOutline> outlines = new ArrayList<>();
         for (Course course : outputData.courses()) {
-            List<AssignmentGroup> groups = outputData.assignmentGroupsByCourseId().getOrDefault(course.getId(), List.of());
+            List<AssignmentGroup> groups = outputData.assignmentGroupsByCourseId().get(course.getId());
+            if (groups == null) {
+                continue; // could not be loaded, so there is nothing truthful to summarize
+            }
+            List<CourseOutline.Group> outlineGroups = new ArrayList<>();
             for (AssignmentGroup assignmentGroup : groups) {
-                if (assignmentGroup.getAssignments() == null) {
-                    continue;
-                }
-                for (Assignment assignment : assignmentGroup.getAssignments()) {
+                List<String> taskIds = new ArrayList<>();
+                List<Assignment> assignments = assignmentGroup.getAssignments() == null
+                        ? List.of() : assignmentGroup.getAssignments();
+                for (Assignment assignment : assignments) {
+                    String id = String.valueOf(assignment.getId());
+                    taskIds.add(id);
                     taskRows.add(new TaskRowData(
-                            String.valueOf(assignment.getId()),
+                            id,
                             assignment.getName(),
                             course.getFormattedCode(),
                             toLocalDueDate(assignment.getDueDate()),
-                            0,
+                            assignmentGroup.getWeight(),
                             outputData.completedAssignmentIds().contains(assignment.getId()),
                             assignment.isSubmitted(),
                             true,
-                            null
-                    ));
+                            assignment.getDescription(),
+                            (double) assignment.getPoints(),
+                            assignment.getHtmlUrl()));
                 }
+                outlineGroups.add(new CourseOutline.Group(
+                        assignmentGroup.getName(), assignmentGroup.getWeight(), taskIds));
             }
+            outlines.add(new CourseOutline(course.getFormattedCode(), course.getTitle(), outlineGroups));
         }
+        dashboardViewModel.setCourseOutlines(outlines);
         for (CustomTaskData task : outputData.customTasks()) {
             taskRows.add(CustomTaskRows.toRow(task, courseIds));
         }

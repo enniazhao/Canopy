@@ -140,7 +140,8 @@ public class AppBuilder {
             addSyncUseCase();
         }
 
-        courseSummaryPanel = new CourseSummaryPanel(courseCode -> dashboardView.selectCourse(courseCode));
+        courseSummaryPanel = new CourseSummaryPanel(dashboardViewModel,
+                courseCode -> dashboardView.selectCourse(courseCode));
         SettingsPanel settingsPanel = buildSettingsPanel();
 
         ToggleCompletionController toggleController = new ToggleCompletionController(new ToggleCompletionInteractor(
@@ -176,7 +177,6 @@ public class AppBuilder {
                 settingsPanel
         );
 
-        PreviewDataSeeder.seed(courseSummaryPanel);
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
                 new LoadCustomTasksPresenter(dashboardViewModel), localTaskDataAccess)).execute();
         pages.add(dashboardView, Page.DASHBOARD.name());

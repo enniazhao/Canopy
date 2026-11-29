@@ -17,21 +17,17 @@ public record TaskDetailData(String id,
 
     /** Builds the detail pane contents for the selected list row. */
     public static TaskDetailData from(TaskRowData row) {
-        boolean canvas = row.canvasAssignment();
-        // TODO: points, description and link are placeholders until rows carry the real values.
         return new TaskDetailData(
                 row.id(),
-                canvas,
+                row.canvasAssignment(),
                 row.title(),
                 row.courseCode(),
                 row.dueAt(),
-                canvas ? 100.0 : null,
+                row.pointsPossible(),
                 row.weightPercent(),
                 row.submitted(),
                 row.completed(),
-                canvas
-                        ? "<p>Complete the implementation and push your changes before the deadline.</p>"
-                        : row.notes(),
-                canvas ? "https://q.utoronto.ca" : null);
+                row.description(),
+                row.htmlUrl());
     }
 }

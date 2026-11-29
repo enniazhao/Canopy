@@ -1,5 +1,7 @@
 package csc207.g2.adapters.sync;
 
+import csc207.g2.adapters.coursesummary.CourseCardData;
+import csc207.g2.adapters.coursesummary.GroupRow;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
@@ -28,6 +30,9 @@ class SyncPresenterTest {
         Assignment assignment = new Assignment();
         assignment.setId(10);
         assignment.setName("Lab 1");
+        assignment.setDescription("<p>Real text</p>");
+        assignment.setPoints(25);
+        assignment.setHtmlUrl("https://canvas.example/courses/1/assignments/10");
         AssignmentGroup group = new AssignmentGroup("Labs", null, 10, null, List.of(assignment));
         DashboardViewModel viewModel = new DashboardViewModel();
 
@@ -40,6 +45,13 @@ class SyncPresenterTest {
         assertEquals("CSC207", row.courseCode());
         assertTrue(row.canvasAssignment());
         assertTrue(row.completed());
+        TaskDetailData synced = TaskDetailData.from(row);
+        assertEquals("<p>Real text</p>", synced.descriptionOrNotes());
+        assertEquals(25.0, synced.pointsPossible());
+        assertEquals("https://canvas.example/courses/1/assignments/10", synced.htmlUrl());
+        assertEquals(10.0, synced.weightPercent());
+        assertEquals(List.of(new CourseCardData("CSC207", "Software Design", 1, 1,
+                List.of(new GroupRow("Labs", 10, 1)))), viewModel.getCourseCards());
         TaskRowData custom = viewModel.getTaskRows().get(1);
         assertEquals("CSC207", custom.courseCode());
         assertFalse(custom.canvasAssignment());
@@ -51,7 +63,8 @@ class SyncPresenterTest {
     @Test
     void customTaskWithACourseIsNotTreatedAsACanvasAssignment() {
         TaskDetailData detail = TaskDetailData.from(
-                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false, "Chapter 3"));
+                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false, "Chapter 3",
+                        null, null));
 
         assertEquals("Chapter 3", detail.descriptionOrNotes());
 

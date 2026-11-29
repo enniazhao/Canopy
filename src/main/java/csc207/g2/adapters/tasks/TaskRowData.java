@@ -10,9 +10,12 @@ public record TaskRowData(String id,
                           boolean completed,
                           boolean submitted,
                           boolean canvasAssignment,
-                          String notes) {
+                          String description,
+                          Double pointsPossible,
+                          String htmlUrl) {
 
     public TaskRowData withCompleted(boolean newCompleted) {
-        return new TaskRowData(id, title, courseCode, dueAt, weightPercent, newCompleted, submitted, canvasAssignment, notes);
+        return new TaskRowData(id, title, courseCode, dueAt, weightPercent, newCompleted, submitted, canvasAssignment, description,
+                pointsPossible, htmlUrl);
     }
 }

@@ -305,6 +305,7 @@ public class TaskDetailPanel extends JPanel {
             return "";
         }
         String text = html
+                .replaceAll("(?is)<(script|style)[^>]*>.*?</\1>", "")
                 .replaceAll("(?i)<br\\s*/?>", "\n")
                 .replaceAll("(?i)</p>", "\n\n")
                 .replaceAll("(?i)</div>", "\n")
