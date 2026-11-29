@@ -1,8 +1,14 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.login.LoginController;
+import csc207.g2.adapters.logout.LogoutController;
+import csc207.g2.adapters.settings.SettingsState;
+import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.ScrollableStackPanel;
+import csc207.g2.framework.components.Toast;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -15,6 +21,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -35,18 +42,19 @@ public class SettingsPanel extends JPanel {
     private final JButton logoutButton = new JButton("Log Out");
 
     /**
-     * @param onSave   called with (canvasDomain, apiKey) when "Save Changes" is clicked
-     * @param onLogout called when "Log Out" is clicked
+     * @param viewModel      the saved connection and the latest result
+     * @param saveController checks and saves new credentials
+     * @param logout         logs the user out
      */
-    public SettingsPanel(BiConsumer<String, String> onSave, Runnable onLogout) {
+    public SettingsPanel(SettingsViewModel viewModel, LoginController saveController, LogoutController logout) {
         super(new BorderLayout());
 
         add(buildHeader(), BorderLayout.NORTH);
 
         ScrollableStackPanel page = new ScrollableStackPanel(4, 24, 24, 24);
-        page.add(buildConnectionCard(onSave));
+        page.add(buildConnectionCard((domain, token) -> save(saveController, domain, token)));
         page.add(Box.createVerticalStrut(16));
-        page.add(buildAccountCard(onLogout));
+        page.add(buildAccountCard(logout::execute));
 
         JScrollPane scroll = new JScrollPane(page);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -55,10 +63,38 @@ public class SettingsPanel extends JPanel {
         add(scroll, BorderLayout.CENTER);
 
         setConnectionInfo("", "");
+        viewModel.addPropertyChangeListener(event -> {
+            SettingsState state = viewModel.getState();
+            if (SwingUtilities.isEventDispatchThread()) {
+                show(state);
+            } else {
+                SwingUtilities.invokeLater(() -> show(state));
+            }
+        });
+    }
+
+    private void show(SettingsState state) {
+        if (state.error() != null) {
+            // Leave what the user typed in place so it can be corrected.
+            Toast.error(state.error());
+            return;
+        }
+        setConnectionInfo(state.canvasDomain(), state.apiKey());
+        if (state.notice() != null) {
+            Toast.success(state.notice());
+        }
+    }
+
+    private void save(LoginController saveController, String domain, String token) {
+        setSaving(true);
+        BackgroundTask.run(
+                () -> saveController.execute(domain, token),
+                () -> setSaving(false),
+                failure -> Toast.error("Couldn't save Canvas credentials: " + failure.getMessage()));
     }
 
     /** Populates the current Canvas domain and masked token preview. */
-    public void setConnectionInfo(String canvasDomain, String apiKey) {
+    private void setConnectionInfo(String canvasDomain, String apiKey) {
         String safeDomain = canvasDomain != null ? canvasDomain.strip() : "";
         String safeKey = apiKey != null ? apiKey.strip() : "";
 
@@ -73,7 +109,7 @@ public class SettingsPanel extends JPanel {
     }
 
     /** Blocks saving and logging out while credentials are being checked. */
-    public void setSaving(boolean saving) {
+    private void setSaving(boolean saving) {
         saveButton.setEnabled(!saving);
         saveButton.setText(saving ? "Saving..." : "Save Changes");
         logoutButton.setEnabled(!saving);

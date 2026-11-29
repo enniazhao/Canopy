@@ -2,11 +2,17 @@ package csc207.g2.adapters.settings;
 
 import csc207.g2.adapters.ViewModel;
 
-/** ViewModel for saving settings. The state is true once the latest save succeeded. */
-public class SettingsViewModel extends ViewModel<Boolean> {
+/** ViewModel for the settings page. */
+public class SettingsViewModel extends ViewModel<SettingsState> {
 
     public SettingsViewModel() {
         super("settings");
-        setState(false);
+        setState(new SettingsState("", "", null, null));
+    }
+
+    /** Replaces the state and notifies the view. */
+    public void update(SettingsState state) {
+        setState(state);
+        firePropertyChange();
     }
 }

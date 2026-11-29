@@ -2,6 +2,7 @@ package csc207.g2.framework.dashboard;
 
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.entities.TaskFilter;
+import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
 
@@ -53,7 +54,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     pages.show(pageHost, TASKS);
                     onFilter.accept(filter);
                 },
-                onSync,
+                () -> BackgroundTask.run(onSync, () -> { }, failure -> {
+                    sidebarSyncFailed();
+                    Toast.error("Couldn't sync with Canvas: " + failure.getMessage());
+                }),
                 () -> {
                     pages.show(pageHost, SUMMARY);
                     onCourseSummary.run();
@@ -93,6 +97,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             sidebar.setCounts(viewModel.getCounts());
             sidebar.setSyncing(viewModel.isSyncing());
         }
+    }
+
+    private void sidebarSyncFailed() {
+        sidebar.setSyncing(false);
     }
 
     public void selectCourse(String code) {

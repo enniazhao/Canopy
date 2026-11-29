@@ -29,7 +29,8 @@ public class LoginInteractor implements LoginInputBoundary {
             presenter.prepareFailView("Couldn't save Canvas credentials");
             return;
         }
-        presenter.prepareSuccessView(new LoginOutputData(true));
+        presenter.prepareSuccessView(
+                new LoginOutputData(true, candidate.getCanvasDomain(), candidate.getApiKey()));
     }
 
     @Override
@@ -51,7 +52,8 @@ public class LoginInteractor implements LoginInputBoundary {
         if (!candidate.equals(saved)) {
             configDataAccess.saveConfig(candidate);
         }
-        presenter.prepareSuccessView(new LoginOutputData(true));
+        presenter.prepareSuccessView(
+                new LoginOutputData(true, candidate.getCanvasDomain(), candidate.getApiKey()));
     }
 
     private static Configuration buildNormalizedConfiguration(String rawDomain, String rawToken) {

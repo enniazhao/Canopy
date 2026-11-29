@@ -5,15 +5,15 @@ import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
+import csc207.g2.adapters.logout.LogoutController;
+import csc207.g2.adapters.logout.LogoutPresenter;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Configuration;
 import csc207.g2.framework.canvas.CanvasDataAccess;
-import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
@@ -29,6 +29,7 @@ import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
+import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
@@ -40,7 +41,6 @@ import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Composition root for Canopy.
@@ -62,15 +62,14 @@ public class AppBuilder {
     private final CanvasDataAccessInterface canvasDataAccess = new CanvasDataAccess(configDataAccess);
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
+    private final SettingsViewModel settingsViewModel = new SettingsViewModel();
 
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
     private TaskDetailPanel taskDetailPanel;
     private CourseSummaryPanel courseSummaryPanel;
-    private SettingsPanel settingsPanel;
     private SyncController syncController;
     private LoginController loginController;
-    private LoginController settingsController;
     private LoginView loginView;
     private Page currentPage;
 
@@ -101,7 +100,7 @@ public class AppBuilder {
 
     public AppBuilder addLoginView() {
         LoginViewModel loginViewModel = new LoginViewModel();
-        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel, settingsViewModel);
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         this.loginController = new LoginController(loginInteractor);
 
@@ -128,7 +127,7 @@ public class AppBuilder {
         List<String> initialCourses = List.of("CSC207", "MAT223");
 
         courseSummaryPanel = new CourseSummaryPanel(courseCode -> dashboardView.selectCourse(courseCode));
-        settingsPanel = buildSettingsPanel();
+        SettingsPanel settingsPanel = buildSettingsPanel();
         taskDetailPanel = new TaskDetailPanel(
                 (task, completed) -> Toast.info((completed ? "Completed: " : "Reopened: ") + task.title()),
                 task -> Toast.info("Deleted: " + task.title())
@@ -143,7 +142,7 @@ public class AppBuilder {
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 filter -> System.out.println("Filter: " + filter),
-                this::startSync,
+                syncController::onSyncClicked,
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
                 taskDetailPanel,
@@ -168,13 +167,6 @@ public class AppBuilder {
 
     private void handleViewChange(String viewName) {
         if ("dashboard".equals(viewName)) {
-            Configuration saved = configDataAccess.loadConfig();
-            if (saved.getCanvasDomain() != null && !saved.getCanvasDomain().isBlank()) {
-                if (settingsPanel != null) {
-                    settingsPanel.setConnectionInfo(saved.getCanvasDomain(), saved.getApiKey());
-                }
-                Toast.success("Connected to " + saved.getCanvasDomain());
-            }
             showPage(Page.DASHBOARD);
         } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
             showPage(Page.LOGIN);
@@ -182,69 +174,11 @@ public class AppBuilder {
     }
 
     private SettingsPanel buildSettingsPanel() {
-        SettingsViewModel settingsViewModel = new SettingsViewModel();
-        settingsController = new LoginController(new LoginInteractor(
-                new SettingsPresenter(settingsViewModel, dashboardViewModel), configDataAccess, canvasDataAccess));
-        settingsViewModel.addPropertyChangeListener(evt -> {
-            if (settingsViewModel.getState()) {
-                SwingUtilities.invokeLater(this::showSavedCredentials);
-            }
-        });
-
-        SettingsPanel panel = new SettingsPanel(
-                this::handleSaveCredentials,
-                this::handleLogout
-        );
-        loadSavedConfig().ifPresent(cfg ->
-                panel.setConnectionInfo(cfg.getCanvasDomain(), cfg.getApiKey())
-        );
-        return panel;
-    }
-
-    private void handleSaveCredentials(String domain, String apiKey) {
-        if (domain.isBlank() || apiKey.isBlank()) {
-            dashboardViewModel.setErrorMessage("Enter your Canvas URL and API key.");
-            return;
-        }
-        settingsPanel.setSaving(true);
-        BackgroundTask.run(
-                () -> settingsController.execute(domain, apiKey),
-                () -> settingsPanel.setSaving(false),
-                failure -> dashboardViewModel.setErrorMessage(
-                        "Couldn't save Canvas credentials: " + failure.getMessage()));
-    }
-
-    private void showSavedCredentials() {
-        loadSavedConfig().ifPresent(cfg ->
-                settingsPanel.setConnectionInfo(cfg.getCanvasDomain(), cfg.getApiKey()));
-        Toast.success("Saved Canvas credentials.");
-    }
-
-    private void startSync() {
-        BackgroundTask.run(
-                syncController::onSyncClicked,
-                () -> { },
-                failure -> {
-                    dashboardViewModel.setSyncing(false);
-                    dashboardViewModel.setErrorMessage("Couldn't sync with Canvas: " + failure.getMessage());
-                });
-    }
-
-    private void handleLogout() {
-        configDataAccess.clearConfig();
-        if (settingsPanel != null) {
-            settingsPanel.setConnectionInfo("", "");
-        }
-        Toast.info("Logged out.");
-        showPage(Page.LOGIN);
-    }
-
-    private Optional<Configuration> loadSavedConfig() {
-        Configuration saved = configDataAccess.loadConfig();
-        if (saved == null || saved.getCanvasDomain() == null || saved.getCanvasDomain().isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(saved);
+        LoginController saveController = new LoginController(new LoginInteractor(
+                new SettingsPresenter(settingsViewModel), configDataAccess, canvasDataAccess));
+        LogoutController logoutController = new LogoutController(new LogoutInteractor(
+                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess));
+        return new SettingsPanel(settingsViewModel, saveController, logoutController);
     }
 
     private void onTaskSelected(TaskRowData selected) {

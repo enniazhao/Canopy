@@ -23,5 +23,6 @@ public interface ConfigDataAccessInterface {
         return saveConfig(config);
     }
 
-    void clearConfig();
+    /** Removes the saved credentials and reports whether that was persisted. */
+    boolean clearConfig();
 }

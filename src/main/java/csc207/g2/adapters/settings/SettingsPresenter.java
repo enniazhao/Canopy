@@ -1,6 +1,5 @@
 package csc207.g2.adapters.settings;
 
-import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.login.LoginOutputData;
 import lombok.RequiredArgsConstructor;
@@ -13,18 +12,16 @@ import lombok.RequiredArgsConstructor;
 public class SettingsPresenter implements LoginOutputBoundary {
 
     private final SettingsViewModel settingsViewModel;
-    private final DashboardViewModel dashboardViewModel;
 
     @Override
     public void prepareSuccessView(LoginOutputData data) {
-        settingsViewModel.setState(true);
-        settingsViewModel.firePropertyChange();
+        settingsViewModel.update(new SettingsState(
+                data.canvasDomain(), data.canvasToken(), "Saved Canvas credentials.", null));
     }
 
     @Override
     public void prepareFailView(String errorMessage) {
-        settingsViewModel.setState(false);
-        settingsViewModel.firePropertyChange();
-        dashboardViewModel.setErrorMessage("Couldn't save Canvas credentials: " + errorMessage);
+        settingsViewModel.update(settingsViewModel.getState()
+                .failed("Couldn't save Canvas credentials: " + errorMessage));
     }
 }

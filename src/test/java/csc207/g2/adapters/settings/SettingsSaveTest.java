@@ -1,6 +1,5 @@
 package csc207.g2.adapters.settings;
 
-import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
@@ -15,7 +14,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,13 +23,13 @@ class SettingsSaveTest {
     Path directory;
 
     private final SettingsViewModel settings = new SettingsViewModel();
-    private final DashboardViewModel dashboard = new DashboardViewModel();
 
     @Test
     void savingAddsHttpsToTheCanvasUrl() {
         JsonConfigDataAccess config = save(true);
 
-        assertTrue(settings.getState());
+        assertEquals("Saved Canvas credentials.", settings.getState().notice());
+        assertEquals("https://q.utoronto.ca", settings.getState().canvasDomain());
         assertEquals("https://q.utoronto.ca", config.loadConfig().getCanvasDomain());
     }
 
@@ -39,9 +37,8 @@ class SettingsSaveTest {
     void rejectedCredentialsAreNotSaved() {
         JsonConfigDataAccess config = save(false);
 
-        assertFalse(settings.getState());
         assertNull(config.loadConfig().getCanvasDomain());
-        assertTrue(dashboard.getErrorMessage().startsWith("Couldn't save Canvas credentials"));
+        assertTrue(settings.getState().error().startsWith("Couldn't save Canvas credentials"));
     }
 
     private JsonConfigDataAccess save(boolean accepted) {
@@ -62,7 +59,7 @@ class SettingsSaveTest {
                 return accepted;
             }
         };
-        new LoginInteractor(new SettingsPresenter(settings, dashboard), config, canvas)
+        new LoginInteractor(new SettingsPresenter(settings), config, canvas)
                 .execute(new LoginInputData("q.utoronto.ca/", "token"));
         return config;
     }

@@ -59,8 +59,8 @@ public class JsonConfigDataAccess implements ConfigDataAccessInterface {
     }
 
     @Override
-    public void clearConfig() {
-        saveConfig(new Configuration());
+    public boolean clearConfig() {
+        return saveConfig(new Configuration());
     }
 
     private synchronized void writeConfig(Configuration config) throws IOException {

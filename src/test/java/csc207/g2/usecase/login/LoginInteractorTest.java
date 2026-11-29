@@ -62,7 +62,7 @@ class LoginInteractorTest {
         assertEquals("https://canvas.example", candidate.getCanvasDomain());
         assertEquals("valid-token", candidate.getApiKey());
         assertSame(candidate, config.loadConfig());
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
@@ -136,7 +136,7 @@ class LoginInteractorTest {
 
         assertEquals(saved, canvas.validatedCandidate);
         assertNull(config.saveAttempt);
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
@@ -153,7 +153,7 @@ class LoginInteractorTest {
         assertEquals("https://canvas.example", canvas.validatedCandidate.getCanvasDomain());
         assertEquals("valid-token", canvas.validatedCandidate.getApiKey());
         assertSame(canvas.validatedCandidate, config.saveAttempt);
-        assertEquals(new LoginOutputData(true), presenter.output);
+        assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
     }
 
@@ -198,7 +198,7 @@ class LoginInteractorTest {
         }
 
         @Override
-        public void clearConfig() {
+        public boolean clearConfig() {
             throw new UnsupportedOperationException();
         }
     }
