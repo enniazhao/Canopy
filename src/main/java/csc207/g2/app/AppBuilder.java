@@ -49,6 +49,7 @@ import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
 import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
 import csc207.g2.usecase.tasks.ToggleCompletionInteractor;
 import csc207.g2.entities.TaskFilter;
+import csc207.g2.framework.dashboard.HomePanel;
 
 import java.time.LocalDateTime;
 import javax.swing.JFrame;
@@ -160,14 +161,16 @@ public class AppBuilder {
                 (task, completed) -> toggleController.execute(task.id(), task.isCanvasAssignment()),
                 task -> deleteController.execute(task.id())
         );
+        Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
+                addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(
                 dashboardViewModel,
                 this::onTaskSelected,
                 (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
-                () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
-                        addController, addTaskViewModel).setVisible(true)
+                addTask
         );
 
+        HomePanel homePanel = new HomePanel(taskListPanel::getTasks, addTask, this::openTaskFromHome);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 this::applyFilter,
@@ -176,7 +179,8 @@ public class AppBuilder {
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
-                settingsPanel
+                settingsPanel,
+                homePanel
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
@@ -199,6 +203,12 @@ public class AppBuilder {
                 case COURSE -> t.courseCode() != null && t.courseCode().equals(filter.courseCode());
             };
         });
+    }
+
+    private void openTaskFromHome(TaskRowData task) {
+        dashboardView.openTasks();
+        taskListPanel.selectTask(task.id());
+        onTaskSelected(task);
     }
 
     public JFrame build() {
