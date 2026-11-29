@@ -14,14 +14,14 @@ public interface ConfigDataAccessInterface {
      * Saves the configuration and reports whether it was persisted.
      * After a successful save, callers should treat the configuration as read-only.
      */
-    boolean saveConfig(Configuration config, boolean silent);
+    boolean saveConfig(Configuration config);
 
-    default boolean saveConfig(String canvasDomain, String apiKey, boolean silent) {
+    default boolean saveConfig(String canvasDomain, String apiKey) {
         Configuration config = new Configuration();
         config.setCanvasDomain(canvasDomain);
         config.setApiKey(apiKey);
-        return saveConfig(config, silent);
+        return saveConfig(config);
     }
 
-    void clearConfig(boolean silent);
+    void clearConfig();
 }

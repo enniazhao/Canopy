@@ -1,6 +1,7 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.components.UiBadge;
@@ -23,7 +24,6 @@ import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.GridLayout;
 import java.net.URI;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -32,24 +32,6 @@ import java.util.function.Consumer;
  * Right-hand detail pane displaying either a Canvas assignment or a custom task.
  */
 public class TaskDetailPanel extends JPanel {
-
-    public record TaskDetailData(String id,
-                                 boolean isCanvasAssignment,
-                                 String title,
-                                 String courseCode,
-                                 LocalDateTime dueAt,
-                                 Double pointsPossible,
-                                 double weightPercent,
-                                 boolean submitted,
-                                 boolean completed,
-                                 String descriptionOrNotes,
-                                 String htmlUrl) {
-
-        public TaskDetailData withCompleted(boolean newCompleted) {
-            return new TaskDetailData(id, isCanvasAssignment, title, courseCode, dueAt,
-                    pointsPossible, weightPercent, submitted, newCompleted, descriptionOrNotes, htmlUrl);
-        }
-    }
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final String EMPTY = "empty";

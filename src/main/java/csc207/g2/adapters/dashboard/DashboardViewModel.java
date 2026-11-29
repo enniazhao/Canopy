@@ -1,7 +1,6 @@
 package csc207.g2.adapters.dashboard;
 
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Assignment;
 import csc207.g2.entities.TaskFilter.Kind;
 import lombok.Getter;
 

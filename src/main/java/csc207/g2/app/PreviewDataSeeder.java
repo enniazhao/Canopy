@@ -4,8 +4,8 @@ import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.TaskFilter.Kind;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
-import csc207.g2.framework.dashboard.CourseSummaryPanel.CourseCardData;
-import csc207.g2.framework.dashboard.CourseSummaryPanel.GroupRow;
+import csc207.g2.adapters.coursesummary.CourseCardData;
+import csc207.g2.adapters.coursesummary.GroupRow;
 import csc207.g2.framework.tasks.TaskListPanel;
 
 import java.time.LocalDateTime;

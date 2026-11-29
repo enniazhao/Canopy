@@ -1,6 +1,8 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.coursesummary.CourseCardData;
+import csc207.g2.adapters.coursesummary.GroupRow;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
@@ -30,14 +32,6 @@ import java.util.function.Consumer;
  * Displays per-course completion progress and assignment group weight breakdowns.
  */
 public class CourseSummaryPanel extends JPanel {
-
-    public record GroupRow(String name, double weightPercent, int taskCount) { }
-
-    public record CourseCardData(String code,
-                                 String title,
-                                 int completedCount,
-                                 int totalCount,
-                                 List<GroupRow> groups) { }
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
 

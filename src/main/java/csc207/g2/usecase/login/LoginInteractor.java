@@ -25,7 +25,7 @@ public class LoginInteractor implements LoginInputBoundary {
             presenter.prepareFailView("Failed to log in with provided token");
             return;
         }
-        if (!configDataAccess.saveConfig(candidate, true)) {
+        if (!configDataAccess.saveConfig(candidate)) {
             presenter.prepareFailView("Couldn't save Canvas credentials");
             return;
         }
@@ -49,7 +49,7 @@ public class LoginInteractor implements LoginInputBoundary {
         }
 
         if (!candidate.equals(saved)) {
-            configDataAccess.saveConfig(candidate, true);
+            configDataAccess.saveConfig(candidate);
         }
         presenter.prepareSuccessView(new LoginOutputData(true));
     }

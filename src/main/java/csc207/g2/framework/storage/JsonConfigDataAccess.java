@@ -7,7 +7,6 @@ import csc207.g2.entities.Configuration;
 import csc207.g2.usecase.ConfigDataAccessInterface;
 import lombok.SneakyThrows;
 
-import javax.swing.JOptionPane;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -49,27 +48,19 @@ public class JsonConfigDataAccess implements ConfigDataAccessInterface {
     }
 
     @Override
-    public boolean saveConfig(Configuration config, boolean silent) {
+    public boolean saveConfig(Configuration config) {
         Objects.requireNonNull(config, "config");
         try {
             writeConfig(config);
         } catch (IOException e) {
-            if (!silent) {
-                JOptionPane.showMessageDialog(null, "Couldn't save " + configFile + ": " + e.getMessage(),
-                        "Canopy", JOptionPane.ERROR_MESSAGE);
-            }
             return false;
-        }
-        if (!silent) {
-            JOptionPane.showMessageDialog(null, "Saved to " + configFile, "Canopy",
-                    JOptionPane.INFORMATION_MESSAGE);
         }
         return true;
     }
 
     @Override
-    public void clearConfig(boolean silent) {
-        saveConfig(new Configuration(), silent);
+    public void clearConfig() {
+        saveConfig(new Configuration());
     }
 
     private synchronized void writeConfig(Configuration config) throws IOException {

@@ -7,6 +7,7 @@ import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
+import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.Configuration;
 import csc207.g2.framework.canvas.CanvasDataAccess;
@@ -193,7 +194,7 @@ public class AppBuilder {
             return;
         }
 
-        if (!configDataAccess.saveConfig(domain, apiKey, true)) {
+        if (!configDataAccess.saveConfig(domain, apiKey)) {
             dashboardViewModel.setErrorMessage("Couldn't save Canvas credentials.");
             return;
         }
@@ -207,7 +208,7 @@ public class AppBuilder {
     }
 
     private void handleLogout() {
-        configDataAccess.clearConfig(true);
+        configDataAccess.clearConfig();
         if (settingsPanel != null) {
             settingsPanel.setConnectionInfo("", "");
         }
@@ -225,7 +226,7 @@ public class AppBuilder {
 
     private void onTaskSelected(TaskRowData selected) {
         boolean isCanvasTask = selected.courseCode() != null;
-        taskDetailPanel.setTask(new TaskDetailPanel.TaskDetailData(
+        taskDetailPanel.setTask(new TaskDetailData(
                 selected.id(),
                 isCanvasTask,
                 selected.title(),

@@ -1,6 +1,7 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.tasks.NewTaskData;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -30,12 +31,6 @@ import java.util.function.Consumer;
  * Modal popup dialog for creating a custom task.
  */
 public class AddTaskDialog extends JDialog {
-
-    /** Entered form values passed to the onSubmit callback. */
-    public record NewTaskData(String title,
-                              LocalDate dueDate,
-                              String courseCode,
-                              String notes) { }
 
     private static final String PERSONAL_OPTION = "Personal";
 

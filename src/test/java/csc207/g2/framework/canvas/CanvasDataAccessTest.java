@@ -42,7 +42,7 @@ class CanvasDataAccessTest {
         configDataAccess = new JsonConfigDataAccess(configDirectory.resolve("config.json"));
         dataAccess = new CanvasDataAccess(configDataAccess);
         String canvasDomain = "http://127.0.0.1:" + server.getAddress().getPort();
-        assertTrue(configDataAccess.saveConfig(canvasDomain, "secret-token", true));
+        assertTrue(configDataAccess.saveConfig(canvasDomain, "secret-token"));
     }
 
     @AfterEach
@@ -114,7 +114,7 @@ class CanvasDataAccessTest {
         dataAccess.getCourses();
         assertEquals("Bearer secret-token", authHeader.get());
         String canvasDomain = configDataAccess.loadConfig().getCanvasDomain();
-        assertTrue(configDataAccess.saveConfig(canvasDomain, "updated-token", true));
+        assertTrue(configDataAccess.saveConfig(canvasDomain, "updated-token"));
 
         dataAccess.getCourses();
         assertEquals("Bearer updated-token", authHeader.get());
