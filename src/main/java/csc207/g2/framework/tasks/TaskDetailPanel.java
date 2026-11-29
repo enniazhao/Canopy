@@ -258,9 +258,7 @@ public class TaskDetailPanel extends JPanel {
             bar.add(openCanvasBtn, BorderLayout.WEST);
         } else {
             JButton deleteBtn = new JButton("Delete Task");
-            deleteBtn.putClientProperty(FlatClientProperties.STYLE,
-                    "foreground: $Component.error.focusedBorderColor;"
-                            + "borderColor: $Component.error.focusedBorderColor");
+            deleteBtn.putClientProperty(FlatClientProperties.STYLE_CLASS, "danger");
             deleteBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             deleteBtn.addActionListener(e -> {
                 if (onDeleteTask != null) {

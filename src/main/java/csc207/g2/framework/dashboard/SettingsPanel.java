@@ -210,10 +210,7 @@ public class SettingsPanel extends JPanel {
         textStack.add(Box.createVerticalStrut(2));
         textStack.add(desc);
 
-        logoutButton.putClientProperty(FlatClientProperties.STYLE,
-                "foreground: $Component.error.focusedBorderColor;"
-                        + "borderColor: $Component.error.focusedBorderColor;"
-                        + "font: $semibold.font");
+        logoutButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "danger");
         logoutButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         logoutButton.addActionListener(e -> {
             if (onLogout != null) {
