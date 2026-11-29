@@ -29,7 +29,9 @@ import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
+import csc207.g2.entities.TaskFilter;
 
+import java.time.LocalDateTime;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -138,7 +140,7 @@ public class AppBuilder {
 
         dashboardView = new DashboardView(
                 dashboardViewModel,
-                filter -> System.out.println("Filter: " + filter),
+                this::applyFilter,
                 () -> CompletableFuture.runAsync(syncController::onSyncClicked),
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
@@ -150,6 +152,22 @@ public class AppBuilder {
         PreviewDataSeeder.seed(dashboardViewModel, taskListPanel, courseSummaryPanel, initialCourses);
         pages.add(dashboardView, Page.DASHBOARD.name());
         return this;
+    }
+
+    private void applyFilter(TaskFilter filter) {
+        LocalDateTime now = LocalDateTime.now();
+        taskListPanel.setViewFilter(t -> {
+            boolean done = t.completed() || t.submitted();
+            return switch (filter.kind()) {
+                case TODO -> !done;
+                case ALL -> true;
+                case UPCOMING -> !done && t.dueAt() != null && t.dueAt().isAfter(now);
+                case OVERDUE -> !done && t.dueAt() != null && t.dueAt().isBefore(now);
+                case COMPLETED -> done;
+                case PERSONAL -> t.courseCode() == null;
+                case COURSE -> t.courseCode() != null && t.courseCode().equals(filter.courseCode());
+            };
+        });
     }
 
     public JFrame build() {
