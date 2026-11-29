@@ -39,7 +39,7 @@ final class PreviewDataSeeder {
         if (dashboardViewModel != null) {
             dashboardViewModel.setCoursesAndCounts(
                     courses,
-                    Map.of(Kind.ALL, 3, Kind.UPCOMING, 2, Kind.OVERDUE, 1, Kind.COMPLETED, 0)
+                    Map.of(Kind.TODO, 3, Kind.ALL, 3, Kind.UPCOMING, 2, Kind.OVERDUE, 1, Kind.COMPLETED, 0)
             );
         }
 

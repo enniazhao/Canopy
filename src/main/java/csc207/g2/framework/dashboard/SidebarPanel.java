@@ -49,7 +49,7 @@ public class SidebarPanel extends JPanel {
     private final List<JToggleButton> courseButtons = new ArrayList<>();
     private final JButton syncButton = new JButton("Sync Courses");
 
-    private JToggleButton allTasksButton;
+    private JToggleButton todoButton;
     private JToggleButton personalButton;
 
     public SidebarPanel(Consumer<TaskFilter> onFilter,
@@ -69,7 +69,7 @@ public class SidebarPanel extends JPanel {
         add(buildNav(), BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
 
-        allTasksButton.setSelected(true);
+        todoButton.setSelected(true);
     }
 
     @Override
@@ -134,7 +134,8 @@ public class SidebarPanel extends JPanel {
         nav.add(buildSectionHeader("TASKS"));
         nav.add(Box.createVerticalStrut(4));
 
-        allTasksButton = addQuick(nav, "All Tasks", Kind.ALL);
+        todoButton = addQuick(nav, "To Do", Kind.TODO);
+        addQuick(nav, "All Tasks", Kind.ALL);
         addQuick(nav, "Upcoming", Kind.UPCOMING);
         addQuick(nav, "Overdue", Kind.OVERDUE);
         addQuick(nav, "Completed", Kind.COMPLETED);
