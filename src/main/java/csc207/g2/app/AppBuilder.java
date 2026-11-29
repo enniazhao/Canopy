@@ -39,6 +39,7 @@ import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
+import csc207.g2.framework.tasks.WeeklyCalendarPanel;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
@@ -89,6 +90,7 @@ public class AppBuilder {
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
     private TaskDetailPanel taskDetailPanel;
+    private WeeklyCalendarPanel weeklyCalendarPanel;
     private CourseSummaryPanel courseSummaryPanel;
     private SyncController syncController;
     private LoginController loginController;
@@ -181,6 +183,11 @@ public class AppBuilder {
                 (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
                 addTask
         );
+        weeklyCalendarPanel = new WeeklyCalendarPanel(Clock.systemDefaultZone(), dashboardViewModel::getTaskRows,
+                task -> {
+                    taskListPanel.selectTask(task.id());
+                    onTaskSelected(task);
+                });
 
         HomePanel homePanel = new HomePanel(dashboardViewModel::getTaskRows, addTask, this::openTaskFromHome);
         dashboardView = new DashboardView(
@@ -193,6 +200,7 @@ public class AppBuilder {
                 courseSummaryPanel,
                 settingsPanel,
                 homePanel,
+                weeklyCalendarPanel,
                 summaryController::execute
         );
 
@@ -236,6 +244,7 @@ public class AppBuilder {
 
     private void onTaskSelected(TaskRowData selected) {
         taskDetailPanel.setTask(TaskDetailData.from(selected));
+        weeklyCalendarPanel.selectTask(selected.id());
     }
 
     private void showPage(Page page) {

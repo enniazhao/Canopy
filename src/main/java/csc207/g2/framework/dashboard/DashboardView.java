@@ -5,6 +5,7 @@ import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
+import csc207.g2.framework.tasks.WeeklyCalendarPanel;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -25,6 +26,7 @@ import java.util.function.Consumer;
 public class DashboardView extends JPanel implements PropertyChangeListener {
 
     private static final String TASKS = "tasks";
+    private static final String CALENDAR = "calendar";
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
     private static final String HOME = "home";
@@ -38,6 +40,12 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private final Runnable onTasksChanged;
     private final CardLayout pages = new CardLayout();
     private final JPanel pageHost = new JPanel(pages);
+    private final CardLayout taskPages = new CardLayout();
+    private final JPanel taskPageHost = new JPanel(taskPages);
+    private final WeeklyCalendarPanel weeklyCalendar;
+    private final SplitPane taskSplit;
+    private int listDivider = 460;
+    private int calendarDivider = -1;
 
     public DashboardView(DashboardViewModel viewModel,
                          Consumer<TaskFilter> onFilter,
@@ -48,15 +56,21 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent courseSummary,
                          JComponent settings,
                          JComponent home,
+                         WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
         this.viewModel = viewModel;
+        this.weeklyCalendar = weeklyCalendar;
+
+        taskPageHost.add(taskList, TASKS);
+        taskPageHost.add(weeklyCalendar, CALENDAR);
+        taskSplit = buildTasksCard(taskPageHost, taskDetail);
         this.viewModel.addPropertyChangeListener(this);
 
         sidebar = new SidebarPanel(
                 filter -> {
-                    pages.show(pageHost, TASKS);
+                    showTaskPage(false);
                     onFilter.accept(filter);
                 },
                 () -> BackgroundTask.run(onSync, () -> { }, failure -> {
@@ -68,9 +82,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     onCourseSummary.run();
                 },
                 () -> pages.show(pageHost, SETTINGS),
-                () -> pages.show(pageHost, HOME));
+                () -> pages.show(pageHost, HOME),
+                () -> showTaskPage(true));
 
-        pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
+        pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
@@ -104,6 +119,9 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             sidebar.setCourses(viewModel.getCourses());
             sidebar.setSyncing(viewModel.isSyncing());
             onTasksChanged.run();
+            if (weeklyCalendar.isShowing()) {
+                weeklyCalendar.refresh();
+            }
         } else if (DashboardViewModel.SUMMARY_CHANGED.equals(evt.getPropertyName())) {
             sidebar.setCounts(viewModel.getCounts());
         }
@@ -115,6 +133,35 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     public void selectCourse(String code) {
         sidebar.selectCourse(code);
+    }
+
+    private void showTaskPage(boolean calendar) {
+        pages.show(pageHost, TASKS);
+        if (calendar != weeklyCalendar.isVisible()) {
+            if (calendar) {
+                listDivider = taskSplit.getDividerLocation();
+                taskSplit.setResizeWeight(1);
+                if (calendarDivider < 0) {
+                    calendarDivider = pageHost.getWidth() - 300;
+                }
+                taskSplit.setDividerLocation(clampDivider(calendarDivider));
+            } else {
+                calendarDivider = taskSplit.getDividerLocation();
+                taskSplit.setResizeWeight(0.44);
+                taskSplit.setDividerLocation(clampDivider(listDivider));
+            }
+        }
+        taskPages.show(taskPageHost, calendar ? CALENDAR : TASKS);
+        if (calendar) {
+            weeklyCalendar.refresh();
+        }
+    }
+
+    private int clampDivider(int location) {
+        int min = taskPageHost.getMinimumSize().width;
+        int max = Math.max(min, pageHost.getWidth() - taskSplit.getRightComponent().getMinimumSize().width
+                - taskSplit.getDividerSize());
+        return Math.max(min, Math.min(location, max));
     }
 
     private static SplitPane buildTasksCard(JComponent list, JComponent detail) {
