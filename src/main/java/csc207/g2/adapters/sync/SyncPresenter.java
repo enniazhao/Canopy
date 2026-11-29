@@ -1,19 +1,23 @@
 package csc207.g2.adapters.sync;
 
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.tasks.CustomTaskRows;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.Assignment;
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Course;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
+import csc207.g2.usecase.tasks.CustomTaskData;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class SyncPresenter implements SyncCoursesOutputBoundary {
@@ -40,9 +44,11 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
     public void prepareSuccessView(SyncCoursesOutputData outputData) {
         dashboardViewModel.setSyncing(false);
 
-        dashboardViewModel.setCoursesAndCounts(
-                outputData.courses().stream().map(Course::getFormattedCode).distinct().toList(),
-                outputData.counts());
+        Map<String, Integer> courseIds = new LinkedHashMap<>();
+        for (Course course : outputData.courses()) {
+            courseIds.putIfAbsent(course.getFormattedCode(), course.getId());
+        }
+        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds);
         List<TaskRowData> taskRows = new ArrayList<>();
         for (Course course : outputData.courses()) {
             List<AssignmentGroup> groups = outputData.assignmentGroupsByCourseId().getOrDefault(course.getId(), List.of());
@@ -57,12 +63,16 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                             course.getFormattedCode(),
                             toLocalDueDate(assignment.getDueDate()),
                             0,
-                            false, // TODO(#25): read local completed state instead of defaulting to false
+                            outputData.completedAssignmentIds().contains(assignment.getId()),
                             assignment.isSubmitted(),
-                            true
+                            true,
+                            null
                     ));
                 }
             }
+        }
+        for (CustomTaskData task : outputData.customTasks()) {
+            taskRows.add(CustomTaskRows.toRow(task, courseIds));
         }
         dashboardViewModel.setTaskRows(taskRows);
 

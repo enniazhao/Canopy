@@ -31,12 +31,7 @@ public record TaskDetailData(String id,
                 row.completed(),
                 canvas
                         ? "<p>Complete the implementation and push your changes before the deadline.</p>"
-                        : "Personal task item.",
+                        : row.notes(),
                 canvas ? "https://q.utoronto.ca" : null);
-    }
-
-    public TaskDetailData withCompleted(boolean newCompleted) {
-        return new TaskDetailData(id, isCanvasAssignment, title, courseCode, dueAt,
-                pointsPossible, weightPercent, submitted, newCompleted, descriptionOrNotes, htmlUrl);
     }
 }

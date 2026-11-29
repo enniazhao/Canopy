@@ -257,18 +257,10 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         checkbox.setFocusable(false);
         checkbox.setVerticalAlignment(SwingConstants.TOP);
         checkbox.addActionListener(e -> {
-            boolean checked = checkbox.isSelected();
-            TaskRowData updated = task.withCompleted(checked);
-            for (int i = 0; i < allTasks.size(); i++) {
-                if (Objects.equals(allTasks.get(i).id(), task.id())) {
-                    allTasks.set(i, updated);
-                    break;
-                }
-            }
             if (onToggleComplete != null) {
-                onToggleComplete.accept(updated, checked);
+                // The row redraws from the view model once the change is saved.
+                onToggleComplete.accept(task, checkbox.isSelected());
             }
-            renderVisibleTasks();
         });
         return checkbox;
     }

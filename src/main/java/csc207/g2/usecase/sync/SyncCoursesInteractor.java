@@ -2,8 +2,10 @@ package csc207.g2.usecase.sync;
 
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Course;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.entities.LocalTaskData;
 import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
+import csc207.g2.usecase.tasks.CustomTaskData;
+import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
@@ -16,18 +18,11 @@ public class SyncCoursesInteractor implements SyncCoursesInputBoundary {
 
     private final SyncCoursesOutputBoundary outputBoundary;
     private final CanvasDataAccessInterface canvasDataAccess;
+    private final LocalTaskDataAccessInterface localTaskDataAccess;
 
     @Override
     public void execute() {
         outputBoundary.prepareSyncStarted();
-
-        // Replace with real counts once filtering is implemented
-        Map<Kind, Integer> counts = Map.of(
-                Kind.ALL, 12,
-                Kind.UPCOMING, 8,
-                Kind.OVERDUE, 1,
-                Kind.COMPLETED, 3
-        );
 
         List<Course> syncedCourses;
         try {
@@ -54,8 +49,18 @@ public class SyncCoursesInteractor implements SyncCoursesInputBoundary {
             return;
         }
 
-        outputBoundary.prepareSuccessView(
-                new SyncCoursesOutputData(syncedCourses, assignmentGroupsByCourseId, counts, failedCourses));
+        // Read after the network calls, so tasks changed during the sync are included.
+        LocalTaskData localData;
+        try {
+            localData = localTaskDataAccess.loadLocalData();
+        } catch (RuntimeException e) {
+            outputBoundary.prepareFailView("Couldn't read your saved tasks: " + reason(e));
+            return;
+        }
+
+        outputBoundary.prepareSuccessView(new SyncCoursesOutputData(syncedCourses, assignmentGroupsByCourseId,
+                failedCourses, localData.getCompletedAssignmentIds(),
+                localData.getCustomTasks().stream().map(CustomTaskData::of).toList()));
     }
 
     private static String reason(Exception e) {

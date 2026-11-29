@@ -4,6 +4,7 @@ import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.Course;
 import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
+import csc207.g2.usecase.tasks.InMemoryLocalTasks;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -18,7 +19,7 @@ class SyncCoursesInteractorTest {
 
     @Test
     void oneFailingCourseDoesNotHideTheOthers() {
-        new SyncCoursesInteractor(presenter, canvasFailingFor(Set.of(2))).execute();
+        new SyncCoursesInteractor(presenter, canvasFailingFor(Set.of(2)), new InMemoryLocalTasks()).execute();
 
         assertNull(presenter.error);
         assertEquals(Set.of(1), presenter.output.assignmentGroupsByCourseId().keySet());
@@ -27,7 +28,7 @@ class SyncCoursesInteractorTest {
 
     @Test
     void failsWhenNoCourseCanBeLoaded() {
-        new SyncCoursesInteractor(presenter, canvasFailingFor(Set.of(1, 2))).execute();
+        new SyncCoursesInteractor(presenter, canvasFailingFor(Set.of(1, 2)), new InMemoryLocalTasks()).execute();
 
         assertNull(presenter.output);
         assertEquals("Couldn't sync with Canvas: no access", presenter.error);

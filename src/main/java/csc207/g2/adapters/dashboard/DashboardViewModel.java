@@ -6,6 +6,7 @@ import lombok.Getter;
 
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -21,7 +22,7 @@ public class DashboardViewModel {
     @Getter
     private List<TaskRowData> taskRows = List.of();
     @Getter
-    private Map<Kind, Integer> counts = Map.of();
+    private Map<String, Integer> courseIds = Map.of();
     @Getter
     private boolean syncing = false;
     @Getter
@@ -38,10 +39,16 @@ public class DashboardViewModel {
         support.firePropertyChange(STATE_CHANGED, old, syncing);
     }
 
-    public void setCoursesAndCounts(List<String> courses, Map<Kind, Integer> counts) {
+    /** @param courseIds the same courses, from course code to id */
+    public void setCourses(List<String> courses, Map<String, Integer> courseIds) {
         this.courses = courses;
-        this.counts = counts;
+        this.courseIds = courseIds;
         support.firePropertyChange(STATE_CHANGED, null, this);
+    }
+
+    /** Counts of the current tasks, as of now. */
+    public Map<Kind, Integer> getCounts() {
+        return TaskCounts.of(taskRows, LocalDateTime.now());
     }
 
     public void setTaskRows(List<TaskRowData> taskRows){

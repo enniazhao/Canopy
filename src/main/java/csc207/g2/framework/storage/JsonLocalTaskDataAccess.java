@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Objects;
 
 public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
@@ -42,7 +44,17 @@ public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + tasksFile, e);
         }
-        return data == null ? new LocalTaskData() : data;
+        if (data == null) {
+            return new LocalTaskData();
+        }
+        // A hand-edited file can hold explicit nulls.
+        if (data.getCompletedAssignmentIds() == null) {
+            data.setCompletedAssignmentIds(new HashSet<>());
+        }
+        if (data.getCustomTasks() == null) {
+            data.setCustomTasks(new ArrayList<>());
+        }
+        return data;
     }
 
     private void backUpUnreadableFile() {

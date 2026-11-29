@@ -1,6 +1,7 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.Toast;
@@ -17,6 +18,7 @@ import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -47,9 +49,19 @@ public class TaskDetailPanel extends JPanel {
 
     private TaskDetailData currentTask;
 
-    public TaskDetailPanel(BiConsumer<TaskDetailData, Boolean> onToggleComplete,
+    public TaskDetailPanel(DashboardViewModel viewModel,
+                           BiConsumer<TaskDetailData, Boolean> onToggleComplete,
                            Consumer<TaskDetailData> onDeleteTask) {
         setLayout(rootCards);
+        viewModel.addPropertyChangeListener(event -> {
+            if (DashboardViewModel.STATE_CHANGED.equals(event.getPropertyName())) {
+                if (SwingUtilities.isEventDispatchThread()) {
+                    refresh(viewModel);
+                } else {
+                    SwingUtilities.invokeLater(() -> refresh(viewModel));
+                }
+            }
+        });
 
         add(buildEmptyState(), EMPTY);
         add(contentWrapper, CONTENT);
@@ -58,6 +70,18 @@ public class TaskDetailPanel extends JPanel {
         this.onDeleteTask = onDeleteTask;
 
         clearSelection();
+    }
+
+    /** Redraws the selected task from the latest rows, or clears the pane if it is gone. */
+    private void refresh(DashboardViewModel viewModel) {
+        if (currentTask == null) {
+            return;
+        }
+        setTask(viewModel.getTaskRows().stream()
+                .filter(row -> row.id().equals(currentTask.id()))
+                .findFirst()
+                .map(TaskDetailData::from)
+                .orElse(null));
     }
 
     public void clearSelection() {
@@ -242,7 +266,6 @@ public class TaskDetailPanel extends JPanel {
                 if (onDeleteTask != null) {
                     onDeleteTask.accept(task);
                 }
-                clearSelection();
             });
             bar.add(deleteBtn, BorderLayout.WEST);
         }
@@ -254,11 +277,8 @@ public class TaskDetailPanel extends JPanel {
             if (currentTask == null) {
                 return;
             }
-            boolean nextState = !currentTask.completed();
-            TaskDetailData updated = currentTask.withCompleted(nextState);
-            setTask(updated);
             if (onToggleComplete != null) {
-                onToggleComplete.accept(updated, nextState);
+                onToggleComplete.accept(currentTask, !currentTask.completed());
             }
         });
         bar.add(toggleCompleteBtn, BorderLayout.EAST);

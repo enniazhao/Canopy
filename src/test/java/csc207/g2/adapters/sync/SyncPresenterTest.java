@@ -6,11 +6,14 @@ import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.entities.Assignment;
 import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Course;
+import csc207.g2.entities.TaskFilter.Kind;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
+import csc207.g2.usecase.tasks.CustomTaskData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,19 +32,28 @@ class SyncPresenterTest {
         DashboardViewModel viewModel = new DashboardViewModel();
 
         new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(
-                List.of(course, unnamed), Map.of(1, List.of(group)), Map.of(), List.of(unnamed)));
+                List.of(course, unnamed), Map.of(1, List.of(group)), List.of(unnamed), Set.of(10),
+                List.of(new CustomTaskData("task-1", "Review notes", "", "2026-12-01", 1, false))));
 
         assertEquals(List.of("CSC207", "Course 2"), viewModel.getCourses());
         TaskRowData row = viewModel.getTaskRows().get(0);
         assertEquals("CSC207", row.courseCode());
         assertTrue(row.canvasAssignment());
+        assertTrue(row.completed());
+        TaskRowData custom = viewModel.getTaskRows().get(1);
+        assertEquals("CSC207", custom.courseCode());
+        assertFalse(custom.canvasAssignment());
+        assertEquals(1, viewModel.getCounts().get(Kind.COMPLETED));
+        assertEquals(2, viewModel.getCounts().get(Kind.ALL));
         assertEquals("Couldn't load assignments for Course 2", viewModel.getErrorMessage());
     }
 
     @Test
     void customTaskWithACourseIsNotTreatedAsACanvasAssignment() {
         TaskDetailData detail = TaskDetailData.from(
-                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false));
+                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false, "Chapter 3"));
+
+        assertEquals("Chapter 3", detail.descriptionOrNotes());
 
         assertFalse(detail.isCanvasAssignment());
         assertEquals(null, detail.htmlUrl());
