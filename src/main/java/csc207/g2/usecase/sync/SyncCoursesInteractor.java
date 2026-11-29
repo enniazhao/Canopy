@@ -23,6 +23,7 @@ public class SyncCoursesInteractor implements SyncCoursesInputBoundary {
 
         // Replace with real counts once filtering is implemented
         Map<Kind, Integer> counts = Map.of(
+                Kind.TODO, 9,
                 Kind.ALL, 12,
                 Kind.UPCOMING, 8,
                 Kind.OVERDUE, 1,

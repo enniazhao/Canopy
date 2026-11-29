@@ -71,6 +71,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
         add(sidebar, BorderLayout.WEST);
         add(pageHost, BorderLayout.CENTER);
+        onFilter.accept(TaskFilter.of(TaskFilter.Kind.TODO));
 
         addComponentListener(new ComponentAdapter() {
             @Override
