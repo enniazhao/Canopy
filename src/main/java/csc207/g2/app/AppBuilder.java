@@ -53,6 +53,7 @@ import csc207.g2.usecase.tasks.DeleteCustomTaskInteractor;
 import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
 import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
 import csc207.g2.usecase.tasks.ToggleCompletionInteractor;
+import csc207.g2.framework.dashboard.HomePanel;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -170,16 +171,18 @@ public class AppBuilder {
                 dashboardViewModel);
         SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
                 new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
+        Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
+                addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(
                 dashboardViewModel,
                 taskListViewModel,
                 searchController,
                 this::onTaskSelected,
                 (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
-                () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
-                        addController, addTaskViewModel).setVisible(true)
+                addTask
         );
 
+        HomePanel homePanel = new HomePanel(dashboardViewModel::getTaskRows, addTask, this::openTaskFromHome);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
@@ -189,6 +192,7 @@ public class AppBuilder {
                 taskDetailPanel,
                 courseSummaryPanel,
                 settingsPanel,
+                homePanel,
                 summaryController::execute
         );
 
@@ -196,6 +200,12 @@ public class AppBuilder {
                 new LoadCustomTasksPresenter(dashboardViewModel), localTaskDataAccess)).execute();
         pages.add(dashboardView, Page.DASHBOARD.name());
         return this;
+    }
+
+    private void openTaskFromHome(TaskRowData task) {
+        dashboardView.openTasks();
+        taskListPanel.selectTask(task.id());
+        onTaskSelected(task);
     }
 
     public JFrame build() {
