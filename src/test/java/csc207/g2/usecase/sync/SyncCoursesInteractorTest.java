@@ -26,7 +26,8 @@ class SyncCoursesInteractorTest {
     private final FakeSyncCourseOutputBoundary presenter = new FakeSyncCourseOutputBoundary();
     private final FakeSyncCanvasDataAccess canvas = new FakeSyncCanvasDataAccess();
     private final InMemoryLocalTasks localTasks = new InMemoryLocalTasks();
-    private final SyncCoursesInteractor interactor = new SyncCoursesInteractor(presenter, canvas, localTasks);
+    private final InMemoryCourseCache cache = new InMemoryCourseCache();
+    private final SyncCoursesInteractor interactor = new SyncCoursesInteractor(presenter, canvas, localTasks, cache);
 
     private final Course csc = new Course(1, "CSC207H1F", "Software Design");
     private final Course mat = new Course(2, "MAT223H1F", "Linear Algebra I");
@@ -187,7 +188,7 @@ class SyncCoursesInteractorTest {
         };
         canvas.courses = List.of(csc);
 
-        new SyncCoursesInteractor(presenter, canvas, unreadable).execute();
+        new SyncCoursesInteractor(presenter, canvas, unreadable, cache).execute();
 
         assertEquals(List.of("syncStarted", "fail"), presenter.calls);
         assertNull(presenter.outputData);
@@ -203,5 +204,36 @@ class SyncCoursesInteractorTest {
 
     private static AssignmentGroup group(String name, float weight, Assignment... assignments) {
         return new AssignmentGroup(name, null, weight, null, List.of(assignments));
+    }
+
+    @Test
+    void execute_success_cachesWhatWasFetched() {
+        canvas.courses = List.of(csc, mat);
+        canvas.assignmentGroupsByCourseId.put(1, List.of(group("Labs", 20f, assignment(10, "Lab 1"))));
+        canvas.assignmentGroupsFailures.put(2, new IllegalStateException("forbidden"));
+
+        interactor.execute();
+
+        assertEquals(List.of(csc, mat), cache.saved.courses());
+        assertEquals(Set.of(1), cache.saved.groupsByCourseId().keySet());
+    }
+
+    @Test
+    void execute_canvasFails_keepsThePreviousCache() {
+        canvas.coursesFailure = new IllegalStateException("offline");
+
+        interactor.execute();
+
+        assertNull(cache.saved);
+    }
+
+    @Test
+    void execute_cacheCannotBeWritten_stillShowsTheSyncedCourses() {
+        canvas.courses = List.of(csc);
+        cache.failure = new IllegalStateException("disk full");
+
+        interactor.execute();
+
+        assertEquals(List.of("syncStarted", "success"), presenter.calls);
     }
 }

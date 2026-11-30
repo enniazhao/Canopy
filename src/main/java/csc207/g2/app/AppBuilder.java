@@ -14,6 +14,7 @@ import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.adapters.summary.SummarizeTasksController;
 import csc207.g2.adapters.summary.SummarizeTasksPresenter;
+import csc207.g2.adapters.sync.LoadCachedCoursesController;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.adapters.tasks.AddCustomTaskController;
@@ -35,6 +36,7 @@ import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
+import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
 import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
@@ -45,9 +47,9 @@ import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
+import csc207.g2.usecase.sync.LoadCachedCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
-import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.usecase.tasks.AddCustomTaskInteractor;
 import csc207.g2.usecase.tasks.DeleteCustomTaskInteractor;
 import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
@@ -82,6 +84,7 @@ public class AppBuilder {
     private final JsonConfigDataAccess configDataAccess = new JsonConfigDataAccess();
     private final CanvasDataAccess canvasDataAccess = new CanvasDataAccess(configDataAccess);
     private final LocalTaskDataAccessInterface localTaskDataAccess = new JsonLocalTaskDataAccess();
+    private final JsonCourseCacheDataAccess courseCacheDataAccess = new JsonCourseCacheDataAccess();
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
     private final SettingsViewModel settingsViewModel = new SettingsViewModel();
@@ -91,6 +94,7 @@ public class AppBuilder {
     private TaskDetailPanel taskDetailPanel;
     private CourseSummaryPanel courseSummaryPanel;
     private SyncController syncController;
+    private LoadCachedCoursesController loadCachedCoursesController;
     private LoginController loginController;
     private LoginView loginView;
     private Page currentPage;
@@ -114,10 +118,12 @@ public class AppBuilder {
 
     public AppBuilder addSyncUseCase() {
 
-        SyncCoursesOutputBoundary syncPresenter = new SyncPresenter(dashboardViewModel);
+        SyncPresenter syncPresenter = new SyncPresenter(dashboardViewModel);
         SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter,
-                canvasDataAccess, localTaskDataAccess);
+                canvasDataAccess, localTaskDataAccess, courseCacheDataAccess);
         this.syncController = new SyncController(syncInteractor);
+        this.loadCachedCoursesController = new LoadCachedCoursesController(new LoadCachedCoursesInteractor(
+                syncPresenter, courseCacheDataAccess, localTaskDataAccess));
         return this;
     }
 
@@ -221,6 +227,12 @@ public class AppBuilder {
     private void handleViewChange(String viewName) {
         if ("dashboard".equals(viewName)) {
             showPage(Page.DASHBOARD);
+            // Every login, manual or from saved config, lands here: show what the last sync saved,
+            // then replace it with fresh Canvas data.
+            if (dashboardView != null) {
+                loadCachedCoursesController.execute();
+                dashboardView.startSync();
+            }
         } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
             showPage(Page.LOGIN);
         }
@@ -230,7 +242,7 @@ public class AppBuilder {
         LoginController saveController = new LoginController(new LoginInteractor(
                 new SettingsPresenter(settingsViewModel), configDataAccess, canvasDataAccess));
         LogoutController logoutController = new LogoutController(new LogoutInteractor(
-                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess));
+                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess, courseCacheDataAccess));
         return new SettingsPanel(settingsViewModel, saveController, logoutController);
     }
 

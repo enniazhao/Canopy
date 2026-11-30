@@ -12,20 +12,27 @@ class LogoutInteractorTest {
     private final List<String> events = new ArrayList<>();
 
     @Test
-    void clearsCredentialsThenReportsSuccess() {
-        logout(true);
+    void clearsCachedCoursesAndCredentialsThenReportsSuccess() {
+        logout(true, true);
 
-        assertEquals(List.of("clear", "success"), events);
+        assertEquals(List.of("clearCache", "clear", "success"), events);
     }
 
     @Test
     void reportsFailureWhenCredentialsCannotBeCleared() {
-        logout(false);
+        logout(true, false);
 
-        assertEquals(List.of("clear", "fail"), events);
+        assertEquals(List.of("clearCache", "clear", "fail"), events);
     }
 
-    private void logout(boolean cleared) {
+    @Test
+    void staysLoggedInWhenCachedCoursesCannotBeCleared() {
+        logout(false, true);
+
+        assertEquals(List.of("clearCache", "fail"), events);
+    }
+
+    private void logout(boolean cacheCleared, boolean cleared) {
         new LogoutInteractor(new LogoutOutputBoundary() {
             @Override
             public void prepareSuccessView() {
@@ -39,6 +46,9 @@ class LogoutInteractorTest {
         }, () -> {
             events.add("clear");
             return cleared;
+        }, () -> {
+            events.add("clearCache");
+            return cacheCleared;
         }).execute();
     }
 }
