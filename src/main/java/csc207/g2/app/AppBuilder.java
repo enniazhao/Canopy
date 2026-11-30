@@ -206,9 +206,21 @@ public class AppBuilder {
                 this::openTaskFromHome);
         dashboardViewModel.addPropertyChangeListener(evt -> {
             if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
-                SwingUtilities.invokeLater(homePanel::refresh);
+                SwingUtilities.invokeLater(() -> {
+                    homePanel.refresh();
+                    homePanel.setSyncing(dashboardViewModel.isSyncing());
+                });
             }
         });
+
+        homePanel.setOnOpenCourse(code -> dashboardView.selectCourse(code));
+        homePanel.setCourseCodes(dashboardViewModel::getCourses);
+        dashboardViewModel.addPropertyChangeListener(evt -> {
+            if (DashboardViewModel.SYNCED_CHANGED.equals(evt.getPropertyName())) {
+                SwingUtilities.invokeLater(() -> homePanel.setLastSynced(dashboardViewModel.getLastSynced()));
+            }
+        });
+
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,

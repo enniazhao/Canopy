@@ -53,6 +53,7 @@ public class SidebarPanel extends JPanel {
 
     private JToggleButton todoButton;
     private JToggleButton personalButton;
+    private JToggleButton homeButton;
 
     public SidebarPanel(Consumer<TaskFilter> onFilter,
                         Runnable onSync,
@@ -75,7 +76,7 @@ public class SidebarPanel extends JPanel {
         add(buildNav(), BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
 
-        todoButton.setSelected(true);
+        homeButton.setSelected(true);
     }
 
     @Override
@@ -147,7 +148,8 @@ public class SidebarPanel extends JPanel {
     private JScrollPane buildNav() {
         ScrollableStackPanel nav = new ScrollableStackPanel(12, HORIZONTAL_MARGIN, 4, HORIZONTAL_MARGIN);
 
-        nav.add(navButton("Home", onOpenHome));
+        homeButton = navButton("Home", onOpenHome);
+        nav.add(homeButton);
         nav.add(Box.createVerticalStrut(12));
 
         nav.add(buildSectionHeader("TASKS"));

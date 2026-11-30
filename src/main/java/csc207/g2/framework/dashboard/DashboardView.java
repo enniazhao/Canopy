@@ -88,7 +88,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
-        pages.show(pageHost, TASKS);
+        pages.show(pageHost, HOME);
 
         add(sidebar, BorderLayout.WEST);
         add(pageHost, BorderLayout.CENTER);

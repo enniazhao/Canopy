@@ -29,6 +29,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import java.util.Map;
+import java.util.TreeMap;
 
 /** Landing page: summary cards and the next few outstanding deadlines (click one to open it). */
 public class HomePanel extends JPanel {
@@ -40,10 +44,17 @@ public class HomePanel extends JPanel {
     private final Supplier<List<TaskRowData>> tasks;
     private final Supplier<OverdueCutoffOption> overdueCutoff;
     private final Consumer<TaskRowData> onOpenTask;
+    private Supplier<List<String>> courseCodes = List::of;
     private final JLabel overdueValue = new JLabel("0");
     private final JLabel weekValue = new JLabel("0");
     private final JLabel todoValue = new JLabel("0");
     private final JPanel deadlines = new JPanel(new GridLayout(0, 1, 0, 8));
+    private static final DateTimeFormatter SYNCED = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a");
+
+    private final JLabel lastSyncedLabel = new JLabel("Last synced: never");
+    private final JPanel courses = new JPanel(new GridLayout(0, 2, 12, 12));
+    private Consumer<String> onOpenCourse;
+    private LocalDateTime lastSynced;
 
     public HomePanel(Supplier<List<TaskRowData>> tasks,
                      Supplier<OverdueCutoffOption> overdueCutoff,
@@ -63,6 +74,9 @@ public class HomePanel extends JPanel {
         JPanel top = new JPanel(new BorderLayout());
         top.add(title, BorderLayout.WEST);
         top.add(addButton, BorderLayout.EAST);
+        lastSyncedLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        lastSyncedLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        top.add(lastSyncedLabel, BorderLayout.SOUTH);
 
         overdueValue.putClientProperty(FlatClientProperties.STYLE, ERROR);
         JPanel stats = new JPanel(new GridLayout(1, 3, 12, 0));
@@ -78,12 +92,28 @@ public class HomePanel extends JPanel {
         section.add(header, BorderLayout.NORTH);
         section.add(listHolder, BorderLayout.CENTER);
 
+        JLabel coursesHeader = new JLabel("Course progress");
+        coursesHeader.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+        JPanel coursesHolder = new JPanel(new BorderLayout());
+        coursesHolder.add(courses, BorderLayout.NORTH);
+        JPanel coursesSection = new JPanel(new BorderLayout(0, 8));
+        coursesSection.add(coursesHeader, BorderLayout.NORTH);
+        coursesSection.add(coursesHolder, BorderLayout.CENTER);
+
+        JPanel lower = new JPanel(new BorderLayout(0, 16));
+        lower.add(section, BorderLayout.NORTH);
+        lower.add(coursesSection, BorderLayout.CENTER);
+
         JPanel content = new JPanel(new BorderLayout(0, 16));
         content.add(stats, BorderLayout.NORTH);
-        content.add(section, BorderLayout.CENTER);
+        content.add(lower, BorderLayout.CENTER);
+
+        JScrollPane scroll = new JScrollPane(content);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
 
         add(top, BorderLayout.NORTH);
-        add(content, BorderLayout.CENTER);
+        add(scroll, BorderLayout.CENTER);
 
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -126,8 +156,84 @@ public class HomePanel extends JPanel {
         for (TaskRowData t : next) {
             deadlines.add(deadlineRow(t));
         }
+        refreshCourses();
         revalidate();
         repaint();
+    }
+
+    public void setOnOpenCourse(Consumer<String> handler) {
+        this.onOpenCourse = handler;
+    }
+
+    public void setCourseCodes(Supplier<List<String>> courseCodes) {
+        this.courseCodes = courseCodes;
+    }
+
+    public void setLastSynced(LocalDateTime time) {
+        this.lastSynced = time;
+        lastSyncedLabel.setText("Last synced: " + (time == null ? "never" : time.format(SYNCED)));
+    }
+
+    public void setSyncing(boolean syncing) {
+        if (syncing) {
+            lastSyncedLabel.setText("Syncing...");
+        } else {
+            setLastSynced(lastSynced);
+        }
+    }
+
+    private void refreshCourses() {
+        // course code -> {done, total}; includes every task, so progress ignores the overdue cutoff
+        Map<String, int[]> progress = new TreeMap<>();
+        courseCodes.get().forEach(code -> progress.putIfAbsent(code, new int[2]));
+        for (TaskRowData t : tasks.get()) {
+            if (t.courseCode() == null || t.courseCode().isBlank()) {
+                continue;
+            }
+            int[] p = progress.computeIfAbsent(t.courseCode(), k -> new int[2]);
+            p[1]++;
+            if (t.isDone()) {
+                p[0]++;
+            }
+        }
+
+        courses.removeAll();
+        if (progress.isEmpty()) {
+            JLabel empty = new JLabel("No courses yet. Sync to load them.");
+            empty.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            courses.add(empty);
+        }
+        progress.forEach((code, p) -> courses.add(courseCard(code, p[0], p[1])));
+    }
+
+    private Card courseCard(String code, int done, int total) {
+        JLabel name = new JLabel(code);
+        name.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+        JLabel count = new JLabel(done + " of " + total + " done");
+        count.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        count.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        JProgressBar bar = new JProgressBar(0, Math.max(total, 1));
+        bar.setValue(done);
+
+        JPanel text = new JPanel(new GridLayout(3, 1, 0, 4));
+        text.setOpaque(false);
+        text.add(name);
+        text.add(count);
+        text.add(bar);
+
+        Card card = new Card(new BorderLayout());
+        card.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        card.add(text, BorderLayout.CENTER);
+        card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (onOpenCourse != null) {
+                    onOpenCourse.accept(code);
+                }
+            }
+        });
+        return card;
     }
 
     private Card statCard(String caption, JLabel value) {
