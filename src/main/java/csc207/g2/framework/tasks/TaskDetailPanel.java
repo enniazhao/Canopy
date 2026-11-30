@@ -195,11 +195,13 @@ public class TaskDetailPanel extends JPanel {
         String weightStr = task.weightPercent() > 0
                 ? UiBadge.formatNumber(task.weightPercent()) + "%"
                 : "N/A";
-        String statusStr = task.submitted() ? "Submitted" : "Not submitted";
+        String statusStr = task.submitted() ? "Submitted"
+                : task.graded() ? "Graded"
+                : "Not submitted";
 
         grid.add(metaItem("Due Date", dueStr, null));
         grid.add(metaItem("Submission", statusStr,
-                task.submitted() ? "Component.success.focusedBorderColor" : MUTED));
+                (task.submitted() || task.graded()) ? "Component.success.focusedBorderColor" : MUTED));
         grid.add(metaItem("Points Possible", pointsStr, null));
         grid.add(metaItem("Group Weight", weightStr, null));
 

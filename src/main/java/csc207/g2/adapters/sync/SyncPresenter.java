@@ -4,6 +4,7 @@ import csc207.g2.adapters.coursesummary.CourseOutline;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.CustomTaskRows;
 import csc207.g2.adapters.tasks.TaskRowData;
+import csc207.g2.usecase.sync.LoadCachedCoursesOutputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
 import csc207.g2.usecase.sync.SyncedAssignment;
@@ -21,7 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-public class SyncPresenter implements SyncCoursesOutputBoundary {
+/** Shows Canvas courses on the dashboard, whether just synced or read from the cache. */
+public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCoursesOutputBoundary {
 
     private final DashboardViewModel dashboardViewModel;
     private final ZoneId zone;
@@ -44,7 +46,24 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
     @Override
     public void prepareSuccessView(SyncCoursesOutputData outputData) {
         dashboardViewModel.setSyncing(false);
+        showCourses(outputData);
 
+        String failed = outputData.courses().stream()
+                .filter(course -> !course.loaded())
+                .map(SyncedCourse::code)
+                .collect(Collectors.joining(", "));
+        if (!failed.isEmpty()) {
+            dashboardViewModel.setErrorMessage("Couldn't load assignments for " + failed);
+        }
+    }
+
+    @Override
+    public void prepareCachedView(SyncCoursesOutputData outputData) {
+        // No warnings here: the sync that follows reports anything that is still wrong.
+        showCourses(outputData);
+    }
+
+    private void showCourses(SyncCoursesOutputData outputData) {
         Map<String, Integer> courseIds = new LinkedHashMap<>();
         for (SyncedCourse course : outputData.courses()) {
             courseIds.putIfAbsent(course.code(), course.id());
@@ -71,6 +90,7 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                             group.weightPercent(),
                             assignment.completed(),
                             assignment.submitted(),
+                            assignment.graded(),
                             true,
                             assignment.description(),
                             assignment.pointsPossible(),
@@ -85,14 +105,6 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
             taskRows.add(CustomTaskRows.toRow(task, courseIds));
         }
         dashboardViewModel.setTaskRows(taskRows);
-
-        String failed = outputData.courses().stream()
-                .filter(course -> !course.loaded())
-                .map(SyncedCourse::code)
-                .collect(Collectors.joining(", "));
-        if (!failed.isEmpty()) {
-            dashboardViewModel.setErrorMessage("Couldn't load assignments for " + failed);
-        }
     }
 
     @Override

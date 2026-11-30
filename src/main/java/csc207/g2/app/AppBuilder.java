@@ -12,8 +12,11 @@ import csc207.g2.adapters.logout.LogoutController;
 import csc207.g2.adapters.logout.LogoutPresenter;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.settings.UpdateOverdueLimitController;
+import csc207.g2.adapters.settings.UpdateOverdueLimitPresenter;
 import csc207.g2.adapters.summary.SummarizeTasksController;
 import csc207.g2.adapters.summary.SummarizeTasksPresenter;
+import csc207.g2.adapters.sync.LoadCachedCoursesController;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
 import csc207.g2.adapters.tasks.AddCustomTaskController;
@@ -35,19 +38,22 @@ import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
+import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
 import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
+import csc207.g2.framework.tasks.WeeklyCalendarPanel;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
+import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
+import csc207.g2.usecase.sync.LoadCachedCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
-import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
 import csc207.g2.usecase.tasks.AddCustomTaskInteractor;
 import csc207.g2.usecase.tasks.DeleteCustomTaskInteractor;
 import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
@@ -82,6 +88,7 @@ public class AppBuilder {
     private final JsonConfigDataAccess configDataAccess = new JsonConfigDataAccess();
     private final CanvasDataAccess canvasDataAccess = new CanvasDataAccess(configDataAccess);
     private final LocalTaskDataAccessInterface localTaskDataAccess = new JsonLocalTaskDataAccess();
+    private final JsonCourseCacheDataAccess courseCacheDataAccess = new JsonCourseCacheDataAccess();
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
     private final SettingsViewModel settingsViewModel = new SettingsViewModel();
@@ -89,8 +96,10 @@ public class AppBuilder {
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
     private TaskDetailPanel taskDetailPanel;
+    private WeeklyCalendarPanel weeklyCalendarPanel;
     private CourseSummaryPanel courseSummaryPanel;
     private SyncController syncController;
+    private LoadCachedCoursesController loadCachedCoursesController;
     private LoginController loginController;
     private LoginView loginView;
     private Page currentPage;
@@ -114,16 +123,19 @@ public class AppBuilder {
 
     public AppBuilder addSyncUseCase() {
 
-        SyncCoursesOutputBoundary syncPresenter = new SyncPresenter(dashboardViewModel);
+        SyncPresenter syncPresenter = new SyncPresenter(dashboardViewModel);
         SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter,
-                canvasDataAccess, localTaskDataAccess);
+                canvasDataAccess, localTaskDataAccess, courseCacheDataAccess);
         this.syncController = new SyncController(syncInteractor);
+        this.loadCachedCoursesController = new LoadCachedCoursesController(new LoadCachedCoursesInteractor(
+                syncPresenter, courseCacheDataAccess, localTaskDataAccess));
         return this;
     }
 
     public AppBuilder addLoginView() {
         LoginViewModel loginViewModel = new LoginViewModel();
-        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel, settingsViewModel);
+        LoginOutputBoundary loginPresenter = new LoginPresenter(
+                loginViewModel, viewManagerModel, settingsViewModel, dashboardViewModel);
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         this.loginController = new LoginController(loginInteractor);
 
@@ -181,8 +193,22 @@ public class AppBuilder {
                 (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
                 addTask
         );
+        weeklyCalendarPanel = new WeeklyCalendarPanel(Clock.systemDefaultZone(), dashboardViewModel::getTaskRows,
+                task -> {
+                    taskListPanel.selectTask(task.id());
+                    onTaskSelected(task);
+                });
 
-        HomePanel homePanel = new HomePanel(dashboardViewModel::getTaskRows, addTask, this::openTaskFromHome);
+        HomePanel homePanel = new HomePanel(
+                dashboardViewModel::getTaskRows,
+                dashboardViewModel::getOverdueCutoff,
+                addTask,
+                this::openTaskFromHome);
+        dashboardViewModel.addPropertyChangeListener(evt -> {
+            if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+                SwingUtilities.invokeLater(homePanel::refresh);
+            }
+        });
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
@@ -193,6 +219,7 @@ public class AppBuilder {
                 courseSummaryPanel,
                 settingsPanel,
                 homePanel,
+                weeklyCalendarPanel,
                 summaryController::execute
         );
 
@@ -221,6 +248,12 @@ public class AppBuilder {
     private void handleViewChange(String viewName) {
         if ("dashboard".equals(viewName)) {
             showPage(Page.DASHBOARD);
+            // Every login, manual or from saved config, lands here: show what the last sync saved,
+            // then replace it with fresh Canvas data.
+            if (dashboardView != null) {
+                loadCachedCoursesController.execute();
+                dashboardView.startSync();
+            }
         } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
             showPage(Page.LOGIN);
         }
@@ -229,13 +262,18 @@ public class AppBuilder {
     private SettingsPanel buildSettingsPanel() {
         LoginController saveController = new LoginController(new LoginInteractor(
                 new SettingsPresenter(settingsViewModel), configDataAccess, canvasDataAccess));
+        UpdateOverdueLimitController overdueLimitController = new UpdateOverdueLimitController(
+                new UpdateOverdueLimitInteractor(
+                        new UpdateOverdueLimitPresenter(settingsViewModel, dashboardViewModel), configDataAccess));
         LogoutController logoutController = new LogoutController(new LogoutInteractor(
-                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess));
-        return new SettingsPanel(settingsViewModel, saveController, logoutController);
+                new LogoutPresenter(settingsViewModel, viewManagerModel, dashboardViewModel),
+                configDataAccess, courseCacheDataAccess));
+        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, logoutController);
     }
 
     private void onTaskSelected(TaskRowData selected) {
         taskDetailPanel.setTask(TaskDetailData.from(selected));
+        weeklyCalendarPanel.selectTask(selected.id());
     }
 
     private void showPage(Page page) {

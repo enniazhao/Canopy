@@ -19,7 +19,8 @@ public class SearchTasksController {
                 TaskView.valueOf(filter.kind().name()), filter.courseCode(),
                 dashboardViewModel.getTaskRows().stream()
                         .map(row -> new SearchableTask(row.id(), row.title(), row.courseCode(), row.dueAt(),
-                                row.weightPercent(), row.completed(), row.submitted()))
-                        .toList()));
+                                row.weightPercent(), row.completed(), row.submitted(), row.graded()))
+                        .toList(),
+                dashboardViewModel.getOverdueCutoff().getLimit()));
     }
 }
