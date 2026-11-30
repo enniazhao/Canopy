@@ -25,6 +25,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
+import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
@@ -40,17 +41,20 @@ import java.util.function.Consumer;
 public class SettingsPanel extends JPanel {
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
+    private static final TextSizeOption[] TEXT_SIZES = TextSizeOption.values();
 
     private final JLabel currentConnectionLabel = new JLabel();
     private final JTextField domainField = new JTextField(26);
     private final JPasswordField apiKeyField = new JPasswordField(26);
     private final JButton saveButton = new JButton("Save Changes");
     private final JComboBox<OverdueCutoffOption> overdueCutoffBox = new JComboBox<>(OverdueCutoffOption.values());
-    private final JComboBox<TextSizeOption> textSizeBox = new JComboBox<>(TextSizeOption.values());
+    private final JSlider textSizeSlider = new JSlider(0, TEXT_SIZES.length - 1, TextSizeOption.DEFAULT.ordinal());
+    private final JLabel textSizeValue = new JLabel();
     private final JButton logoutButton = new JButton("Log Out");
 
     private boolean syncingOverdueBox;
-    private boolean syncingTextSizeBox;
+    /** The text size last saved or asked for, so the slider only saves real changes. */
+    private TextSizeOption chosenTextSize = TextSizeOption.DEFAULT;
 
     /**
      * @param viewModel             the saved settings and the latest result
@@ -131,12 +135,9 @@ public class SettingsPanel extends JPanel {
     }
 
     private void setTextSize(TextSizeOption option) {
-        syncingTextSizeBox = true;
-        try {
-            textSizeBox.setSelectedItem(option != null ? option : TextSizeOption.DEFAULT);
-        } finally {
-            syncingTextSizeBox = false;
-        }
+        chosenTextSize = option != null ? option : TextSizeOption.DEFAULT;
+        textSizeSlider.setValue(chosenTextSize.ordinal());
+        textSizeValue.setText(chosenTextSize.toString());
     }
 
     private void save(LoginController saveController, String domain, String token) {
@@ -292,23 +293,54 @@ public class SettingsPanel extends JPanel {
         desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
         desc.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        textSizeBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        PreferredHeight.cap(textSizeBox, 240);
-        textSizeBox.addActionListener(e -> {
-            if (!syncingTextSizeBox && onChange != null) {
-                TextSizeOption chosen = (TextSizeOption) textSizeBox.getSelectedItem();
-                // Let the dropdown finish closing before every window is redrawn at the new size.
+        textSizeValue.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        JPanel labelRow = new JPanel();
+        labelRow.setLayout(new BoxLayout(labelRow, BoxLayout.X_AXIS));
+        labelRow.setOpaque(false);
+        labelRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        labelRow.add(fieldLabel("Text size"));
+        labelRow.add(Box.createHorizontalStrut(8));
+        labelRow.add(textSizeValue);
+        PreferredHeight.cap(labelRow);
+
+        textSizeSlider.setMajorTickSpacing(1);
+        textSizeSlider.setSnapToTicks(true);
+        textSizeSlider.setPaintTicks(true);
+        textSizeSlider.setOpaque(false);
+        textSizeSlider.getAccessibleContext().setAccessibleName("Text size");
+        textSizeSlider.addChangeListener(e -> {
+            TextSizeOption chosen = TEXT_SIZES[textSizeSlider.getValue()];
+            textSizeValue.setText(chosen.toString());
+            // Save only once the thumb is let go: redrawing every window mid-drag would end the drag.
+            if (!textSizeSlider.getValueIsAdjusting() && chosen != chosenTextSize && onChange != null) {
+                chosenTextSize = chosen;
                 SwingUtilities.invokeLater(() -> onChange.accept(chosen));
             }
         });
+
+        JLabel smaller = new JLabel("A");
+        smaller.putClientProperty(FlatClientProperties.STYLE, "font: $small.font; " + MUTED);
+        JLabel larger = new JLabel("A");
+        larger.putClientProperty(FlatClientProperties.STYLE, "font: $h2.regular.font; " + MUTED);
+
+        JPanel sliderRow = new JPanel();
+        sliderRow.setLayout(new BoxLayout(sliderRow, BoxLayout.X_AXIS));
+        sliderRow.setOpaque(false);
+        sliderRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sliderRow.add(smaller);
+        sliderRow.add(Box.createHorizontalStrut(10));
+        sliderRow.add(textSizeSlider);
+        sliderRow.add(Box.createHorizontalStrut(10));
+        sliderRow.add(larger);
+        PreferredHeight.cap(sliderRow, 360);
 
         card.add(heading);
         card.add(Box.createVerticalStrut(4));
         card.add(desc);
         card.add(Box.createVerticalStrut(14));
-        card.add(fieldLabel("Text size"));
+        card.add(labelRow);
         card.add(Box.createVerticalStrut(6));
-        card.add(textSizeBox);
+        card.add(sliderRow);
 
         PreferredHeight.cap(card);
         return card;
