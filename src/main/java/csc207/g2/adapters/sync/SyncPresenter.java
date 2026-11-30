@@ -11,15 +11,14 @@ import csc207.g2.usecase.sync.SyncedCourse;
 import csc207.g2.usecase.sync.SyncedGroup;
 import csc207.g2.usecase.tasks.CustomTaskData;
 
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import static csc207.g2.utilities.DateUtil.toLocalDueDate;
 
 public class SyncPresenter implements SyncCoursesOutputBoundary {
 
@@ -67,7 +66,7 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
                             id,
                             assignment.title(),
                             course.code(),
-                            toLocalDueDate(assignment.dueAt()),
+                            toLocalDueDate(assignment.dueAt(), zone),
                             group.weightPercent(),
                             assignment.completed(),
                             assignment.submitted(),
@@ -99,20 +98,5 @@ public class SyncPresenter implements SyncCoursesOutputBoundary {
     public void prepareFailView(String errorMessage) {
         dashboardViewModel.setSyncing(false);
         dashboardViewModel.setErrorMessage(errorMessage);
-    }
-
-    /**
-     * Canvas sends {@code due_at} as a UTC ISO-8601 timestamp (e.g. "2026-11-30T23:59:00Z"), or null when the
-     * assignment has no due date. Converts it to local wall-clock time; returns null for missing or unparseable values.
-     */
-    private LocalDateTime toLocalDueDate(String dueAt) {
-        if (dueAt == null || dueAt.isBlank()) {
-            return null;
-        }
-        try {
-            return OffsetDateTime.parse(dueAt).atZoneSameInstant(zone).toLocalDateTime();
-        } catch (DateTimeParseException e) {
-            return null;
-        }
     }
 }
