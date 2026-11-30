@@ -1,4 +1,4 @@
-package csc207.g2.framework.dashboard;
+package csc207.g2.adapters.dashboard;
 
 /** Which sidebar section a course is listed under. */
 public enum CourseGroup {

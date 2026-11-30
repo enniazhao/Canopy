@@ -49,7 +49,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import csc207.g2.framework.dashboard.CourseGroup;
+import csc207.g2.adapters.dashboard.CourseGroup;
 
 /**
  * Center-left task list view with live search, sorting, completion checkboxes,

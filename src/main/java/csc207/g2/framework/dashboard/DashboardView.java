@@ -44,7 +44,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          Consumer<TaskFilter> onFilter,
                          Runnable onSync,
                          Runnable onCourseSummary,
-                         JComponent taskList,
+                         TaskListPanel taskList,
                          JComponent taskDetail,
                          JComponent courseSummary,
                          JComponent settings,
@@ -58,10 +58,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     pages.show(pageHost, TASKS);
-                    if (taskList instanceof TaskListPanel panel) {
-                        panel.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
-                                : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
-                    }
+                    taskList.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
                     onFilter.accept(filter);
                 },
                 () -> BackgroundTask.run(onSync, () -> { }, failure -> {
@@ -74,9 +72,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 },
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME));
-        if (taskList instanceof TaskListPanel panel) {
-            panel.setCourseMover(sidebar::moveCourse);
-        }
+        taskList.setCourseMover(sidebar::moveCourse);
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);

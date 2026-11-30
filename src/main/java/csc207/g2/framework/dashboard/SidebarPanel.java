@@ -1,6 +1,7 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.dashboard.CourseGroup;
 import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import csc207.g2.framework.components.ScrollableStackPanel;
@@ -93,6 +94,14 @@ public class SidebarPanel extends JPanel {
 
     /** Replaces the course buttons, grouped Active / Miscellaneous / Archived. "Personal Tasks" stays last. */
     public void setCourses(List<String> codes) {
+        // Remember what is highlighted: rebuilding the buttons would otherwise clear it.
+        String selected = personalButton.isSelected() ? PERSONAL : null;
+        for (JToggleButton b : courseButtons) {
+            if (b.isSelected()) {
+                selected = b.getText();
+            }
+        }
+
         allCourses = new ArrayList<>(codes);
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
@@ -125,6 +134,17 @@ public class SidebarPanel extends JPanel {
                 courseList.add(b);
             }
         }
+
+        if (selected != null) {
+            if (PERSONAL.equals(selected)) {
+                personalButton.setSelected(true);
+            }
+            for (JToggleButton b : courseButtons) {
+                if (b.getText().equals(selected)) {
+                    b.setSelected(true);
+                }
+            }
+        }
         courseList.revalidate();
         courseList.repaint();
     }
@@ -144,14 +164,6 @@ public class SidebarPanel extends JPanel {
     public void moveCourse(String code, CourseGroup group) {
         groups.put(code, group);
         setCourses(allCourses);
-        if (PERSONAL.equals(code)) {
-            personalButton.setSelected(true);
-        }
-        for (JToggleButton b : courseButtons) {
-            if (b.getText().equals(code)) {
-                b.setSelected(true);
-            }
-        }
     }
 
     public void selectTodo() {
