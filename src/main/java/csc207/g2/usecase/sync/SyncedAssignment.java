@@ -8,4 +8,5 @@ public record SyncedAssignment(int id,
                                double pointsPossible,
                                String htmlUrl,
                                boolean submitted,
+                               boolean graded,
                                boolean completed) { }

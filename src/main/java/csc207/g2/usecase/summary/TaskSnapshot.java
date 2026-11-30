@@ -7,4 +7,5 @@ public record TaskSnapshot(String id,
                            boolean canvasAssignment,
                            boolean completed,
                            boolean submitted,
+                           boolean graded,
                            LocalDateTime dueAt) { }

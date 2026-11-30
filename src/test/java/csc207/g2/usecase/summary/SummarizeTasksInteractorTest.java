@@ -1,5 +1,6 @@
 package csc207.g2.usecase.summary;
 
+import csc207.g2.usecase.settings.OverdueLimit;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -19,11 +20,11 @@ class SummarizeTasksInteractorTest {
     @Test
     void countsTasksAndCourseProgress() {
         List<TaskSnapshot> tasks = List.of(
-                new TaskSnapshot("1", true, true, false, NOW.minusDays(1)),
-                new TaskSnapshot("2", true, false, false, NOW.minusDays(1)),
-                new TaskSnapshot("3", true, false, true, NOW.minusDays(1)),
-                new TaskSnapshot("4", false, false, false, NOW.plusDays(1)),
-                new TaskSnapshot("5", false, false, false, null));
+                new TaskSnapshot("1", true, true, false, false, NOW.minusDays(1)),
+                new TaskSnapshot("2", true, false, false, false, NOW.minusDays(1)),
+                new TaskSnapshot("3", true, false, true, false, NOW.minusDays(1)),
+                new TaskSnapshot("4", false, false, false, false, NOW.plusDays(1)),
+                new TaskSnapshot("5", false, false, false, false, null));
         List<CourseGroups> courses = List.of(new CourseGroups("CSC207", "Software Design",
                 List.of(new CourseGroups.Group("Labs", 10, List.of("1", "2", "3")))));
         AtomicReference<SummarizeTasksOutputData> result = new AtomicReference<>();
@@ -33,5 +34,24 @@ class SummarizeTasksInteractorTest {
         assertEquals(new TaskCountsData(3, 5, 1, 1, 2), result.get().counts());
         assertEquals(new CourseProgressData("CSC207", "Software Design", 1, 3,
                 List.of(new CourseProgressData.Group("Labs", 10, 3))), result.get().courses().get(0));
+    }
+
+    @Test
+    void excludesGradedAndOldOverdueFromOverdueAndTodoCounts() {
+        List<TaskSnapshot> tasks = List.of(
+                new TaskSnapshot("recent-overdue", true, false, false, false, NOW.minusDays(5)),
+                new TaskSnapshot("old-overdue", true, false, false, false, NOW.minusMonths(2)),
+                new TaskSnapshot("graded-only", true, false, false, true, NOW.minusDays(3)),
+                new TaskSnapshot("upcoming", true, false, false, false, NOW.plusDays(2)));
+        AtomicReference<SummarizeTasksOutputData> oneMonth = new AtomicReference<>();
+        AtomicReference<SummarizeTasksOutputData> never = new AtomicReference<>();
+
+        new SummarizeTasksInteractor(oneMonth::set, CLOCK)
+                .execute(new SummarizeTasksInputData(tasks, List.of(), OverdueLimit.ONE_MONTH));
+        new SummarizeTasksInteractor(never::set, CLOCK)
+                .execute(new SummarizeTasksInputData(tasks, List.of(), OverdueLimit.NEVER));
+
+        assertEquals(new TaskCountsData(2, 4, 1, 1, 1), oneMonth.get().counts());
+        assertEquals(new TaskCountsData(3, 4, 1, 2, 1), never.get().counts());
     }
 }

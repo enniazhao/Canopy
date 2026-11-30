@@ -20,6 +20,8 @@ public class Assignment {
     private SubmissionState submissionState;
     /** When the student handed it in (ISO-8601 UTC), or null if they never did. */
     private String submittedAt;
+    /** The grade recorded on Canvas (e.g. "95", "A", "complete"), or null if ungraded. */
+    private String grade;
 
     public boolean isSubmitted() {
         if (submissionState == null) {
@@ -32,5 +34,11 @@ public class Assignment {
             case GRADED -> submittedAt != null;
             case UNSUBMITTED, DELETED -> false;
         };
+    }
+
+    /** Whether Canvas has recorded a grade for this assignment, even without an online submission. */
+    public boolean isGraded() {
+        return submissionState == SubmissionState.GRADED
+                || (grade != null && !grade.isBlank());
     }
 }

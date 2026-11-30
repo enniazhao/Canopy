@@ -18,13 +18,14 @@ public class SummarizeTasksController {
         interactor.execute(new SummarizeTasksInputData(
                 dashboardViewModel.getTaskRows().stream()
                         .map(row -> new TaskSnapshot(row.id(), row.canvasAssignment(), row.completed(),
-                                row.submitted(), row.dueAt()))
+                                row.submitted(), row.graded(), row.dueAt()))
                         .toList(),
                 dashboardViewModel.getCourseOutlines().stream()
                         .map(course -> new CourseGroups(course.code(), course.title(), course.groups().stream()
                                 .map(group -> new CourseGroups.Group(
                                         group.name(), group.weightPercent(), group.taskIds()))
                                 .toList()))
-                        .toList()));
+                        .toList(),
+                dashboardViewModel.getOverdueCutoff().getLimit()));
     }
 }

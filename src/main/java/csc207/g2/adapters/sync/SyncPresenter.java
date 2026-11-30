@@ -90,6 +90,7 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
                             group.weightPercent(),
                             assignment.completed(),
                             assignment.submitted(),
+                            assignment.graded(),
                             true,
                             assignment.description(),
                             assignment.pointsPossible(),

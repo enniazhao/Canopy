@@ -1,6 +1,7 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.framework.components.UiBadge;
 import csc207.g2.adapters.tasks.TaskRowData;
 
@@ -37,15 +38,20 @@ public class HomePanel extends JPanel {
     private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("MMM d, h:mm a");
 
     private final Supplier<List<TaskRowData>> tasks;
+    private final Supplier<OverdueCutoffOption> overdueCutoff;
     private final Consumer<TaskRowData> onOpenTask;
     private final JLabel overdueValue = new JLabel("0");
     private final JLabel weekValue = new JLabel("0");
     private final JLabel todoValue = new JLabel("0");
     private final JPanel deadlines = new JPanel(new GridLayout(0, 1, 0, 8));
 
-    public HomePanel(Supplier<List<TaskRowData>> tasks, Runnable onAddTask, Consumer<TaskRowData> onOpenTask) {
+    public HomePanel(Supplier<List<TaskRowData>> tasks,
+                     Supplier<OverdueCutoffOption> overdueCutoff,
+                     Runnable onAddTask,
+                     Consumer<TaskRowData> onOpenTask) {
         super(new BorderLayout(0, 16));
         this.tasks = tasks;
+        this.overdueCutoff = overdueCutoff;
         this.onOpenTask = onOpenTask;
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
 
@@ -90,8 +96,12 @@ public class HomePanel extends JPanel {
 
     public void refresh() {
         LocalDateTime now = LocalDateTime.now();
+        OverdueCutoffOption cutoff = overdueCutoff != null && overdueCutoff.get() != null
+                ? overdueCutoff.get()
+                : OverdueCutoffOption.DEFAULT;
         List<TaskRowData> open = tasks.get().stream()
-                .filter(t -> !t.completed() && !t.submitted())
+                .filter(t -> !t.isDone())
+                .filter(t -> t.dueAt() == null || !t.dueAt().isBefore(now) || !cutoff.isHidden(t.dueAt(), now))
                 .toList();
 
         overdueValue.setText(String.valueOf(open.stream()

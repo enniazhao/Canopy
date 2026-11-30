@@ -9,4 +9,5 @@ public record SearchableTask(String id,
                              LocalDateTime dueAt,
                              double weightPercent,
                              boolean completed,
-                             boolean submitted) { }
+                             boolean submitted,
+                             boolean graded) { }

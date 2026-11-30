@@ -200,7 +200,8 @@ class CanvasDataAccessTest {
                       { "id": 6, "name": "No submission" },
                       { "id": 7, "name": "Null submission", "submission": null },
                       { "id": 8, "name": "Unknown state", "submission": { "workflow_state": "something_new" } },
-                      { "id": 9, "name": "Graded, never handed in", "submission": { "workflow_state": "graded", "submitted_at": null } }
+                      { "id": 9, "name": "Graded, never handed in", "submission": { "workflow_state": "graded", "submitted_at": null, "grade": "85" } },
+                      { "id": 10, "name": "Unsubmitted with grade", "submission": { "workflow_state": "unsubmitted", "grade": "0" } }
                     ]
                   }
                 ]
@@ -229,9 +230,18 @@ class CanvasDataAccessTest {
         assertEquals("No submission", assignments.get(5).getName());
 
         assertEquals("2026-11-20T12:00:00Z", assignments.get(1).getSubmittedAt());
+        assertTrue(assignments.get(1).isGraded());
         assertEquals(SubmissionState.GRADED, assignments.get(8).getSubmissionState());
         assertNull(assignments.get(8).getSubmittedAt());
+        assertEquals("85", assignments.get(8).getGrade());
         assertFalse(assignments.get(8).isSubmitted());
+        assertTrue(assignments.get(8).isGraded());
+
+        assertEquals(SubmissionState.UNSUBMITTED, assignments.get(9).getSubmissionState());
+        assertEquals("0", assignments.get(9).getGrade());
+        assertFalse(assignments.get(9).isSubmitted());
+        assertTrue(assignments.get(9).isGraded());
+        assertFalse(assignments.get(3).isGraded());
     }
 
     @Test
