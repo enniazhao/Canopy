@@ -36,6 +36,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private final DashboardViewModel viewModel;
     private final SidebarPanel sidebar;
     private final Runnable onTasksChanged;
+    private final Runnable onSync;
     private final CardLayout pages = new CardLayout();
     private final JPanel pageHost = new JPanel(pages);
 
@@ -51,6 +52,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          Runnable onTasksChanged) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
+        this.onSync = onSync;
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
 
@@ -59,10 +61,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     pages.show(pageHost, TASKS);
                     onFilter.accept(filter);
                 },
-                () -> BackgroundTask.run(onSync, () -> { }, failure -> {
-                    sidebarSyncFailed();
-                    Toast.error("Couldn't sync with Canvas: " + failure.getMessage());
-                }),
+                this::startSync,
                 () -> {
                     pages.show(pageHost, SUMMARY);
                     onCourseSummary.run();
@@ -109,8 +108,17 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         }
     }
 
-    private void sidebarSyncFailed() {
-        sidebar.setSyncing(false);
+    /**
+     * Starts a Canvas sync off the UI thread, exactly as clicking the Sync button does.
+     * Call from the event dispatch thread.
+     */
+    public void startSync() {
+        sidebar.setSyncing(true);
+        // The presenter normally clears the syncing state; re-read it here in case this sync was skipped.
+        BackgroundTask.run(onSync, () -> sidebar.setSyncing(viewModel.isSyncing()), failure -> {
+            sidebar.setSyncing(false);
+            Toast.error("Couldn't sync with Canvas: " + failure.getMessage());
+        });
     }
 
     public void selectCourse(String code) {
