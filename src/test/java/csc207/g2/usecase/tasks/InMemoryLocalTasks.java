@@ -1,0 +1,33 @@
+package csc207.g2.usecase.tasks;
+
+import csc207.g2.entities.CustomTask;
+import csc207.g2.entities.LocalTaskData;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+
+/** In-memory storage that, like a file, only keeps what is saved. */
+public class InMemoryLocalTasks implements LocalTaskDataAccessInterface {
+
+    private LocalTaskData saved = new LocalTaskData();
+    public int saves;
+
+    @Override
+    public LocalTaskData loadLocalData() {
+        return copy(saved);
+    }
+
+    @Override
+    public void saveLocalData(LocalTaskData data) {
+        saved = copy(data);
+        saves++;
+    }
+
+    private static LocalTaskData copy(LocalTaskData data) {
+        return new LocalTaskData(new HashSet<>(data.getCompletedAssignmentIds()),
+                new ArrayList<>(data.getCustomTasks().stream()
+                        .map(t -> new CustomTask(t.getId(), t.getTitle(), t.getNotes(), t.getDueDate(),
+                                t.getCourseId(), t.isCompleted()))
+                        .toList()));
+    }
+}

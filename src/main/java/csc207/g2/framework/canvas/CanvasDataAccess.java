@@ -2,83 +2,132 @@ package csc207.g2.framework.canvas;
 
 import com.google.gson.*;
 import csc207.g2.entities.*;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
-import lombok.SneakyThrows;
-import okhttp3.Call;
+import csc207.g2.usecase.ConfigLoader;
+import csc207.g2.usecase.login.CredentialsValidatorInterface;
+import csc207.g2.usecase.sync.SyncCanvasDataAccessInterface;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-public class CanvasDataAccess implements CanvasDataAccessInterface {
+public class CanvasDataAccess implements SyncCanvasDataAccessInterface, CredentialsValidatorInterface {
 
     /** Parses entities using only their field annotations; used inside the custom Assignment deserializer. */
-    private static final Gson PLAIN_GSON = new Gson();
+    private static final Gson PLAIN_GSON = CanvasJson.builder().create();
 
     /**
      * Canvas nests the submission status at {@code assignment.submission.workflow_state}, which the
-     * entity's annotations can't express, so Assignment gets a deserializer that fills it in.
+     * entity's fields can't express, so Assignment gets a deserializer that fills it in.
      */
-    private static final Gson GSON = new GsonBuilder()
+    private static final Gson GSON = CanvasJson.builder()
             .registerTypeAdapter(Assignment.class,
                     (JsonDeserializer<Assignment>) (json, type, context) -> deserializeAssignment(json))
             .create();
 
-    private final ConfigDataAccessInterface configDataAccess;
+    private static final Pattern NEXT_LINK = Pattern.compile("<([^>]*)>\\s*;\\s*rel=\"next\"");
 
-    public CanvasDataAccess(ConfigDataAccessInterface configDataAccess) {
+    private final ConfigLoader configDataAccess;
+    private final OkHttpClient client = new OkHttpClient();
+
+    public CanvasDataAccess(ConfigLoader configDataAccess) {
         this.configDataAccess = configDataAccess;
     }
 
-    @SneakyThrows
-    public String makeRequest(String path) {
+    /**
+     * Requests every page of a Canvas list endpoint. Canvas returns lists in pages and names the following
+     * page in the {@code Link} response header.
+     */
+    private List<JsonElement> getAllPages(String path) {
         Configuration config = configDataAccess.loadConfig();
         if (config.getCanvasDomain() == null || config.getApiKey() == null) {
             throw new IllegalStateException("Canvas credentials have not been configured");
         }
-        OkHttpClient client = new OkHttpClient();
-        Request request = new Request.Builder()
-                .url(config.getCanvasDomain() + path)
-                .addHeader("Authorization", "Bearer " + config.getApiKey())
-                .build();
+        HttpUrl url = HttpUrl.parse(config.getCanvasDomain() + path);
+        if (url == null) {
+            throw new CanvasRequestException("The saved Canvas URL is not valid");
+        }
 
-        Call call = client.newCall(request);
-        Response response = call.execute();
+        List<JsonElement> elements = new ArrayList<>();
+        Set<HttpUrl> requested = new HashSet<>();
+        while (url != null && requested.add(url)) {
+            Request request = new Request.Builder()
+                    .url(url)
+                    .addHeader("Authorization", "Bearer " + config.getApiKey())
+                    .build();
+            try (Response response = client.newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    throw new CanvasRequestException("Canvas returned HTTP " + response.code());
+                }
+                JsonElement body = JsonParser.parseString(response.body().string());
+                if (!body.isJsonArray()) {
+                    throw new CanvasRequestException("Canvas sent an unexpected response");
+                }
+                body.getAsJsonArray().forEach(elements::add);
+                url = nextPage(url, response.headers("Link"));
+            } catch (IOException e) {
+                throw new CanvasRequestException("Could not reach Canvas: " + e.getMessage(), e);
+            } catch (JsonParseException e) {
+                throw new CanvasRequestException("Canvas sent an unreadable response", e);
+            }
+        }
+        return elements;
+    }
 
-        return response.body().string();
+    /**
+     * Returns the {@code rel="next"} page, or null on the last page. Only the path and query are taken from
+     * the header, so the access token is never sent to a different host.
+     */
+    private static HttpUrl nextPage(HttpUrl current, List<String> linkHeaders) {
+        for (String header : linkHeaders) {
+            Matcher matcher = NEXT_LINK.matcher(header);
+            if (matcher.find()) {
+                HttpUrl next = HttpUrl.parse(matcher.group(1));
+                if (next != null) {
+                    return current.newBuilder()
+                            .encodedPath(next.encodedPath())
+                            .encodedQuery(next.encodedQuery())
+                            .build();
+                }
+            }
+        }
+        return null;
     }
 
     @Override
     public List<Course> getCourses() {
         List<Course> courses = new ArrayList<>();
-        String path = "/api/v1/courses";
-        String json = makeRequest(path);
-        JsonArray array = JsonParser.parseString(json).getAsJsonArray();
-        for (JsonElement jsonElement : array) {
-            Course course = GSON.fromJson(jsonElement, Course.class);
-            courses.add(course);
+        for (JsonElement jsonElement : getAllPages("/api/v1/courses?per_page=100")) {
+            // Canvas lists date-restricted courses with only an id; none of their content can be read.
+            if (!isRestricted(jsonElement)) {
+                courses.add(GSON.fromJson(jsonElement, Course.class));
+            }
         }
         return courses;
     }
 
     @Override
     public List<AssignmentGroup> getAssignmentGroups(int id) {
-        String path = "/api/v1/courses/" + id + "/assignment_groups?include[]=assignments&include[]=submission";
-        String json = makeRequest(path);
+        String path = "/api/v1/courses/" + id
+                + "/assignment_groups?include[]=assignments&include[]=submission&per_page=100";
         List<AssignmentGroup> assignmentGroups = new ArrayList<>();
-
-        JsonArray array = JsonParser.parseString(json).getAsJsonArray();
-        for (JsonElement jsonElement : array) {
-            JsonObject obj = jsonElement.getAsJsonObject();
-            AssignmentGroup assignmentGroup = GSON.fromJson(obj, AssignmentGroup.class);
-            assignmentGroups.add(assignmentGroup);
+        for (JsonElement jsonElement : getAllPages(path)) {
+            assignmentGroups.add(GSON.fromJson(jsonElement, AssignmentGroup.class));
         }
         return assignmentGroups;
+    }
+
+    private static boolean isRestricted(JsonElement course) {
+        JsonElement flag = course.getAsJsonObject().get("access_restricted_by_date");
+        return flag != null && flag.isJsonPrimitive() && flag.getAsBoolean();
     }
 
     @Override
@@ -88,7 +137,6 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
                 || config.getApiKey() == null || config.getApiKey().isBlank()) {
             return false;
         }
-        OkHttpClient client = new OkHttpClient();
         try {
             Request request = new Request.Builder()
                     .url(config.getCanvasDomain() + "/api/v1/users/self")
@@ -100,18 +148,6 @@ public class CanvasDataAccess implements CanvasDataAccessInterface {
         } catch (IOException | IllegalArgumentException e) {
             return false;
         }
-    }
-
-    private List<Assignment> getAssignments(JsonArray array) {
-        List<Assignment> assignments = new ArrayList<>();
-        if (array == null) {
-            return assignments; // group has no "assignments" key
-        }
-        for (JsonElement jsonElement : array) {
-            Assignment assignment = GSON.fromJson(jsonElement, Assignment.class);
-            assignments.add(assignment);
-        }
-        return assignments;
     }
 
     private static Assignment deserializeAssignment(JsonElement json) {

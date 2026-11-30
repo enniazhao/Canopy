@@ -1,8 +1,8 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import csc207.g2.entities.TaskFilter;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.adapters.dashboard.TaskFilter;
+import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.ThemeToggle;
 
@@ -42,6 +42,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable onSync;
     private final Runnable onOpenSummary;
     private final Runnable onOpenSettings;
+    private final Runnable onOpenHome;
 
     private final ButtonGroup navGroup = new ButtonGroup();
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
@@ -49,18 +50,20 @@ public class SidebarPanel extends JPanel {
     private final List<JToggleButton> courseButtons = new ArrayList<>();
     private final JButton syncButton = new JButton("Sync Courses");
 
-    private JToggleButton allTasksButton;
+    private JToggleButton todoButton;
     private JToggleButton personalButton;
 
     public SidebarPanel(Consumer<TaskFilter> onFilter,
                         Runnable onSync,
                         Runnable onOpenSummary,
-                        Runnable onOpenSettings) {
+                        Runnable onOpenSettings,
+                        Runnable onOpenHome) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
         this.onOpenSummary = onOpenSummary;
         this.onOpenSettings = onOpenSettings;
+        this.onOpenHome = onOpenHome;
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -69,7 +72,7 @@ public class SidebarPanel extends JPanel {
         add(buildNav(), BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
 
-        allTasksButton.setSelected(true);
+        todoButton.setSelected(true);
     }
 
     @Override
@@ -86,6 +89,11 @@ public class SidebarPanel extends JPanel {
 
     /** Replaces the course buttons. "Personal Tasks" always stays last. */
     public void setCourses(List<String> codes) {
+        // Task changes also notify the sidebar; rebuilding then would lose the selected course.
+        if (courseList.getComponentCount() > 0
+                && codes.equals(courseButtons.stream().map(JToggleButton::getText).toList())) {
+            return;
+        }
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
         }
@@ -112,6 +120,11 @@ public class SidebarPanel extends JPanel {
         }
     }
 
+    public void selectTodo() {
+        todoButton.setSelected(true);
+        onFilter.accept(TaskFilter.of(Kind.TODO));
+    }
+
     public void setCounts(Map<Kind, Integer> values) {
         values.forEach((kind, n) -> {
             JLabel label = counts.get(kind);
@@ -131,10 +144,12 @@ public class SidebarPanel extends JPanel {
     private JScrollPane buildNav() {
         ScrollableStackPanel nav = new ScrollableStackPanel(12, HORIZONTAL_MARGIN, 4, HORIZONTAL_MARGIN);
 
-        nav.add(buildSectionHeader("TASKS"));
+        nav.add(navButton("Home", onOpenHome));
+        nav.add(Box.createVerticalStrut(12));
         nav.add(Box.createVerticalStrut(4));
 
-        allTasksButton = addQuick(nav, "All Tasks", Kind.ALL);
+        todoButton = addQuick(nav, "To Do", Kind.TODO);
+        addQuick(nav, "All Tasks", Kind.ALL);
         addQuick(nav, "Upcoming", Kind.UPCOMING);
         addQuick(nav, "Overdue", Kind.OVERDUE);
         addQuick(nav, "Completed", Kind.COMPLETED);

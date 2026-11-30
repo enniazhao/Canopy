@@ -3,6 +3,8 @@ package csc207.g2.framework.login;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginViewModel;
+import csc207.g2.framework.components.BackgroundTask;
+import csc207.g2.framework.components.Toast;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -20,6 +22,8 @@ import java.awt.event.ActionListener;
  * Collects login input and displays errors from the login view model.
  */
 public class LoginView extends JPanel {
+
+    private final JButton loginButton = new JButton("Log in");
 
     /**
      * @param loginViewModel     the view model
@@ -43,7 +47,6 @@ public class LoginView extends JPanel {
         JLabel errorLabel = new JLabel();
         errorLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Component.error.focusedBorderColor");
 
-        JButton loginButton = new JButton("Log in");
         loginButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
 
         JButton designSystemButton = new JButton("View design system →");
@@ -96,13 +99,34 @@ public class LoginView extends JPanel {
         });
         refreshErrorLabel.run();
 
-        ActionListener submit = e -> controller.execute(
-                domainField.getText().strip(),
-                new String(apiKeyField.getPassword()).strip()
-        );
+        ActionListener submit = e -> {
+            // Read the fields here, on the UI thread, before handing off the network call.
+            String domain = domainField.getText().strip();
+            String token = new String(apiKeyField.getPassword()).strip();
+            runInBackground(() -> controller.execute(domain, token));
+        };
         loginButton.addActionListener(submit);
         apiKeyField.addActionListener(submit);
         designSystemButton.addActionListener(e -> onOpenDesignSystem.run());
+    }
+
+    /**
+     * Runs a login attempt off the UI thread. Further attempts are ignored until it finishes.
+     * Call from the event dispatch thread.
+     */
+    public void runInBackground(Runnable attempt) {
+        if (!loginButton.isEnabled()) {
+            return;
+        }
+        loginButton.setEnabled(false);
+        loginButton.setText("Logging in...");
+        BackgroundTask.run(
+                attempt,
+                () -> {
+                    loginButton.setEnabled(true);
+                    loginButton.setText("Log in");
+                },
+                failure -> Toast.error("Couldn't log in: " + failure.getMessage()));
     }
 
     private static JLabel fieldLabel(String text) {

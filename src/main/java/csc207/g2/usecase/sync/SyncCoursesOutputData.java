@@ -1,17 +1,11 @@
 package csc207.g2.usecase.sync;
 
-import csc207.g2.entities.AssignmentGroup;
-import csc207.g2.entities.Course;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.usecase.tasks.CustomTaskData;
 
 import java.util.List;
-import java.util.Map;
 
 /**
- * @param courses                    the user's courses, in the order Canvas returned them
- * @param assignmentGroupsByCourseId each course's assignment groups (with their assignments), keyed by course id
- * @param counts                     task counts for the sidebar
+ * @param courses     the user's courses, in the order Canvas returned them
+ * @param customTasks the user's saved personal tasks
  */
-public record SyncCoursesOutputData(List<Course> courses,
-                                    Map<Integer, List<AssignmentGroup>> assignmentGroupsByCourseId,
-                                    Map<Kind, Integer> counts) { }
+public record SyncCoursesOutputData(List<SyncedCourse> courses, List<CustomTaskData> customTasks) { }
