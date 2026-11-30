@@ -7,6 +7,7 @@ import csc207.g2.adapters.search.SearchTasksController;
 import csc207.g2.adapters.search.SortOption;
 import csc207.g2.adapters.search.TaskListState;
 import csc207.g2.adapters.search.TaskListViewModel;
+import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
@@ -279,10 +280,12 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         metaRow.add(UiBadge.pill(tagText, null, 2, 7, "mini"));
 
         if (task.dueAt() != null) {
-            metaRow.add(buildDueLabel(task.dueAt(), task.completed()));
+            metaRow.add(buildDueLabel(task.dueAt(), task.isDone(), viewModel.getOverdueCutoff()));
         }
         if (task.submitted()) {
             metaRow.add(UiBadge.pill("Submitted", "Component.success.focusedBorderColor", 2, 7, "mini"));
+        } else if (task.graded()) {
+            metaRow.add(UiBadge.pill("Graded", "Component.success.focusedBorderColor", 2, 7, "mini"));
         }
         if (task.weightPercent() > 0) {
             metaRow.add(UiBadge.pill(UiBadge.formatNumber(task.weightPercent()) + "%", null, 2, 7, "mini"));
@@ -299,19 +302,23 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         return content;
     }
 
-    private static JLabel buildDueLabel(LocalDateTime dueAt, boolean completed) {
+    private static JLabel buildDueLabel(LocalDateTime dueAt, boolean done, OverdueCutoffOption overdueCutoff) {
         LocalDateTime now = LocalDateTime.now();
         JLabel dueLabel = new JLabel("Due " + dueAt.format(DUE_FORMAT));
         dueLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
 
-        if (completed) {
+        if (done) {
             dueLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
             return dueLabel;
         }
         if (dueAt.isBefore(now)) {
-            dueLabel.setText("Overdue • " + dueAt.format(DUE_FORMAT));
-            dueLabel.putClientProperty(FlatClientProperties.STYLE,
-                    "font: $semibold.font; foreground: $Component.error.focusedBorderColor");
+            if (overdueCutoff != null && overdueCutoff.isHidden(dueAt, now)) {
+                dueLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            } else {
+                dueLabel.setText("Overdue • " + dueAt.format(DUE_FORMAT));
+                dueLabel.putClientProperty(FlatClientProperties.STYLE,
+                        "font: $semibold.font; foreground: $Component.error.focusedBorderColor");
+            }
         } else if (!dueAt.isAfter(now.plusHours(24))) {
             dueLabel.putClientProperty(FlatClientProperties.STYLE,
                     "font: $semibold.font; foreground: $Component.warning.focusedBorderColor");

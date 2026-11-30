@@ -1,5 +1,6 @@
 package csc207.g2.usecase.summary;
 
+import csc207.g2.usecase.settings.OverdueLimit;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Clock;
@@ -8,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Counts tasks and works out each course's progress. A task counts as done once submitted or checked off. */
+/** Counts tasks and works out each course's progress. A task counts as done once submitted, graded, or checked off. */
 @RequiredArgsConstructor
 public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
 
@@ -18,25 +19,30 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
     @Override
     public void execute(SummarizeTasksInputData inputData) {
         presenter.prepareSuccessView(new SummarizeTasksOutputData(
-                count(inputData.tasks()), progress(inputData.courses(), inputData.tasks())));
+                count(inputData.tasks(), inputData.overdueLimit()),
+                progress(inputData.courses(), inputData.tasks())));
     }
 
-    private TaskCountsData count(List<TaskSnapshot> tasks) {
+    private TaskCountsData count(List<TaskSnapshot> tasks, OverdueLimit rawLimit) {
+        OverdueLimit limit = rawLimit != null ? rawLimit : OverdueLimit.DEFAULT;
         LocalDateTime now = LocalDateTime.now(clock);
         int upcoming = 0;
         int overdue = 0;
         int completed = 0;
         int todo = 0;
         for (TaskSnapshot task : tasks) {
-            if (task.completed() || task.submitted()) {
+            if (task.completed() || task.submitted() || task.graded()) {
                 completed++;
                 continue;
             }
-            todo++;
-            if (task.dueAt() != null) {
-                if (task.dueAt().isBefore(now)) {
+            if (task.dueAt() != null && task.dueAt().isBefore(now)) {
+                if (!limit.isHidden(task.dueAt(), now)) {
                     overdue++;
-                } else {
+                    todo++;
+                }
+            } else {
+                todo++;
+                if (task.dueAt() != null) {
                     upcoming++;
                 }
             }

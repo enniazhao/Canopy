@@ -1,6 +1,7 @@
 package csc207.g2.framework.storage;
 
 import csc207.g2.entities.Configuration;
+import csc207.g2.entities.OverdueCutoff;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -77,5 +78,26 @@ class JsonConfigDataAccessTest {
         Configuration loaded = store.loadConfig();
         assertNull(loaded.getCanvasDomain());
         assertNull(loaded.getApiKey());
+        assertEquals(OverdueCutoff.ONE_MONTH, loaded.effectiveOverdueCutoff());
+    }
+
+    @Test
+    void missingOverdueCutoffDefaultsToOneMonthAndCustomValuePersists() throws IOException {
+        Path configFile = configDirectory.resolve("config.json");
+        Files.writeString(configFile, """
+                {"canvasDomain":"https://canvas.example","apiKey":"saved-token"}
+                """);
+        JsonConfigDataAccess store = new JsonConfigDataAccess(configFile);
+
+        Configuration loaded = store.loadConfig();
+        assertEquals(OverdueCutoff.ONE_MONTH, loaded.effectiveOverdueCutoff());
+
+        Configuration updated = new Configuration();
+        updated.setCanvasDomain("https://canvas.example");
+        updated.setApiKey("saved-token");
+        updated.setOverdueCutoff(OverdueCutoff.NEVER);
+        assertTrue(store.saveConfig(updated));
+
+        assertEquals(OverdueCutoff.NEVER, new JsonConfigDataAccess(configFile).loadConfig().effectiveOverdueCutoff());
     }
 }
