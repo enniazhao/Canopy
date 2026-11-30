@@ -5,10 +5,28 @@ import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
 import csc207.g2.adapters.login.LoginViewModel;
+import csc207.g2.adapters.search.SearchTasksController;
+import csc207.g2.adapters.search.SearchTasksPresenter;
+import csc207.g2.adapters.search.TaskListViewModel;
+import csc207.g2.adapters.logout.LogoutController;
+import csc207.g2.adapters.logout.LogoutPresenter;
+import csc207.g2.adapters.settings.SettingsPresenter;
+import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.summary.SummarizeTasksController;
+import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.sync.SyncController;
 import csc207.g2.adapters.sync.SyncPresenter;
+import csc207.g2.adapters.tasks.AddCustomTaskController;
+import csc207.g2.adapters.tasks.AddCustomTaskPresenter;
+import csc207.g2.adapters.tasks.AddTaskViewModel;
+import csc207.g2.adapters.tasks.DeleteCustomTaskController;
+import csc207.g2.adapters.tasks.DeleteCustomTaskPresenter;
+import csc207.g2.adapters.tasks.LoadCustomTasksController;
+import csc207.g2.adapters.tasks.LoadCustomTasksPresenter;
+import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Configuration;
+import csc207.g2.adapters.tasks.ToggleCompletionController;
+import csc207.g2.adapters.tasks.ToggleCompletionPresenter;
 import csc207.g2.framework.canvas.CanvasDataAccess;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
@@ -17,17 +35,25 @@ import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
+import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
+import csc207.g2.usecase.logout.LogoutInteractor;
+import csc207.g2.usecase.search.SearchTasksInteractor;
+import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
 import csc207.g2.usecase.sync.SyncCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesOutputBoundary;
+import csc207.g2.usecase.tasks.AddCustomTaskInteractor;
+import csc207.g2.usecase.tasks.DeleteCustomTaskInteractor;
+import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
+import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
+import csc207.g2.usecase.tasks.ToggleCompletionInteractor;
+import csc207.g2.framework.dashboard.HomePanel;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -35,9 +61,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.time.Clock;
 
 /**
  * Composition root for Canopy.
@@ -55,18 +79,20 @@ public class AppBuilder {
     private final CardLayout cards = new CardLayout();
     private final JPanel pages = new JPanel(cards);
 
-    private final ConfigDataAccessInterface configDataAccess = new JsonConfigDataAccess();
-    private final CanvasDataAccessInterface canvasDataAccess = new CanvasDataAccess(configDataAccess);
+    private final JsonConfigDataAccess configDataAccess = new JsonConfigDataAccess();
+    private final CanvasDataAccess canvasDataAccess = new CanvasDataAccess(configDataAccess);
+    private final LocalTaskDataAccessInterface localTaskDataAccess = new JsonLocalTaskDataAccess();
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
+    private final SettingsViewModel settingsViewModel = new SettingsViewModel();
 
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
     private TaskDetailPanel taskDetailPanel;
     private CourseSummaryPanel courseSummaryPanel;
-    private SettingsPanel settingsPanel;
     private SyncController syncController;
     private LoginController loginController;
+    private LoginView loginView;
     private Page currentPage;
 
     public AppBuilder() {
@@ -89,18 +115,19 @@ public class AppBuilder {
     public AppBuilder addSyncUseCase() {
 
         SyncCoursesOutputBoundary syncPresenter = new SyncPresenter(dashboardViewModel);
-        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter, canvasDataAccess);
+        SyncCoursesInputBoundary syncInteractor = new SyncCoursesInteractor(syncPresenter,
+                canvasDataAccess, localTaskDataAccess);
         this.syncController = new SyncController(syncInteractor);
         return this;
     }
 
     public AppBuilder addLoginView() {
         LoginViewModel loginViewModel = new LoginViewModel();
-        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel);
+        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel, settingsViewModel);
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         this.loginController = new LoginController(loginInteractor);
 
-        LoginView loginView = new LoginView(
+        loginView = new LoginView(
                 loginViewModel,
                 this.loginController,
                 () -> showPage(Page.DESIGN_SYSTEM)
@@ -120,56 +147,79 @@ public class AppBuilder {
             addSyncUseCase();
         }
 
-        List<String> initialCourses = List.of("CSC207", "MAT223");
+        courseSummaryPanel = new CourseSummaryPanel(dashboardViewModel,
+                courseCode -> dashboardView.selectCourse(courseCode));
+        SettingsPanel settingsPanel = buildSettingsPanel();
 
-        courseSummaryPanel = new CourseSummaryPanel(courseCode -> dashboardView.selectCourse(courseCode));
-        settingsPanel = buildSettingsPanel();
+        ToggleCompletionController toggleController = new ToggleCompletionController(new ToggleCompletionInteractor(
+                new ToggleCompletionPresenter(dashboardViewModel), localTaskDataAccess));
+        DeleteCustomTaskController deleteController = new DeleteCustomTaskController(new DeleteCustomTaskInteractor(
+                new DeleteCustomTaskPresenter(dashboardViewModel), localTaskDataAccess));
+        AddTaskViewModel addTaskViewModel = new AddTaskViewModel();
+        AddCustomTaskController addController = new AddCustomTaskController(new AddCustomTaskInteractor(
+                new AddCustomTaskPresenter(addTaskViewModel, dashboardViewModel), localTaskDataAccess),
+                dashboardViewModel);
+
         taskDetailPanel = new TaskDetailPanel(
-                (task, completed) -> Toast.info((completed ? "Completed: " : "Reopened: ") + task.title()),
-                task -> Toast.info("Deleted: " + task.title())
+                dashboardViewModel,
+                (task, completed) -> toggleController.execute(task.id(), task.isCanvasAssignment()),
+                task -> deleteController.execute(task.id())
         );
+        TaskListViewModel taskListViewModel = new TaskListViewModel();
+        SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
+                new SearchTasksPresenter(taskListViewModel, dashboardViewModel), Clock.systemDefaultZone()),
+                dashboardViewModel);
+        SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
+                new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
+        Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
+                addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(
                 dashboardViewModel,
+                taskListViewModel,
+                searchController,
                 this::onTaskSelected,
-                (task, completed) -> Toast.info((completed ? "Completed: " : "Reopened: ") + task.title()),
-                () -> openAddTaskDialog(initialCourses)
+                (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
+                addTask
         );
 
+        HomePanel homePanel = new HomePanel(dashboardViewModel::getTaskRows, addTask, this::openTaskFromHome);
         dashboardView = new DashboardView(
                 dashboardViewModel,
-                filter -> System.out.println("Filter: " + filter),
-                () -> CompletableFuture.runAsync(syncController::onSyncClicked),
+                taskListPanel::setViewFilter,
+                syncController::onSyncClicked,
                 () -> System.out.println("Course Summary opened"),
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
-                settingsPanel
+                settingsPanel,
+                homePanel,
+                summaryController::execute
         );
 
-        PreviewDataSeeder.seed(dashboardViewModel, taskListPanel, courseSummaryPanel, initialCourses);
+        new LoadCustomTasksController(new LoadCustomTasksInteractor(
+                new LoadCustomTasksPresenter(dashboardViewModel), localTaskDataAccess)).execute();
         pages.add(dashboardView, Page.DASHBOARD.name());
         return this;
     }
 
+    private void openTaskFromHome(TaskRowData task) {
+        dashboardView.openTasks();
+        taskListPanel.selectTask(task.id());
+        onTaskSelected(task);
+    }
+
     public JFrame build() {
-        if (loginController != null) {
-            loginController.attemptAutoLogin();
-        }
         if (currentPage == null) {
             showPage(Page.LOGIN);
+        }
+        if (loginController != null) {
+            loginView.runInBackground(loginController::attemptAutoLogin);
         }
         return frame;
     }
 
     private void handleViewChange(String viewName) {
         if ("dashboard".equals(viewName)) {
-            Configuration saved = configDataAccess.loadConfig();
-            if (saved.getCanvasDomain() != null && !saved.getCanvasDomain().isBlank()) {
-                if (settingsPanel != null) {
-                    settingsPanel.setConnectionInfo(saved.getCanvasDomain(), saved.getApiKey());
-                }
-                Toast.success("Connected to " + saved.getCanvasDomain());
-            }
             showPage(Page.DASHBOARD);
         } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
             showPage(Page.LOGIN);
@@ -177,75 +227,15 @@ public class AppBuilder {
     }
 
     private SettingsPanel buildSettingsPanel() {
-        SettingsPanel panel = new SettingsPanel(
-                (domain, apiKey) -> handleSaveCredentials(domain, apiKey, null),
-                this::handleLogout
-        );
-        loadSavedConfig().ifPresent(cfg ->
-                panel.setConnectionInfo(cfg.getCanvasDomain(), cfg.getApiKey())
-        );
-        return panel;
-    }
-
-    private void handleSaveCredentials(String domain, String apiKey, Runnable onSuccess) {
-        if (domain.isBlank() || apiKey.isBlank()) {
-            dashboardViewModel.setErrorMessage("Enter your Canvas URL and API key.");
-            return;
-        }
-
-        if (!configDataAccess.saveConfig(domain, apiKey, true)) {
-            dashboardViewModel.setErrorMessage("Couldn't save Canvas credentials.");
-            return;
-        }
-        if (settingsPanel != null) {
-            settingsPanel.setConnectionInfo(domain, apiKey);
-        }
-        Toast.success("Saved Canvas credentials.");
-        if (onSuccess != null) {
-            onSuccess.run();
-        }
-    }
-
-    private void handleLogout() {
-        configDataAccess.clearConfig(true);
-        if (settingsPanel != null) {
-            settingsPanel.setConnectionInfo("", "");
-        }
-        Toast.info("Logged out.");
-        showPage(Page.LOGIN);
-    }
-
-    private Optional<Configuration> loadSavedConfig() {
-        Configuration saved = configDataAccess.loadConfig();
-        if (saved == null || saved.getCanvasDomain() == null || saved.getCanvasDomain().isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(saved);
+        LoginController saveController = new LoginController(new LoginInteractor(
+                new SettingsPresenter(settingsViewModel), configDataAccess, canvasDataAccess));
+        LogoutController logoutController = new LogoutController(new LogoutInteractor(
+                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess));
+        return new SettingsPanel(settingsViewModel, saveController, logoutController);
     }
 
     private void onTaskSelected(TaskRowData selected) {
-        boolean isCanvasTask = selected.courseCode() != null;
-        taskDetailPanel.setTask(new TaskDetailPanel.TaskDetailData(
-                selected.id(),
-                isCanvasTask,
-                selected.title(),
-                selected.courseCode(),
-                selected.dueAt(),
-                isCanvasTask ? 100.0 : null,
-                selected.weightPercent(),
-                selected.submitted(),
-                selected.completed(),
-                isCanvasTask
-                        ? "<p>Complete the implementation and push your changes before the deadline.</p>"
-                        : "Personal task item.",
-                isCanvasTask ? "https://q.utoronto.ca" : null
-        ));
-    }
-
-    private void openAddTaskDialog(List<String> courses) {
-        new AddTaskDialog(taskListPanel, courses, newTask ->
-                Toast.success("Added task: " + newTask.title())
-        ).setVisible(true);
+        taskDetailPanel.setTask(TaskDetailData.from(selected));
     }
 
     private void showPage(Page page) {

@@ -1,6 +1,9 @@
 package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.tasks.AddCustomTaskController;
+import csc207.g2.adapters.tasks.AddTaskViewModel;
+import csc207.g2.framework.components.Toast;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -20,26 +23,18 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Window;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Modal popup dialog for creating a custom task.
  */
 public class AddTaskDialog extends JDialog {
 
-    /** Entered form values passed to the onSubmit callback. */
-    public record NewTaskData(String title,
-                              LocalDate dueDate,
-                              String courseCode,
-                              String notes) { }
-
     private static final String PERSONAL_OPTION = "Personal";
 
-    private final Consumer<NewTaskData> onSubmit;
+    private final AddCustomTaskController controller;
+    private final AddTaskViewModel viewModel;
     private final JTextField titleField = new JTextField(26);
     private final JTextField dueDateField = new JTextField(26);
     private final JComboBox<String> courseDropdown = new JComboBox<>();
@@ -49,15 +44,19 @@ public class AddTaskDialog extends JDialog {
     /**
      * @param owner         parent component or window used to center the modal dialog
      * @param syncedCourses list of course codes (e.g., ["CSC207", "MAT223"]); "Personal" is always added first
-     * @param onSubmit      callback invoked with valid entered values when "Add Task" is clicked
+     * @param controller    adds the task when "Add Task" is clicked
+     * @param viewModel     holds the reason when the task is rejected
      */
     public AddTaskDialog(Component owner,
                          List<String> syncedCourses,
-                         Consumer<NewTaskData> onSubmit) {
+                         AddCustomTaskController controller,
+                         AddTaskViewModel viewModel) {
         super(owner != null ? SwingUtilities.getWindowAncestor(owner) : (Window) null,
                 "Add Task",
                 ModalityType.APPLICATION_MODAL);
-        this.onSubmit = onSubmit;
+        this.controller = controller;
+        this.viewModel = viewModel;
+        viewModel.setState(null);
 
         populateCourses(syncedCourses);
         setContentPane(buildContent());
@@ -149,37 +148,17 @@ public class AddTaskDialog extends JDialog {
     }
 
     private void handleSubmit() {
-        titleField.putClientProperty(FlatClientProperties.OUTLINE, null);
-        dueDateField.putClientProperty(FlatClientProperties.OUTLINE, null);
-
-        String title = titleField.getText().strip();
-        if (title.isEmpty()) {
-            titleField.putClientProperty(FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR);
-            errorLabel.setText("Title is required.");
-            titleField.requestFocusInWindow();
-            return;
-        }
-
-        LocalDate dueDate = null;
-        String rawDate = dueDateField.getText().strip();
-        if (!rawDate.isEmpty()) {
-            try {
-                dueDate = LocalDate.parse(rawDate);
-            } catch (DateTimeParseException ex) {
-                dueDateField.putClientProperty(FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR);
-                errorLabel.setText("Due date must follow YYYY-MM-DD (e.g., 2026-12-01).");
-                dueDateField.requestFocusInWindow();
-                return;
-            }
-        }
-
         String selectedCourse = (String) courseDropdown.getSelectedItem();
         String courseCode = PERSONAL_OPTION.equals(selectedCourse) ? null : selectedCourse;
-        String notes = notesArea.getText().strip();
 
-        if (onSubmit != null) {
-            onSubmit.accept(new NewTaskData(title, dueDate, courseCode, notes));
+        controller.execute(titleField.getText(), dueDateField.getText(), courseCode, notesArea.getText());
+
+        String error = viewModel.getState();
+        if (error != null) {
+            errorLabel.setText(error);
+            return;
         }
+        Toast.success("Added task: " + titleField.getText().strip());
         dispose();
     }
 

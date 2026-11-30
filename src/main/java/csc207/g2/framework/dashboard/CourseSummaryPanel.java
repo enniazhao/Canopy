@@ -1,6 +1,9 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.coursesummary.CourseCardData;
+import csc207.g2.adapters.coursesummary.GroupRow;
+import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
@@ -16,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -31,21 +35,22 @@ import java.util.function.Consumer;
  */
 public class CourseSummaryPanel extends JPanel {
 
-    public record GroupRow(String name, double weightPercent, int taskCount) { }
-
-    public record CourseCardData(String code,
-                                 String title,
-                                 int completedCount,
-                                 int totalCount,
-                                 List<GroupRow> groups) { }
-
     private static final String MUTED = "foreground: $Label.disabledForeground";
 
     private final Consumer<String> onViewCourseTasks;
     private final ScrollableStackPanel cardsContainer = new ScrollableStackPanel(4, 24, 24, 24);
 
-    public CourseSummaryPanel(Consumer<String> onViewCourseTasks) {
+    public CourseSummaryPanel(DashboardViewModel viewModel, Consumer<String> onViewCourseTasks) {
         super(new BorderLayout());
+        viewModel.addPropertyChangeListener(event -> {
+            if (DashboardViewModel.SUMMARY_CHANGED.equals(event.getPropertyName())) {
+                if (SwingUtilities.isEventDispatchThread()) {
+                    setCourses(viewModel.getCourseCards());
+                } else {
+                    SwingUtilities.invokeLater(() -> setCourses(viewModel.getCourseCards()));
+                }
+            }
+        });
         this.onViewCourseTasks = onViewCourseTasks;
 
         add(buildHeader(), BorderLayout.NORTH);
@@ -59,7 +64,7 @@ public class CourseSummaryPanel extends JPanel {
         setCourses(List.of());
     }
 
-    public void setCourses(List<CourseCardData> courses) {
+    private void setCourses(List<CourseCardData> courses) {
         cardsContainer.removeAll();
 
         if (courses == null || courses.isEmpty()) {

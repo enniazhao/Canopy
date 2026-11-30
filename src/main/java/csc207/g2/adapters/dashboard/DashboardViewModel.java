@@ -1,8 +1,9 @@
 package csc207.g2.adapters.dashboard;
 
+import csc207.g2.adapters.coursesummary.CourseCardData;
+import csc207.g2.adapters.coursesummary.CourseOutline;
 import csc207.g2.adapters.tasks.TaskRowData;
-import csc207.g2.entities.Assignment;
-import csc207.g2.entities.TaskFilter.Kind;
+import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import lombok.Getter;
 
 import java.beans.PropertyChangeListener;
@@ -14,6 +15,7 @@ public class DashboardViewModel {
 
     public static final String STATE_CHANGED = "state";
     public static final String ERROR_CHANGED = "error";
+    public static final String SUMMARY_CHANGED = "summary";
 
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
@@ -22,7 +24,13 @@ public class DashboardViewModel {
     @Getter
     private List<TaskRowData> taskRows = List.of();
     @Getter
+    private Map<String, Integer> courseIds = Map.of();
+    @Getter
+    private List<CourseOutline> courseOutlines = List.of();
+    @Getter
     private Map<Kind, Integer> counts = Map.of();
+    @Getter
+    private List<CourseCardData> courseCards = List.of();
     @Getter
     private boolean syncing = false;
     @Getter
@@ -39,10 +47,23 @@ public class DashboardViewModel {
         support.firePropertyChange(STATE_CHANGED, old, syncing);
     }
 
-    public void setCoursesAndCounts(List<String> courses, Map<Kind, Integer> counts) {
+    /** @param courseIds the same courses, from course code to id */
+    public void setCourses(List<String> courses, Map<String, Integer> courseIds) {
         this.courses = courses;
-        this.counts = counts;
+        this.courseIds = courseIds;
         support.firePropertyChange(STATE_CHANGED, null, this);
+    }
+
+    public void setCourseOutlines(List<CourseOutline> courseOutlines) {
+        this.courseOutlines = courseOutlines;
+        support.firePropertyChange(STATE_CHANGED, null, this);
+    }
+
+    /** Sets the sidebar counts and course cards worked out from the current tasks. */
+    public void setSummary(Map<Kind, Integer> counts, List<CourseCardData> courseCards) {
+        this.counts = counts;
+        this.courseCards = courseCards;
+        support.firePropertyChange(SUMMARY_CHANGED, null, this);
     }
 
     public void setTaskRows(List<TaskRowData> taskRows){

@@ -1,12 +1,14 @@
 package csc207.g2.framework.dashboard;
 
 import csc207.g2.adapters.dashboard.DashboardViewModel;
-import csc207.g2.entities.TaskFilter;
+import csc207.g2.adapters.dashboard.TaskFilter;
+import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
@@ -25,6 +27,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private static final String TASKS = "tasks";
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
+    private static final String HOME = "home";
 
     private static final int SIDEBAR_MIN = 160;
     private static final int SIDEBAR_MAX = 260;
@@ -32,6 +35,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     private final DashboardViewModel viewModel;
     private final SidebarPanel sidebar;
+    private final Runnable onTasksChanged;
     private final CardLayout pages = new CardLayout();
     private final JPanel pageHost = new JPanel(pages);
 
@@ -42,8 +46,11 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskList,
                          JComponent taskDetail,
                          JComponent courseSummary,
-                         JComponent settings) {
+                         JComponent settings,
+                         JComponent home,
+                         Runnable onTasksChanged) {
         super(new BorderLayout());
+        this.onTasksChanged = onTasksChanged;
         this.viewModel = viewModel;
         this.viewModel.addPropertyChangeListener(this);
 
@@ -52,20 +59,26 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     pages.show(pageHost, TASKS);
                     onFilter.accept(filter);
                 },
-                onSync,
+                () -> BackgroundTask.run(onSync, () -> { }, failure -> {
+                    sidebarSyncFailed();
+                    Toast.error("Couldn't sync with Canvas: " + failure.getMessage());
+                }),
                 () -> {
                     pages.show(pageHost, SUMMARY);
                     onCourseSummary.run();
                 },
-                () -> pages.show(pageHost, SETTINGS));
+                () -> pages.show(pageHost, SETTINGS),
+                () -> pages.show(pageHost, HOME));
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
+        pageHost.add(home, HOME);
         pages.show(pageHost, TASKS);
 
         add(sidebar, BorderLayout.WEST);
         add(pageHost, BorderLayout.CENTER);
+        onFilter.accept(TaskFilter.of(TaskFilter.Kind.TODO));
 
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -77,6 +90,11 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
+        // Use cases report from background threads; Swing may only be updated on the event dispatch thread.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> propertyChange(evt));
+            return;
+        }
         if (DashboardViewModel.ERROR_CHANGED.equals(evt.getPropertyName())) {
             String msg = viewModel.getErrorMessage();
             if (msg != null && !msg.isBlank()) {
@@ -84,9 +102,15 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             }
         } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
             sidebar.setCourses(viewModel.getCourses());
-            sidebar.setCounts(viewModel.getCounts());
             sidebar.setSyncing(viewModel.isSyncing());
+            onTasksChanged.run();
+        } else if (DashboardViewModel.SUMMARY_CHANGED.equals(evt.getPropertyName())) {
+            sidebar.setCounts(viewModel.getCounts());
         }
+    }
+
+    private void sidebarSyncFailed() {
+        sidebar.setSyncing(false);
     }
 
     public void selectCourse(String code) {
@@ -97,6 +121,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         list.setMinimumSize(new Dimension(260, 0));
         detail.setMinimumSize(new Dimension(280, 0));
         return new SplitPane(list, detail, 0.44, 460);
+    }
+
+    public void openTasks() {
+        sidebar.selectTodo();
     }
 
     private void resizeSidebar() {
