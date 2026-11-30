@@ -48,3 +48,7 @@ run/config.json
 tasks.json
 tasks-unreadable-*.json
 .tasks-*.tmp
+
+### Cached Canvas data ###
+canvas-cache.json
+.canvas-cache-*.tmp
