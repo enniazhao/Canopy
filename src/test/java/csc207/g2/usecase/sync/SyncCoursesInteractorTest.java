@@ -53,10 +53,10 @@ class SyncCoursesInteractorTest {
         assertEquals(new SyncedCourse(1, "CSC207", "Software Design", true, List.of(
                 new SyncedGroup("Labs", 20, List.of(new SyncedAssignment(10, "Lab 1", "2026-12-01T04:59:00Z",
                         "<p>Write the tests</p>", 5, "https://canvas.example/courses/1/assignments/10",
-                        true, false))))), courses.get(0));
+                        true, false, false))))), courses.get(0));
         assertEquals(new SyncedCourse(2, "MAT223", "Linear Algebra I", true, List.of(
                 new SyncedGroup("Problem Sets", 40, List.of(new SyncedAssignment(20, "PS1", null,
-                        null, 0, null, false, false))))), courses.get(1));
+                        null, 0, null, false, false, false))))), courses.get(1));
         assertEquals(2, courses.size());
     }
 

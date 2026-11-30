@@ -3,8 +3,10 @@ package csc207.g2.framework.dashboard;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.logout.LogoutController;
+import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.settings.SettingsState;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.settings.UpdateOverdueLimitController;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.ScrollableStackPanel;
@@ -14,6 +16,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -27,9 +30,10 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
- * Settings screen for managing the Canvas connection and logout.
+ * Settings screen for managing the Canvas connection, task preferences, and logout.
  */
 public class SettingsPanel extends JPanel {
 
@@ -39,20 +43,33 @@ public class SettingsPanel extends JPanel {
     private final JTextField domainField = new JTextField(26);
     private final JPasswordField apiKeyField = new JPasswordField(26);
     private final JButton saveButton = new JButton("Save Changes");
+    private final JComboBox<OverdueCutoffOption> overdueCutoffBox = new JComboBox<>(OverdueCutoffOption.values());
     private final JButton logoutButton = new JButton("Log Out");
 
+    private boolean syncingOverdueBox;
+
     /**
-     * @param viewModel      the saved connection and the latest result
-     * @param saveController checks and saves new credentials
-     * @param logout         logs the user out
+     * @param viewModel             the saved settings and the latest result
+     * @param saveController        checks and saves new credentials
+     * @param overdueLimitController saves the overdue-hiding preference
+     * @param logout                logs the user out
      */
-    public SettingsPanel(SettingsViewModel viewModel, LoginController saveController, LogoutController logout) {
+    public SettingsPanel(SettingsViewModel viewModel,
+                         LoginController saveController,
+                         UpdateOverdueLimitController overdueLimitController,
+                         LogoutController logout) {
         super(new BorderLayout());
 
         add(buildHeader(), BorderLayout.NORTH);
 
         ScrollableStackPanel page = new ScrollableStackPanel(4, 24, 24, 24);
         page.add(buildConnectionCard((domain, token) -> save(saveController, domain, token)));
+        page.add(Box.createVerticalStrut(16));
+        page.add(buildTaskPreferencesCard(option -> {
+            if (overdueLimitController != null) {
+                overdueLimitController.execute(option);
+            }
+        }));
         page.add(Box.createVerticalStrut(16));
         page.add(buildAccountCard(logout::execute));
 
@@ -62,7 +79,9 @@ public class SettingsPanel extends JPanel {
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         add(scroll, BorderLayout.CENTER);
 
-        setConnectionInfo("", "");
+        SettingsState initial = viewModel.getState();
+        setConnectionInfo(initial.canvasDomain(), initial.apiKey());
+        setOverdueCutoff(initial.effectiveOverdueCutoff());
         viewModel.addPropertyChangeListener(event -> {
             SettingsState state = viewModel.getState();
             if (SwingUtilities.isEventDispatchThread()) {
@@ -76,12 +95,23 @@ public class SettingsPanel extends JPanel {
     private void show(SettingsState state) {
         if (state.error() != null) {
             // Leave what the user typed in place so it can be corrected.
+            setOverdueCutoff(state.effectiveOverdueCutoff());
             Toast.error(state.error());
             return;
         }
         setConnectionInfo(state.canvasDomain(), state.apiKey());
+        setOverdueCutoff(state.effectiveOverdueCutoff());
         if (state.notice() != null) {
             Toast.success(state.notice());
+        }
+    }
+
+    private void setOverdueCutoff(OverdueCutoffOption option) {
+        syncingOverdueBox = true;
+        try {
+            overdueCutoffBox.setSelectedItem(option != null ? option : OverdueCutoffOption.DEFAULT);
+        } finally {
+            syncingOverdueBox = false;
         }
     }
 
@@ -129,7 +159,7 @@ public class SettingsPanel extends JPanel {
         JLabel title = new JLabel("Settings");
         title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
 
-        JLabel subtitle = new JLabel("Manage your Canvas API credentials and account.");
+        JLabel subtitle = new JLabel("Manage your Canvas API credentials, task display, and account.");
         subtitle.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
         JPanel text = new JPanel();
@@ -188,6 +218,39 @@ public class SettingsPanel extends JPanel {
         card.add(apiKeyField);
         card.add(Box.createVerticalStrut(16));
         card.add(saveButton);
+
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        return card;
+    }
+
+    private JPanel buildTaskPreferencesCard(Consumer<OverdueCutoffOption> onChange) {
+        Card card = new Card();
+
+        JLabel heading = new JLabel("Tasks");
+        heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel desc = new JLabel(
+                "Hide overdue tasks older than this from Overdue, To Do, and Home.");
+        desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        desc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        overdueCutoffBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        overdueCutoffBox.setMaximumSize(new Dimension(240, overdueCutoffBox.getPreferredSize().height));
+        overdueCutoffBox.addActionListener(e -> {
+            if (!syncingOverdueBox && onChange != null) {
+                onChange.accept((OverdueCutoffOption) overdueCutoffBox.getSelectedItem());
+            }
+        });
+
+        card.add(heading);
+        card.add(Box.createVerticalStrut(4));
+        card.add(desc);
+        card.add(Box.createVerticalStrut(14));
+        card.add(fieldLabel("Hide overdue tasks older than"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(overdueCutoffBox);
 
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
         return card;

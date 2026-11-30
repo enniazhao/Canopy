@@ -12,6 +12,8 @@ import csc207.g2.adapters.logout.LogoutController;
 import csc207.g2.adapters.logout.LogoutPresenter;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.settings.UpdateOverdueLimitController;
+import csc207.g2.adapters.settings.UpdateOverdueLimitPresenter;
 import csc207.g2.adapters.summary.SummarizeTasksController;
 import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.sync.LoadCachedCoursesController;
@@ -46,6 +48,7 @@ import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
+import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.LoadCachedCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
@@ -129,7 +132,8 @@ public class AppBuilder {
 
     public AppBuilder addLoginView() {
         LoginViewModel loginViewModel = new LoginViewModel();
-        LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel, viewManagerModel, settingsViewModel);
+        LoginOutputBoundary loginPresenter = new LoginPresenter(
+                loginViewModel, viewManagerModel, settingsViewModel, dashboardViewModel);
         LoginInputBoundary loginInteractor = new LoginInteractor(loginPresenter, configDataAccess, canvasDataAccess);
         this.loginController = new LoginController(loginInteractor);
 
@@ -188,7 +192,16 @@ public class AppBuilder {
                 addTask
         );
 
-        HomePanel homePanel = new HomePanel(dashboardViewModel::getTaskRows, addTask, this::openTaskFromHome);
+        HomePanel homePanel = new HomePanel(
+                dashboardViewModel::getTaskRows,
+                dashboardViewModel::getOverdueCutoff,
+                addTask,
+                this::openTaskFromHome);
+        dashboardViewModel.addPropertyChangeListener(evt -> {
+            if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+                SwingUtilities.invokeLater(homePanel::refresh);
+            }
+        });
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
@@ -241,9 +254,13 @@ public class AppBuilder {
     private SettingsPanel buildSettingsPanel() {
         LoginController saveController = new LoginController(new LoginInteractor(
                 new SettingsPresenter(settingsViewModel), configDataAccess, canvasDataAccess));
+        UpdateOverdueLimitController overdueLimitController = new UpdateOverdueLimitController(
+                new UpdateOverdueLimitInteractor(
+                        new UpdateOverdueLimitPresenter(settingsViewModel, dashboardViewModel), configDataAccess));
         LogoutController logoutController = new LogoutController(new LogoutInteractor(
-                new LogoutPresenter(settingsViewModel, viewManagerModel), configDataAccess, courseCacheDataAccess));
-        return new SettingsPanel(settingsViewModel, saveController, logoutController);
+                new LogoutPresenter(settingsViewModel, viewManagerModel, dashboardViewModel),
+                configDataAccess, courseCacheDataAccess));
+        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, logoutController);
     }
 
     private void onTaskSelected(TaskRowData selected) {

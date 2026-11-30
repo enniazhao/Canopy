@@ -33,7 +33,7 @@ class JsonCourseCacheDataAccessTest {
     void savedSnapshotSurvivesReload() {
         Assignment lab = new Assignment(10, "Lab 1", "<p>Write the tests</p>", 5f, "2026-12-01T04:59:00Z",
                 "https://canvas.example/courses/1/assignments/10", 1, 20f, SubmissionState.GRADED,
-                "2026-11-30T20:00:00Z");
+                "2026-11-30T20:00:00Z", "5");
         cache().saveSnapshot(new CanvasSnapshot(
                 List.of(new Course(1, "CSC207H1F", "Software Design"), new Course(2, null, "Linear Algebra I")),
                 Map.of(1, List.of(new AssignmentGroup("Labs", null, 20f, null, List.of(lab))))));
@@ -49,6 +49,8 @@ class JsonCourseCacheDataAccessTest {
         assertEquals(20f, group.getWeight());
         assertEquals(List.of(lab), group.getAssignments());
         assertTrue(group.getAssignments().get(0).isSubmitted());
+        assertTrue(group.getAssignments().get(0).isGraded());
+        assertEquals("5", group.getAssignments().get(0).getGrade());
     }
 
     @Test

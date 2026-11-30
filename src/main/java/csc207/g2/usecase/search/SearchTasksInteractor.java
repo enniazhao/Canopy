@@ -1,5 +1,6 @@
 package csc207.g2.usecase.search;
 
+import csc207.g2.usecase.settings.OverdueLimit;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Clock;
@@ -29,12 +30,15 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
     }
 
     private static boolean isInView(SearchableTask task, SearchTasksInputData inputData, LocalDateTime now) {
-        boolean done = task.completed() || task.submitted();
+        boolean done = task.completed() || task.submitted() || task.graded();
+        OverdueLimit limit = inputData.overdueLimit() != null ? inputData.overdueLimit() : OverdueLimit.DEFAULT;
+        boolean hiddenOldOverdue = !done && task.dueAt() != null
+                && task.dueAt().isBefore(now) && limit.isHidden(task.dueAt(), now);
         return switch (inputData.view()) {
-            case TODO -> !done;
+            case TODO -> !done && !hiddenOldOverdue;
             case ALL -> true;
             case UPCOMING -> !done && task.dueAt() != null && task.dueAt().isAfter(now);
-            case OVERDUE -> !done && task.dueAt() != null && task.dueAt().isBefore(now);
+            case OVERDUE -> !done && task.dueAt() != null && task.dueAt().isBefore(now) && !hiddenOldOverdue;
             case COMPLETED -> done;
             case PERSONAL -> task.courseCode() == null;
             case COURSE -> task.courseCode() != null && task.courseCode().equals(inputData.courseCode());

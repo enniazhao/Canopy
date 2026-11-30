@@ -156,6 +156,7 @@ public class CanvasDataAccess implements SyncCanvasDataAccessInterface, Credenti
             JsonObject submission = getObject(json.getAsJsonObject(), "submission");
             assignment.setSubmissionState(parseSubmissionState(submission));
             assignment.setSubmittedAt(getString(submission, "submitted_at"));
+            assignment.setGrade(getString(submission, "grade"));
         }
         return assignment;
     }
