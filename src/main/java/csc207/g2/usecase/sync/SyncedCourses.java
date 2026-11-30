@@ -31,7 +31,7 @@ final class SyncedCourses {
                         (group.getAssignments() == null ? List.<Assignment>of() : group.getAssignments()).stream()
                                 .map(a -> new SyncedAssignment(a.getId(), a.getName(), a.getDueDate(),
                                         a.getDescription(), a.getPoints(), a.getHtmlUrl(), a.isSubmitted(),
-                                        completedIds.contains(a.getId())))
+                                        a.isGraded(), completedIds.contains(a.getId())))
                                 .toList()))
                 .toList();
         return new SyncedCourse(course.getId(), course.getFormattedCode(), course.getTitle(),

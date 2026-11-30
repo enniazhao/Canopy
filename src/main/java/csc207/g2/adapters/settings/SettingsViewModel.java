@@ -7,7 +7,7 @@ public class SettingsViewModel extends ViewModel<SettingsState> {
 
     public SettingsViewModel() {
         super("settings");
-        setState(new SettingsState("", "", null, null));
+        setState(new SettingsState("", "", OverdueCutoffOption.DEFAULT, null, null));
     }
 
     /** Replaces the state and notifies the view. */

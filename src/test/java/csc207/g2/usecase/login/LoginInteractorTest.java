@@ -1,6 +1,8 @@
 package csc207.g2.usecase.login;
 
 import csc207.g2.entities.Configuration;
+import csc207.g2.entities.OverdueCutoff;
+import csc207.g2.usecase.settings.OverdueLimit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -150,6 +152,21 @@ class LoginInteractorTest {
         assertSame(canvas.validatedCandidate, config.saveAttempt);
         assertTrue(presenter.output.success());
         assertNull(presenter.errorMessage);
+    }
+
+    @Test
+    void attemptAutoLogin_preservesSavedOverdueCutoff() {
+        canvas.valid = true;
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain("https://canvas.example");
+        saved.setApiKey("valid-token");
+        saved.setOverdueCutoff(OverdueCutoff.NEVER);
+        config.savedConfig = saved;
+
+        interactor.attemptAutoLogin();
+
+        assertNull(config.saveAttempt);
+        assertEquals(OverdueLimit.NEVER, presenter.output.overdueLimit());
     }
 
     private static final class FakeCanvasDataAccess implements CredentialsValidatorInterface {

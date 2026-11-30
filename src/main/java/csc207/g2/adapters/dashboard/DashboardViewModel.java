@@ -2,6 +2,7 @@ package csc207.g2.adapters.dashboard;
 
 import csc207.g2.adapters.coursesummary.CourseCardData;
 import csc207.g2.adapters.coursesummary.CourseOutline;
+import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import lombok.Getter;
@@ -35,6 +36,13 @@ public class DashboardViewModel {
     private boolean syncing = false;
     @Getter
     private String errorMessage;
+    @Getter
+    private OverdueCutoffOption overdueCutoff = OverdueCutoffOption.DEFAULT;
+
+    public void setOverdueCutoff(OverdueCutoffOption overdueCutoff) {
+        this.overdueCutoff = overdueCutoff != null ? overdueCutoff : OverdueCutoffOption.DEFAULT;
+        support.firePropertyChange(STATE_CHANGED, null, this);
+    }
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;

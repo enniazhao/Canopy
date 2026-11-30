@@ -28,7 +28,7 @@ class SyncPresenterTest {
     @Test
     void sidebarAndTaskRowsUseTheSameCourseCode() {
         SyncedAssignment assignment = new SyncedAssignment(10, "Lab 1", null, "<p>Real text</p>", 25,
-                "https://canvas.example/courses/1/assignments/10", false, true);
+                "https://canvas.example/courses/1/assignments/10", false, false, true);
         SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true,
                 List.of(new SyncedGroup("Labs", 10, List.of(assignment))));
         SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, List.of());
@@ -62,7 +62,7 @@ class SyncPresenterTest {
     @Test
     void customTaskWithACourseIsNotTreatedAsACanvasAssignment() {
         TaskDetailData detail = TaskDetailData.from(
-                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false, "Chapter 3",
+                new TaskRowData("task-1", "Review notes", "CSC207", null, 0, false, false, false, false, "Chapter 3",
                         null, null));
 
         assertEquals("Chapter 3", detail.descriptionOrNotes());
@@ -75,7 +75,7 @@ class SyncPresenterTest {
     @Test
     void cachedCoursesAreShownWithoutEndingASyncOrWarning() {
         SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true, List.of(new SyncedGroup("Labs",
-                10, List.of(new SyncedAssignment(10, "Lab 1", null, null, 25, null, false, false)))));
+                10, List.of(new SyncedAssignment(10, "Lab 1", null, null, 25, null, false, false, false)))));
         SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, List.of());
         DashboardViewModel viewModel = new DashboardViewModel();
         viewModel.setSyncing(true);

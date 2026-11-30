@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import csc207.g2.entities.Configuration;
 import csc207.g2.usecase.login.LoginDataAccessInterface;
 import csc207.g2.usecase.logout.LogoutDataAccessInterface;
+import csc207.g2.usecase.settings.SettingsDataAccessInterface;
 import lombok.SneakyThrows;
 
 import java.io.IOException;
@@ -15,7 +16,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
-public class JsonConfigDataAccess implements LoginDataAccessInterface, LogoutDataAccessInterface {
+public class JsonConfigDataAccess implements LoginDataAccessInterface,
+        LogoutDataAccessInterface, SettingsDataAccessInterface {
     private static final Gson GSON = new GsonBuilder()
             .serializeNulls()
             .setPrettyPrinting()
