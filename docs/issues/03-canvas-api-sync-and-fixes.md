@@ -17,9 +17,9 @@ Harden `CanvasDataAccess.java` so it reliably fetches real Quercus/Canvas data w
   - Parse `submission.workflow_state` (`"submitted"` or `"graded"`) into `Assignment.submitted` and populate `courseId` & `groupWeight` on each `Assignment`.
   - Implement `validateCredentials(Configuration)` (e.g., call `/api/v1/users/self`).
 - [ ] Create `usecase/sync/` package:
-  - `SyncCanvasInteractor` (fetches active courses, fetches assignment groups for each course, attaches groups to courses, returns full list of courses & flattened assignments).
+  - `SyncCoursesInteractorTest` (fetches active courses, fetches assignment groups for each course, attaches groups to courses, returns full list of courses & flattened assignments).
   - Gracefully skip/handle courses that return 403/404 or have no assignments.
-- [ ] Write JUnit 5 unit tests for `SyncCanvasInteractor` using a fake `CanvasDataAccessInterface` (happy path, empty courses, API failure).
+- [ ] Write JUnit 5 unit tests for `SyncCoursesInteractorTest` using a fake `CanvasDataAccessInterface` (happy path, empty courses, API failure).
 
 ## Acceptance Criteria
 - Calling `CanvasDataAccess` with a real Quercus token fetches active courses and assignments with due dates, weights, URLs, and submission statuses.

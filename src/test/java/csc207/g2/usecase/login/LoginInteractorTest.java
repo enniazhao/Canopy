@@ -1,15 +1,11 @@
 package csc207.g2.usecase.login;
 
-import csc207.g2.entities.AssignmentGroup;
 import csc207.g2.entities.Configuration;
-import csc207.g2.entities.Course;
-import csc207.g2.usecase.ConfigDataAccessInterface;
-import csc207.g2.usecase.gateway.CanvasDataAccessInterface;
+import csc207.g2.usecase.FakeCanvasDataAccess;
+import csc207.g2.usecase.FakeConfigDataAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -157,54 +153,6 @@ class LoginInteractorTest {
         assertTrue(config.silent);
         assertEquals(new LoginOutputData(true), presenter.output);
         assertNull(presenter.errorMessage);
-    }
-
-    private static final class FakeCanvasDataAccess implements CanvasDataAccessInterface {
-        private boolean valid;
-        private Configuration validatedCandidate;
-
-        @Override
-        public boolean validateCredentials(Configuration candidate) {
-            validatedCandidate = candidate;
-            return valid;
-        }
-
-        @Override
-        public List<Course> getCourses() {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public List<AssignmentGroup> getAssignmentGroups(int id) {
-            throw new UnsupportedOperationException();
-        }
-    }
-
-    private static final class FakeConfigDataAccess implements ConfigDataAccessInterface {
-        private boolean saveSucceeds = true;
-        private boolean silent;
-        private Configuration savedConfig = new Configuration();
-        private Configuration saveAttempt;
-
-        @Override
-        public Configuration loadConfig() {
-            return savedConfig;
-        }
-
-        @Override
-        public boolean saveConfig(Configuration candidate, boolean silent) {
-            saveAttempt = candidate;
-            this.silent = silent;
-            if (saveSucceeds) {
-                savedConfig = candidate;
-            }
-            return saveSucceeds;
-        }
-
-        @Override
-        public void clearConfig(boolean silent) {
-            throw new UnsupportedOperationException();
-        }
     }
 
     private static final class FakeLoginPresenter implements LoginOutputBoundary {
