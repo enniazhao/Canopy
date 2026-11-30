@@ -3,8 +3,10 @@ package csc207.g2.framework.dashboard;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.ThemeToggle;
+import csc207.g2.framework.design.Theme;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -36,6 +38,8 @@ public class SidebarPanel extends JPanel {
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final int MIN_WIDTH = 220;
     private static final int MAX_WIDTH = 280;
+    /** Extra width per point of larger-than-standard text, so labels and the sync button still fit. */
+    private static final int WIDTH_PER_TEXT_POINT = 12;
     private static final int HORIZONTAL_MARGIN = 12;
 
     private final Consumer<TaskFilter> onFilter;
@@ -78,9 +82,10 @@ public class SidebarPanel extends JPanel {
     @Override
     public Dimension getPreferredSize() {
         Container parent = getParent();
-        int width = MIN_WIDTH;
+        int extra = Math.max(0, Theme.getFontSizeOffset()) * WIDTH_PER_TEXT_POINT;
+        int width = MIN_WIDTH + extra;
         if (parent != null && parent.getWidth() > 0) {
-            width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, (int) (parent.getWidth() * 0.18)));
+            width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, (int) (parent.getWidth() * 0.18))) + extra;
         }
         return new Dimension(width, super.getPreferredSize().height);
     }
@@ -189,7 +194,7 @@ public class SidebarPanel extends JPanel {
         section.setAlignmentX(Component.LEFT_ALIGNMENT);
         section.add(label, BorderLayout.NORTH);
         section.add(line, BorderLayout.SOUTH);
-        section.setMaximumSize(new Dimension(Integer.MAX_VALUE, section.getPreferredSize().height));
+        PreferredHeight.cap(section);
         return section;
     }
 
@@ -211,7 +216,7 @@ public class SidebarPanel extends JPanel {
         actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         actionRow.add(syncButton, BorderLayout.CENTER);
         actionRow.add(new ThemeToggle(), BorderLayout.EAST);
-        actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, actionRow.getPreferredSize().height));
+        PreferredHeight.cap(actionRow);
 
         footer.add(actionRow);
         return footer;
@@ -237,7 +242,7 @@ public class SidebarPanel extends JPanel {
         b.putClientProperty(FlatClientProperties.STYLE, "margin: 5,0,5,0");
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setAlignmentX(Component.LEFT_ALIGNMENT);
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, b.getPreferredSize().height));
+        PreferredHeight.cap(b);
         b.addActionListener(e -> action.run());
         navGroup.add(b);
         return b;

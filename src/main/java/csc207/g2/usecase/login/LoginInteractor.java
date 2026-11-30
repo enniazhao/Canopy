@@ -1,7 +1,6 @@
 package csc207.g2.usecase.login;
 
 import csc207.g2.entities.Configuration;
-import csc207.g2.entities.OverdueCutoff;
 import csc207.g2.usecase.settings.OverdueLimit;
 import lombok.RequiredArgsConstructor;
 
@@ -20,9 +19,7 @@ public class LoginInteractor implements LoginInputBoundary {
             return;
         }
 
-        Configuration existing = configDataAccess.loadConfig();
-        OverdueCutoff cutoff = existing != null ? existing.effectiveOverdueCutoff() : OverdueCutoff.DEFAULT;
-        Configuration candidate = buildNormalizedConfiguration(domain, token, cutoff);
+        Configuration candidate = buildNormalizedConfiguration(domain, token, configDataAccess.loadConfig());
         if (!canvasDataAccess.validateCredentials(candidate)) {
             presenter.prepareFailView("Failed to log in with provided token");
             return;
@@ -31,8 +28,8 @@ public class LoginInteractor implements LoginInputBoundary {
             presenter.prepareFailView("Couldn't save Canvas credentials");
             return;
         }
-        presenter.prepareSuccessView(new LoginOutputData(
-                true, candidate.getCanvasDomain(), candidate.getApiKey(), OverdueLimit.fromEntity(cutoff)));
+        presenter.prepareSuccessView(new LoginOutputData(true, candidate.getCanvasDomain(), candidate.getApiKey(),
+                OverdueLimit.fromEntity(candidate.getOverdueCutoff())));
     }
 
     @Override
@@ -45,8 +42,7 @@ public class LoginInteractor implements LoginInputBoundary {
             return;
         }
 
-        OverdueCutoff cutoff = saved.effectiveOverdueCutoff();
-        Configuration candidate = buildNormalizedConfiguration(saved.getCanvasDomain(), saved.getApiKey(), cutoff);
+        Configuration candidate = buildNormalizedConfiguration(saved.getCanvasDomain(), saved.getApiKey(), saved);
         if (!canvasDataAccess.validateCredentials(candidate)) {
             presenter.prepareFailView("Saved Canvas credentials could not be verified. Please log in again.");
             return;
@@ -55,12 +51,16 @@ public class LoginInteractor implements LoginInputBoundary {
         if (!candidate.equals(saved)) {
             configDataAccess.saveConfig(candidate);
         }
-        presenter.prepareSuccessView(new LoginOutputData(
-                true, candidate.getCanvasDomain(), candidate.getApiKey(), OverdueLimit.fromEntity(cutoff)));
+        presenter.prepareSuccessView(new LoginOutputData(true, candidate.getCanvasDomain(), candidate.getApiKey(),
+                OverdueLimit.fromEntity(candidate.getOverdueCutoff())));
     }
 
+    /**
+     * Builds the configuration to save for these credentials, keeping the preferences already saved in
+     * {@code saved} (which may be null).
+     */
     private static Configuration buildNormalizedConfiguration(
-            String rawDomain, String rawToken, OverdueCutoff cutoff) {
+            String rawDomain, String rawToken, Configuration saved) {
         String domain = rawDomain.strip();
         String token = rawToken.strip();
         if (!domain.startsWith("https://") && !domain.startsWith("http://")) {
@@ -69,10 +69,11 @@ public class LoginInteractor implements LoginInputBoundary {
         while (domain.endsWith("/")) {
             domain = domain.substring(0, domain.length() - 1);
         }
-        Configuration candidate = new Configuration();
+        Configuration candidate = saved != null ? saved.copy() : new Configuration();
         candidate.setCanvasDomain(domain);
         candidate.setApiKey(token);
-        candidate.setOverdueCutoff(cutoff);
+        candidate.setOverdueCutoff(candidate.effectiveOverdueCutoff());
+        candidate.setTextSize(candidate.effectiveTextSize());
         return candidate;
     }
 }

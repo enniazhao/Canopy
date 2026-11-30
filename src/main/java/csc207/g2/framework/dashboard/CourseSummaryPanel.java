@@ -5,6 +5,7 @@ import csc207.g2.adapters.coursesummary.CourseCardData;
 import csc207.g2.adapters.coursesummary.GroupRow;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.framework.components.Card;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
 
@@ -134,7 +135,7 @@ public class CourseSummaryPanel extends JPanel {
         topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         topRow.add(titleStack, BorderLayout.CENTER);
         topRow.add(viewTasksBtn, BorderLayout.EAST);
-        topRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, topRow.getPreferredSize().height));
+        PreferredHeight.cap(topRow);
         card.add(topRow);
 
         card.add(Box.createVerticalStrut(14));
@@ -167,7 +168,7 @@ public class CourseSummaryPanel extends JPanel {
             card.add(buildGroupTable(course.groups()));
         }
 
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        PreferredHeight.cap(card);
         return card;
     }
 
@@ -217,7 +218,7 @@ public class CourseSummaryPanel extends JPanel {
             table.add(countLbl, c);
         }
 
-        table.setMaximumSize(new Dimension(Integer.MAX_VALUE, table.getPreferredSize().height));
+        PreferredHeight.cap(table);
         return table;
     }
 

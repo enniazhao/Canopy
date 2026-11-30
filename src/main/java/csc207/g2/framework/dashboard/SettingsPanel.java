@@ -6,9 +6,12 @@ import csc207.g2.adapters.logout.LogoutController;
 import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.settings.SettingsState;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.settings.TextSizeOption;
 import csc207.g2.adapters.settings.UpdateOverdueLimitController;
+import csc207.g2.adapters.settings.UpdateTextSizeController;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.Card;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.Toast;
 
@@ -28,12 +31,11 @@ import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * Settings screen for managing the Canvas connection, task preferences, and logout.
+ * Settings screen for managing the Canvas connection, task preferences, text size, and logout.
  */
 public class SettingsPanel extends JPanel {
 
@@ -44,19 +46,23 @@ public class SettingsPanel extends JPanel {
     private final JPasswordField apiKeyField = new JPasswordField(26);
     private final JButton saveButton = new JButton("Save Changes");
     private final JComboBox<OverdueCutoffOption> overdueCutoffBox = new JComboBox<>(OverdueCutoffOption.values());
+    private final JComboBox<TextSizeOption> textSizeBox = new JComboBox<>(TextSizeOption.values());
     private final JButton logoutButton = new JButton("Log Out");
 
     private boolean syncingOverdueBox;
+    private boolean syncingTextSizeBox;
 
     /**
      * @param viewModel             the saved settings and the latest result
      * @param saveController        checks and saves new credentials
      * @param overdueLimitController saves the overdue-hiding preference
+     * @param textSizeController    saves the text size preference
      * @param logout                logs the user out
      */
     public SettingsPanel(SettingsViewModel viewModel,
                          LoginController saveController,
                          UpdateOverdueLimitController overdueLimitController,
+                         UpdateTextSizeController textSizeController,
                          LogoutController logout) {
         super(new BorderLayout());
 
@@ -71,6 +77,12 @@ public class SettingsPanel extends JPanel {
             }
         }));
         page.add(Box.createVerticalStrut(16));
+        page.add(buildAppearanceCard(option -> {
+            if (textSizeController != null) {
+                textSizeController.execute(option);
+            }
+        }));
+        page.add(Box.createVerticalStrut(16));
         page.add(buildAccountCard(logout::execute));
 
         JScrollPane scroll = new JScrollPane(page);
@@ -82,6 +94,7 @@ public class SettingsPanel extends JPanel {
         SettingsState initial = viewModel.getState();
         setConnectionInfo(initial.canvasDomain(), initial.apiKey());
         setOverdueCutoff(initial.effectiveOverdueCutoff());
+        setTextSize(initial.effectiveTextSize());
         viewModel.addPropertyChangeListener(event -> {
             SettingsState state = viewModel.getState();
             if (SwingUtilities.isEventDispatchThread()) {
@@ -96,11 +109,13 @@ public class SettingsPanel extends JPanel {
         if (state.error() != null) {
             // Leave what the user typed in place so it can be corrected.
             setOverdueCutoff(state.effectiveOverdueCutoff());
+            setTextSize(state.effectiveTextSize());
             Toast.error(state.error());
             return;
         }
         setConnectionInfo(state.canvasDomain(), state.apiKey());
         setOverdueCutoff(state.effectiveOverdueCutoff());
+        setTextSize(state.effectiveTextSize());
         if (state.notice() != null) {
             Toast.success(state.notice());
         }
@@ -112,6 +127,15 @@ public class SettingsPanel extends JPanel {
             overdueCutoffBox.setSelectedItem(option != null ? option : OverdueCutoffOption.DEFAULT);
         } finally {
             syncingOverdueBox = false;
+        }
+    }
+
+    private void setTextSize(TextSizeOption option) {
+        syncingTextSizeBox = true;
+        try {
+            textSizeBox.setSelectedItem(option != null ? option : TextSizeOption.DEFAULT);
+        } finally {
+            syncingTextSizeBox = false;
         }
     }
 
@@ -159,7 +183,7 @@ public class SettingsPanel extends JPanel {
         JLabel title = new JLabel("Settings");
         title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
 
-        JLabel subtitle = new JLabel("Manage your Canvas API credentials, task display, and account.");
+        JLabel subtitle = new JLabel("Manage your Canvas API credentials, task display, text size, and account.");
         subtitle.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
         JPanel text = new JPanel();
@@ -188,12 +212,12 @@ public class SettingsPanel extends JPanel {
 
         domainField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "q.utoronto.ca");
         domainField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        domainField.setMaximumSize(new Dimension(440, domainField.getPreferredSize().height));
+        PreferredHeight.cap(domainField, 440);
 
         apiKeyField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Paste your access token");
         apiKeyField.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
         apiKeyField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        apiKeyField.setMaximumSize(new Dimension(440, apiKeyField.getPreferredSize().height));
+        PreferredHeight.cap(apiKeyField, 440);
 
         saveButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
         saveButton.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -219,7 +243,7 @@ public class SettingsPanel extends JPanel {
         card.add(Box.createVerticalStrut(16));
         card.add(saveButton);
 
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        PreferredHeight.cap(card);
         return card;
     }
 
@@ -237,7 +261,7 @@ public class SettingsPanel extends JPanel {
         desc.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         overdueCutoffBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        overdueCutoffBox.setMaximumSize(new Dimension(240, overdueCutoffBox.getPreferredSize().height));
+        PreferredHeight.cap(overdueCutoffBox, 240);
         overdueCutoffBox.addActionListener(e -> {
             if (!syncingOverdueBox && onChange != null) {
                 onChange.accept((OverdueCutoffOption) overdueCutoffBox.getSelectedItem());
@@ -252,7 +276,41 @@ public class SettingsPanel extends JPanel {
         card.add(Box.createVerticalStrut(6));
         card.add(overdueCutoffBox);
 
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        PreferredHeight.cap(card);
+        return card;
+    }
+
+    private JPanel buildAppearanceCard(Consumer<TextSizeOption> onChange) {
+        Card card = new Card();
+
+        JLabel heading = new JLabel("Appearance");
+        heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
+        heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel desc = new JLabel("Make text larger or smaller across Canopy.");
+        desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        desc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        textSizeBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        PreferredHeight.cap(textSizeBox, 240);
+        textSizeBox.addActionListener(e -> {
+            if (!syncingTextSizeBox && onChange != null) {
+                TextSizeOption chosen = (TextSizeOption) textSizeBox.getSelectedItem();
+                // Let the dropdown finish closing before every window is redrawn at the new size.
+                SwingUtilities.invokeLater(() -> onChange.accept(chosen));
+            }
+        });
+
+        card.add(heading);
+        card.add(Box.createVerticalStrut(4));
+        card.add(desc);
+        card.add(Box.createVerticalStrut(14));
+        card.add(fieldLabel("Text size"));
+        card.add(Box.createVerticalStrut(6));
+        card.add(textSizeBox);
+
+        PreferredHeight.cap(card);
         return card;
     }
 
@@ -286,10 +344,10 @@ public class SettingsPanel extends JPanel {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.add(textStack, BorderLayout.CENTER);
         row.add(logoutButton, BorderLayout.EAST);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        PreferredHeight.cap(row);
 
         card.add(row);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        PreferredHeight.cap(card);
         return card;
     }
 
