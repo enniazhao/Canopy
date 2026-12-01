@@ -18,7 +18,8 @@ public class UpdateOverdueLimitPresenter implements UpdateOverdueLimitOutputBoun
         dashboardViewModel.setOverdueCutoff(option);
         SettingsState current = settingsViewModel.getState();
         settingsViewModel.update(new SettingsState(
-                current.canvasDomain(), current.apiKey(), option, "Saved overdue setting.", null));
+                current.canvasDomain(), current.apiKey(), option, current.effectiveTextSize(),
+                "Saved overdue setting.", null));
     }
 
     @Override

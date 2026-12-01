@@ -1,11 +1,16 @@
 package csc207.g2.adapters.settings;
 
+import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.logout.LogoutPresenter;
 import csc207.g2.entities.OverdueCutoff;
+import csc207.g2.entities.TextSize;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.usecase.login.LoginInputData;
 import csc207.g2.usecase.login.LoginInteractor;
+import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
+import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -60,6 +65,63 @@ class SettingsSaveTest {
                 .execute(new LoginInputData("q.utoronto.ca", "new-token"));
         assertEquals(OverdueCutoff.TWO_WEEKS, config.loadConfig().effectiveOverdueCutoff());
         assertEquals(OverdueCutoffOption.TWO_WEEKS, settings.getState().overdueCutoff());
+    }
+
+    @Test
+    void textSizePersistsAndSurvivesOtherSettingsChanges() {
+        JsonConfigDataAccess config = save(true);
+        UpdateTextSizeController textSize = new UpdateTextSizeController(
+                new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settings), config));
+
+        textSize.execute(TextSizeOption.LARGE);
+
+        assertEquals(TextSizeOption.LARGE, settings.getState().textSize());
+        assertEquals("Saved text size.", settings.getState().notice());
+        assertEquals(TextSize.LARGE, config.loadConfig().effectiveTextSize());
+        assertEquals("https://q.utoronto.ca", settings.getState().canvasDomain());
+        assertEquals("token", config.loadConfig().getApiKey());
+
+        // Changing the overdue cutoff or the Canvas credentials must keep the chosen text size.
+        new UpdateOverdueLimitController(new UpdateOverdueLimitInteractor(
+                new UpdateOverdueLimitPresenter(settings, dashboard), config)).execute(OverdueCutoffOption.NEVER);
+        assertEquals(TextSize.LARGE, config.loadConfig().effectiveTextSize());
+        assertEquals(TextSizeOption.LARGE, settings.getState().textSize());
+
+        new LoginInteractor(new SettingsPresenter(settings), config, candidate -> true)
+                .execute(new LoginInputData("q.utoronto.ca", "new-token"));
+        assertEquals(TextSize.LARGE, config.loadConfig().effectiveTextSize());
+        assertEquals(TextSizeOption.LARGE, settings.getState().textSize());
+        assertEquals(OverdueCutoff.NEVER, config.loadConfig().effectiveOverdueCutoff());
+    }
+
+    @Test
+    void savedTextSizeIsLoadedWithoutANotice() {
+        JsonConfigDataAccess config = new JsonConfigDataAccess(directory.resolve("config.json"));
+        new UpdateTextSizeController(new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settings), config))
+                .execute(TextSizeOption.EXTRA_LARGE);
+
+        SettingsViewModel freshSettings = new SettingsViewModel();
+        new UpdateTextSizeController(new UpdateTextSizeInteractor(new UpdateTextSizePresenter(freshSettings),
+                new JsonConfigDataAccess(directory.resolve("config.json")))).loadSaved();
+
+        assertEquals(TextSizeOption.EXTRA_LARGE, freshSettings.getState().textSize());
+        assertNull(freshSettings.getState().notice());
+        assertNull(freshSettings.getState().error());
+    }
+
+    @Test
+    void loggingOutKeepsTheTextSize() {
+        JsonConfigDataAccess config = save(true);
+        new UpdateTextSizeController(new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settings), config))
+                .execute(TextSizeOption.SMALL);
+
+        new LogoutInteractor(new LogoutPresenter(settings, new ViewManagerModel(), dashboard), config, () -> true)
+                .execute();
+
+        assertEquals("", settings.getState().canvasDomain());
+        assertEquals(TextSizeOption.SMALL, settings.getState().textSize());
+        assertNull(config.loadConfig().getApiKey());
+        assertEquals(TextSize.SMALL, config.loadConfig().effectiveTextSize());
     }
 
     private JsonConfigDataAccess save(boolean accepted) {

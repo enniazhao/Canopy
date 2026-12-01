@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.fonts.inter.FlatInterFont;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
+import csc207.g2.framework.components.PreferredHeight;
 
 import javax.swing.JComboBox;
 import javax.swing.JPopupMenu;
@@ -13,7 +14,9 @@ import javax.swing.event.PopupMenuListener;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.ContainerEvent;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -24,7 +27,36 @@ public final class Theme {
     /** Canopy's brand color; FlatLaf derives focus rings, selections and primary buttons from it. */
     public static final String ACCENT_COLOR = "#2E7D5B";
 
+    /** FlatLaf settings shared by light and dark mode. */
+    private static final Map<String, String> EXTRA_DEFAULTS = Map.ofEntries(
+            Map.entry("@accentColor", ACCENT_COLOR),
+            Map.entry("Component.arc", "10"),
+            Map.entry("Button.arc", "10"),
+            Map.entry("TextComponent.arc", "10"),
+            // Roomier padding inside text fields, dropdowns, spinners and buttons.
+            Map.entry("@componentMargin", "5,10,5,10"),
+            Map.entry("Button.margin", "5,16,5,16"),
+            Map.entry("Button.default.foreground", "#FFFFFF"),
+            Map.entry("ScrollBar.thumbArc", "999"),
+            Map.entry("ScrollBar.thumbInsets", "2,2,2,2"),
+            // Style class for the main action on a page: filled with the accent color.
+            Map.entry("[style]Button.primary", "background: $Button.default.background;"
+                    + " foreground: #FFFFFF;"
+                    + " borderColor: $Button.default.background;"
+                    + " hoverBackground: $Button.default.hoverBackground;"
+                    + " pressedBackground: $Button.default.pressedBackground;"
+                    + " font: $semibold.font"),
+            // Style class for destructive actions: solid red, readable in light and dark mode.
+            Map.entry("[style]Button.danger", "background: #C0392B;"
+                    + " foreground: #FFFFFF;"
+                    + " borderColor: #C0392B;"
+                    + " hoverBackground: #A93226;"
+                    + " pressedBackground: #922B21;"
+                    + " font: $semibold.font")
+    );
+
     private static boolean dark;
+    private static int fontSizeOffset;
 
     private Theme() {
     }
@@ -35,32 +67,7 @@ public final class Theme {
         FlatLaf.setPreferredLightFontFamily(FlatInterFont.FAMILY_LIGHT);
         FlatLaf.setPreferredSemiboldFontFamily(FlatInterFont.FAMILY_SEMIBOLD);
 
-        FlatLaf.setGlobalExtraDefaults(Map.ofEntries(
-                Map.entry("@accentColor", ACCENT_COLOR),
-                Map.entry("Component.arc", "10"),
-                Map.entry("Button.arc", "10"),
-                Map.entry("TextComponent.arc", "10"),
-                // Roomier padding inside text fields, dropdowns, spinners and buttons.
-                Map.entry("@componentMargin", "5,10,5,10"),
-                Map.entry("Button.margin", "5,16,5,16"),
-                Map.entry("Button.default.foreground", "#FFFFFF"),
-                Map.entry("ScrollBar.thumbArc", "999"),
-                Map.entry("ScrollBar.thumbInsets", "2,2,2,2"),
-                // Style class for the main action on a page: filled with the accent color.
-                Map.entry("[style]Button.primary", "background: $Button.default.background;"
-                        + " foreground: #FFFFFF;"
-                        + " borderColor: $Button.default.background;"
-                        + " hoverBackground: $Button.default.hoverBackground;"
-                        + " pressedBackground: $Button.default.pressedBackground;"
-                        + " font: $semibold.font"),
-                // Style class for destructive actions: solid red, readable in light and dark mode.
-                Map.entry("[style]Button.danger", "background: #C0392B;"
-                        + " foreground: #FFFFFF;"
-                        + " borderColor: #C0392B;"
-                        + " hoverBackground: #A93226;"
-                        + " pressedBackground: #922B21;"
-                        + " font: $semibold.font")
-        ));
+        applyExtraDefaults();
 
         FlatMacLightLaf.setup();
 
@@ -99,11 +106,47 @@ public final class Theme {
      */
     public static void setDark(boolean dark) {
         Theme.dark = dark;
+        reload();
+    }
+
+    /** How many points larger (or smaller, if negative) than the standard size text is drawn. */
+    public static int getFontSizeOffset() {
+        return fontSizeOffset;
+    }
+
+    /**
+     * Makes all text {@code points} larger (or smaller, if negative) than the standard size and redraws every
+     * open window. Headings and small text scale along with it.
+     */
+    public static void setFontSizeOffset(int points) {
+        if (points == fontSizeOffset) {
+            return;
+        }
+        fontSizeOffset = points;
+        applyExtraDefaults();
+        reload();
+    }
+
+    private static void applyExtraDefaults() {
+        Map<String, String> defaults = new HashMap<>(EXTRA_DEFAULTS);
+        if (fontSizeOffset != 0) {
+            // FlatLaf derives every other font (h1, small, semibold, ...) from this one.
+            defaults.put("defaultFont", (fontSizeOffset > 0 ? "+" : "") + fontSizeOffset);
+        }
+        FlatLaf.setGlobalExtraDefaults(defaults);
+    }
+
+    private static void reload() {
         if (dark) {
             FlatMacDarkLaf.setup();
         } else {
             FlatMacLightLaf.setup();
         }
         FlatLaf.updateUI();
+        for (Window window : Window.getWindows()) {
+            PreferredHeight.refresh(window);
+            window.revalidate();
+            window.repaint();
+        }
     }
 }

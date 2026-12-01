@@ -3,6 +3,7 @@ package csc207.g2.framework.tasks;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.tasks.AddCustomTaskController;
 import csc207.g2.adapters.tasks.AddTaskViewModel;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.Toast;
 
 import javax.swing.BorderFactory;
@@ -96,7 +97,7 @@ public class AddTaskDialog extends JDialog {
         dueDateField.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         courseDropdown.setAlignmentX(Component.LEFT_ALIGNMENT);
-        courseDropdown.setMaximumSize(new Dimension(Integer.MAX_VALUE, courseDropdown.getPreferredSize().height));
+        PreferredHeight.cap(courseDropdown);
 
         notesArea.setLineWrap(true);
         notesArea.setWrapStyleWord(true);
