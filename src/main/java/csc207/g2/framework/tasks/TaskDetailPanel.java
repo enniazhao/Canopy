@@ -2,6 +2,8 @@ package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
+import csc207.g2.adapters.pomodoro.PomodoroState;
+import csc207.g2.adapters.pomodoro.PomodoroViewModel;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.framework.components.Card;
 import csc207.g2.framework.components.Toast;
@@ -43,15 +45,26 @@ public class TaskDetailPanel extends JPanel {
 
     private final BiConsumer<TaskDetailData, Boolean> onToggleComplete;
     private final Consumer<TaskDetailData> onDeleteTask;
+    private final PomodoroViewModel pomodoroViewModel;
+    private final Consumer<TaskDetailData> onFocusTask;
 
     private final CardLayout rootCards = new CardLayout();
     private final JPanel contentWrapper = new JPanel(new BorderLayout());
 
     private TaskDetailData currentTask;
+    private JButton focusButton;
 
     public TaskDetailPanel(DashboardViewModel viewModel,
                            BiConsumer<TaskDetailData, Boolean> onToggleComplete,
                            Consumer<TaskDetailData> onDeleteTask) {
+        this(viewModel, onToggleComplete, onDeleteTask, null, null);
+    }
+
+    public TaskDetailPanel(DashboardViewModel viewModel,
+                           BiConsumer<TaskDetailData, Boolean> onToggleComplete,
+                           Consumer<TaskDetailData> onDeleteTask,
+                           PomodoroViewModel pomodoroViewModel,
+                           Consumer<TaskDetailData> onFocusTask) {
         setLayout(rootCards);
         viewModel.addPropertyChangeListener(event -> {
             if (DashboardViewModel.STATE_CHANGED.equals(event.getPropertyName())) {
@@ -62,6 +75,20 @@ public class TaskDetailPanel extends JPanel {
                 }
             }
         });
+
+        this.pomodoroViewModel = pomodoroViewModel;
+        this.onFocusTask = onFocusTask;
+        if (this.pomodoroViewModel != null) {
+            this.pomodoroViewModel.addPropertyChangeListener(event -> {
+                if (PomodoroViewModel.STATE_CHANGED.equals(event.getPropertyName())) {
+                    if (SwingUtilities.isEventDispatchThread()) {
+                        updateFocusButtonState();
+                    } else {
+                        SwingUtilities.invokeLater(this::updateFocusButtonState);
+                    }
+                }
+            });
+        }
 
         add(buildEmptyState(), EMPTY);
         add(contentWrapper, CONTENT);
@@ -86,6 +113,7 @@ public class TaskDetailPanel extends JPanel {
 
     public void clearSelection() {
         this.currentTask = null;
+        this.focusButton = null;
         rootCards.show(this, EMPTY);
     }
 
@@ -132,8 +160,29 @@ public class TaskDetailPanel extends JPanel {
                 : "Personal Task";
         JLabel badge = UiBadge.pill(badgeText,
                 task.isCanvasAssignment() ? "Component.accentColor" : null, 3, 9, "small");
-        badge.setAlignmentX(Component.LEFT_ALIGNMENT);
-        header.add(badge);
+
+        JPanel topRow = new JPanel(new BorderLayout(8, 0));
+        topRow.setOpaque(false);
+        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        topRow.add(badge, BorderLayout.WEST);
+
+        if (onFocusTask != null) {
+            focusButton = new JButton("Focus");
+            focusButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+            focusButton.putClientProperty(FlatClientProperties.STYLE, "margin: 3,10,3,10");
+            focusButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            focusButton.addActionListener(e -> {
+                if (currentTask != null) {
+                    onFocusTask.accept(currentTask);
+                }
+            });
+            updateFocusButtonState();
+            topRow.add(focusButton, BorderLayout.EAST);
+        } else {
+            focusButton = null;
+        }
+
+        header.add(topRow);
         header.add(Box.createVerticalStrut(8));
 
         JLabel titleLabel = new JLabel("<html><body style='width: 100%'>" + UiBadge.escapeHtml(task.title()) + "</body></html>");
@@ -144,6 +193,19 @@ public class TaskDetailPanel extends JPanel {
 
         header.add(task.isCanvasAssignment() ? buildAssignmentMetadata(task) : buildCustomTaskMetadata(task));
         return header;
+    }
+
+    private void updateFocusButtonState() {
+        if (focusButton == null || currentTask == null) {
+            return;
+        }
+        PomodoroState state = pomodoroViewModel != null ? pomodoroViewModel.getState() : null;
+        boolean focused = state != null && state.isFocusedOn(currentTask.id());
+        focusButton.setText(focused ? "Focusing" : "Focus");
+        focusButton.setEnabled(!focused);
+        focusButton.setToolTipText(focused
+                ? "Linked to the Pomodoro focus timer"
+                : "Link this task to the Pomodoro timer");
     }
 
     private Card buildBodyCard(TaskDetailData task) {
