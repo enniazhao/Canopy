@@ -1,0 +1,174 @@
+package csc207.g2.entities;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PomodoroSessionTest {
+
+    @Test
+    void initializesWithStandard25MinuteWorkAnd5MinuteBreak() {
+        PomodoroSession session = new PomodoroSession();
+
+        assertEquals(PomodoroMode.WORK, session.getMode());
+        assertEquals(25 * 60, session.getRemainingSeconds());
+        assertEquals(25 * 60, session.getTotalSecondsForCurrentMode());
+        assertEquals(5 * 60, session.durationFor(PomodoroMode.BREAK));
+        assertFalse(session.isRunning());
+        assertEquals(0, session.getCompletedWorkSessions());
+        assertNull(session.getFocusedTask());
+        assertTrue(session.isAtFullDuration());
+    }
+
+    @Test
+    void rejectsNonPositiveDurations() {
+        assertThrows(IllegalArgumentException.class, () -> new PomodoroSession(0, 300));
+        assertThrows(IllegalArgumentException.class, () -> new PomodoroSession(1500, -1));
+    }
+
+    @Test
+    void tickDoesNothingWhilePausedAndCountsDownWhileRunning() {
+        PomodoroSession session = new PomodoroSession(10, 5);
+
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(10, session.getRemainingSeconds());
+
+        session.start();
+        assertTrue(session.isRunning());
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(9, session.getRemainingSeconds());
+        assertFalse(session.isAtFullDuration());
+
+        session.pause();
+        assertFalse(session.isRunning());
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(9, session.getRemainingSeconds());
+    }
+
+    @Test
+    void resetStopsTimerAndRestoresCurrentModeDurationWithoutLosingSessionsOrTask() {
+        PomodoroSession session = new PomodoroSession(2, 3);
+        PomodoroTaskFocus task = new PomodoroTaskFocus("t1", "Finish essay", "ENG100");
+        session.focusTask(task);
+
+        // Complete one work session so completedWorkSessions == 1 and mode == BREAK.
+        session.start();
+        session.tick();
+        assertEquals(Optional.of(PomodoroMode.WORK), session.tick());
+        assertEquals(PomodoroMode.BREAK, session.getMode());
+        assertEquals(1, session.getCompletedWorkSessions());
+
+        // Start break, tick once, then reset.
+        session.start();
+        session.tick();
+        assertEquals(2, session.getRemainingSeconds());
+
+        session.reset();
+        assertFalse(session.isRunning());
+        assertEquals(PomodoroMode.BREAK, session.getMode());
+        assertEquals(3, session.getRemainingSeconds());
+        assertEquals(1, session.getCompletedWorkSessions());
+        assertEquals(task, session.getFocusedTask());
+    }
+
+    @Test
+    void completingWorkIncrementsCountAndTransitionsToBreakAndCompletingBreakReturnsToWork() {
+        PomodoroSession session = new PomodoroSession(2, 2);
+
+        session.start();
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(Optional.of(PomodoroMode.WORK), session.tick());
+
+        assertFalse(session.isRunning());
+        assertEquals(1, session.getCompletedWorkSessions());
+        assertEquals(PomodoroMode.BREAK, session.getMode());
+        assertEquals(2, session.getRemainingSeconds());
+
+        session.start();
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(Optional.of(PomodoroMode.BREAK), session.tick());
+
+        assertFalse(session.isRunning());
+        assertEquals(1, session.getCompletedWorkSessions());
+        assertEquals(PomodoroMode.WORK, session.getMode());
+        assertEquals(2, session.getRemainingSeconds());
+    }
+
+    @Test
+    void switchModeStopsTimerAndResetsDurationForSelectedMode() {
+        PomodoroSession session = new PomodoroSession(1500, 300);
+        session.start();
+        session.tick();
+
+        session.switchMode(PomodoroMode.BREAK);
+        assertFalse(session.isRunning());
+        assertEquals(PomodoroMode.BREAK, session.getMode());
+        assertEquals(300, session.getRemainingSeconds());
+
+        session.switchMode(PomodoroMode.WORK);
+        assertEquals(PomodoroMode.WORK, session.getMode());
+        assertEquals(1500, session.getRemainingSeconds());
+    }
+
+    @Test
+    void focusTaskIfUnboundOrIdleFollowsWhenIdleOrUnboundAndPreservesActiveSession() {
+        PomodoroSession session = new PomodoroSession(10, 5);
+        PomodoroTaskFocus first = new PomodoroTaskFocus("1", "Problem Set 1", "CSC207");
+        PomodoroTaskFocus second = new PomodoroTaskFocus("2", "Problem Set 2", "MAT223");
+
+        // Idle: follows selection freely.
+        assertTrue(session.focusTaskIfUnboundOrIdle(first));
+        assertEquals(first, session.getFocusedTask());
+        assertTrue(session.focusTaskIfUnboundOrIdle(second));
+        assertEquals(second, session.getFocusedTask());
+
+        // Running: ignores passive selection change.
+        session.start();
+        session.tick();
+        assertFalse(session.focusTaskIfUnboundOrIdle(first));
+        assertEquals(second, session.getFocusedTask());
+
+        // Paused mid-session: still preserves active task.
+        session.pause();
+        assertFalse(session.focusTaskIfUnboundOrIdle(first));
+        assertEquals(second, session.getFocusedTask());
+
+        // Explicit focus overrides even mid-session.
+        session.focusTask(first);
+        assertEquals(first, session.getFocusedTask());
+
+        // Reset back to full duration while paused: follows selection again.
+        session.reset();
+        assertTrue(session.focusTaskIfUnboundOrIdle(second));
+        assertEquals(second, session.getFocusedTask());
+    }
+
+    @Test
+    void focusTaskIfUnboundOrIdleAttachesWhenRunningWithNoTaskYet() {
+        PomodoroSession session = new PomodoroSession(10, 5);
+        PomodoroTaskFocus first = new PomodoroTaskFocus("1", "Read Chapter 3", null);
+
+        session.start();
+        session.tick();
+        assertTrue(session.focusTaskIfUnboundOrIdle(first));
+        assertEquals(first, session.getFocusedTask());
+    }
+
+    @Test
+    void clearFocusedTaskIfMatchesOnlyClearsMatchingTaskId() {
+        PomodoroSession session = new PomodoroSession();
+        session.focusTask(new PomodoroTaskFocus("abc", "Buy notebook", null));
+
+        assertFalse(session.clearFocusedTaskIfMatches("other"));
+        assertEquals("abc", session.getFocusedTask().taskId());
+
+        assertTrue(session.clearFocusedTaskIfMatches("abc"));
+        assertNull(session.getFocusedTask());
+    }
+}
