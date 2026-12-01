@@ -71,6 +71,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private final JPanel courseRow = new JPanel(new BorderLayout());
     private final JLabel courseLabel = new JLabel();
     private String courseContext;
+    private java.util.function.Predicate<String> hiddenCourse = code -> false;
     private BiConsumer<String, CourseGroup> onMoveCourse;
     private TaskFilter filter = TaskFilter.of(TaskFilter.Kind.TODO);
     private final DashboardViewModel viewModel;
@@ -100,8 +101,13 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         add(scroll, BorderLayout.CENTER);
 
         viewModel.addPropertyChangeListener(this);
-        listViewModel.addPropertyChangeListener(event -> render(listViewModel.getState()));
-        search();
+        listViewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                render(listViewModel.getState());
+            } else {
+                SwingUtilities.invokeLater(() -> render(listViewModel.getState()));
+            }
+        });        search();
     }
 
     @Override
@@ -135,6 +141,12 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
 
     public void setCourseMover(BiConsumer<String, CourseGroup> mover) {
         this.onMoveCourse = mover;
+    }
+
+    /** Courses whose tasks are hidden everywhere except when that course itself is selected. */
+    public void setHiddenCourse(java.util.function.Predicate<String> hiddenCourse) {
+        this.hiddenCourse = hiddenCourse;
+        search();
     }
 
     /** Shows the course row for a selected course; null hides it. */
@@ -214,14 +226,20 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private void render(TaskListState state) {
         listContainer.removeAll();
 
-        if (state.rows().isEmpty()) {
+        java.util.List<TaskRowData> rows = state.rows().stream()
+                .filter(t -> t.courseCode() == null
+                        || !hiddenCourse.test(t.courseCode())
+                        || (filter.kind() == TaskFilter.Kind.COURSE && t.courseCode().equals(filter.courseCode())))
+                .toList();
+
+        if (rows.isEmpty()) {
             listContainer.add(buildEmptyState(state.query()));
         } else {
-            for (int i = 0; i < state.rows().size(); i++) {
+            for (int i = 0; i < rows.size(); i++) {
                 if (i > 0) {
                     listContainer.add(Box.createVerticalStrut(6));
                 }
-                listContainer.add(buildTaskRow(state.rows().get(i)));
+                listContainer.add(buildTaskRow(rows.get(i)));
             }
         }
 

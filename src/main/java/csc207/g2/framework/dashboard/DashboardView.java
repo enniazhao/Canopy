@@ -19,6 +19,7 @@ import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.function.Consumer;
+import csc207.g2.adapters.dashboard.CourseGroup;
 
 /**
  * Shell of the signed-in dashboard: a responsive sidebar on the left and a
@@ -55,7 +56,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          Runnable onCourseSummary,
                          TaskListPanel taskList,
                          JComponent taskDetail,
-                         JComponent courseSummary,
+                         CourseSummaryPanel courseSummary,
                          JComponent settings,
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
@@ -86,7 +87,14 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
                 () -> showTaskPage(true));
-        taskList.setCourseMover(sidebar::moveCourse);
+        taskList.setCourseMover((code, group) -> {
+            sidebar.moveCourse(code, group);
+            taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
+            courseSummary.setGroupLookup(sidebar::groupOf);
+            onTasksChanged.run();
+        });
+        taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
+        courseSummary.setGroupLookup(sidebar::groupOf);
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
@@ -145,6 +153,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     public void selectCourse(String code) {
         sidebar.selectCourse(code);
+    }
+
+    public boolean isArchived(String code) {
+        return sidebar.groupOf(code) == CourseGroup.ARCHIVED;
     }
 
     private void showTaskPage(boolean calendar) {

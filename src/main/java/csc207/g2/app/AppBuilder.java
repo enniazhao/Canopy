@@ -183,6 +183,7 @@ public class AppBuilder {
                 dashboardViewModel);
         SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
                 new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
+        summaryController.setHiddenCourse(code -> dashboardView.isArchived(code));
         Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
                 addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(

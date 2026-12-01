@@ -30,6 +30,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.HashMap;
 
+import csc207.g2.framework.storage.JsonCourseGroupDataAccess;
+import javax.swing.JOptionPane;
+import java.awt.Cursor;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.EnumSet;
+import java.util.Set;
+
 /**
  * Responsive navigation sidebar for the main dashboard.
  */
@@ -52,7 +60,9 @@ public class SidebarPanel extends JPanel {
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
     private final JPanel courseList = new JPanel();
     private final List<JToggleButton> courseButtons = new ArrayList<>();
-    private final Map<String, CourseGroup> groups = new HashMap<>();
+    private final JsonCourseGroupDataAccess groupStorage = new JsonCourseGroupDataAccess();
+    private final Map<String, CourseGroup> groups = new HashMap<>(groupStorage.load());
+    private final Set<CourseGroup> collapsed = EnumSet.of(CourseGroup.ARCHIVED);
     private List<String> allCourses = List.of();
     private final JButton syncButton = new JButton("Sync Courses");
 
@@ -121,12 +131,26 @@ public class SidebarPanel extends JPanel {
             if (inGroup.isEmpty()) {
                 continue;
             }
-            JLabel heading = new JLabel(group.toString());
+            boolean isCollapsed = collapsed.contains(group);
+            JLabel heading = new JLabel((isCollapsed ? "\u25B8 " : "\u25BE ") + group + " (" + inGroup.size() + ")");
             heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
             heading.putClientProperty(FlatClientProperties.STYLE, MUTED);
             heading.setAlignmentX(Component.LEFT_ALIGNMENT);
             heading.setBorder(BorderFactory.createEmptyBorder(8, 0, 2, 0));
+            heading.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            heading.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (!collapsed.remove(group)) {
+                        collapsed.add(group);
+                    }
+                    setCourses(allCourses);
+                }
+            });
             courseList.add(heading);
+            if (isCollapsed) {
+                continue;
+            }
             for (String code : inGroup) {
                 if (PERSONAL.equals(code)) {
                     courseList.add(personalButton);
@@ -164,9 +188,20 @@ public class SidebarPanel extends JPanel {
     }
 
     /** Moves a course to another section and keeps it highlighted. */
+    /** Moves a course to another section, saves the choice, and keeps it highlighted. */
     public void moveCourse(String code, CourseGroup group) {
         groups.put(code, group);
+        try {
+            groupStorage.save(groups);
+        } catch (RuntimeException e) {
+            // The move still applies for this session; it just won't be remembered.
+        }
         setCourses(allCourses);
+    }
+
+    /** The section a course is in (Active when it has never been moved). */
+    public CourseGroup groupOf(String code) {
+        return groups.getOrDefault(code, CourseGroup.ACTIVE);
     }
 
     public void selectTodo() {
