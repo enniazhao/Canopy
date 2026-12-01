@@ -14,7 +14,9 @@ import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JToggleButton;
@@ -25,9 +27,13 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -36,6 +42,7 @@ import java.util.function.Consumer;
 public class SidebarPanel extends JPanel {
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
+    private static final String NAV_STYLE = "margin: 5,0,5,0";
     private static final int MIN_WIDTH = 220;
     private static final int MAX_WIDTH = 280;
     /** Extra width per point of larger-than-standard text, so labels and the sync button still fit. */
@@ -47,11 +54,14 @@ public class SidebarPanel extends JPanel {
     private final Runnable onOpenSummary;
     private final Runnable onOpenSettings;
     private final Runnable onOpenHome;
+    private final BiConsumer<String, Boolean> onSetCourseHidden;
 
     private final ButtonGroup navGroup = new ButtonGroup();
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
     private final JPanel courseList = new JPanel();
-    private final List<JToggleButton> courseButtons = new ArrayList<>();
+    /** Course buttons by course code, in the order they are shown. */
+    private final Map<String, JToggleButton> courseButtons = new LinkedHashMap<>();
+    private Set<String> shownHidden = Set.of();
     private final JButton syncButton = new JButton("Sync Courses");
 
     private JToggleButton todoButton;
@@ -61,13 +71,15 @@ public class SidebarPanel extends JPanel {
                         Runnable onSync,
                         Runnable onOpenSummary,
                         Runnable onOpenSettings,
-                        Runnable onOpenHome) {
+                        Runnable onOpenHome,
+                        BiConsumer<String, Boolean> onSetCourseHidden) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
         this.onOpenSummary = onOpenSummary;
         this.onOpenSettings = onOpenSettings;
         this.onOpenHome = onOpenHome;
+        this.onSetCourseHidden = onSetCourseHidden;
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -92,36 +104,53 @@ public class SidebarPanel extends JPanel {
 
     // ---- public API ----
 
-    /** Replaces the course buttons. "Personal Tasks" always stays last. */
-    public void setCourses(List<String> codes) {
+    /**
+     * Replaces the course buttons: the courses shown normally, then the hidden ones in grey, then
+     * "Personal Tasks", which always stays last. Right-clicking a course offers to hide or show it.
+     *
+     * @param codes  every course, in Canvas order
+     * @param hidden the codes of the courses the user hid
+     */
+    public void setCourses(List<String> codes, Set<String> hidden) {
+        // Hidden courses go to the back; the sort is stable, so both groups keep Canvas order.
+        List<String> ordered = new ArrayList<>(codes);
+        ordered.sort(Comparator.comparing(hidden::contains));
         // Task changes also notify the sidebar; rebuilding then would lose the selected course.
         if (courseList.getComponentCount() > 0
-                && codes.equals(courseButtons.stream().map(JToggleButton::getText).toList())) {
+                && ordered.equals(List.copyOf(courseButtons.keySet()))
+                && hidden.equals(shownHidden)) {
             return;
         }
-        for (JToggleButton b : courseButtons) {
-            navGroup.remove(b);
-        }
+        String selected = courseButtons.entrySet().stream()
+                .filter(entry -> entry.getValue().isSelected())
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
+        courseButtons.values().forEach(navGroup::remove);
         courseButtons.clear();
         courseList.removeAll();
-        for (String code : codes) {
-            JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
-            courseButtons.add(b);
+        for (String code : ordered) {
+            JToggleButton b = courseButton(code, hidden.contains(code));
+            courseButtons.put(code, b);
             courseList.add(b);
         }
         courseList.add(personalButton);
+        shownHidden = Set.copyOf(hidden);
+        // Hiding or showing a course moves it; keep it selected so the task list still matches the sidebar.
+        JToggleButton reselect = selected != null ? courseButtons.get(selected) : null;
+        if (reselect != null) {
+            reselect.setSelected(true);
+        }
         courseList.revalidate();
         courseList.repaint();
     }
 
     /** Programmatically selects a course button in the sidebar and triggers its filter. */
     public void selectCourse(String code) {
-        for (JToggleButton b : courseButtons) {
-            if (b.getText().equals(code)) {
-                b.setSelected(true);
-                onFilter.accept(new TaskFilter(Kind.COURSE, code));
-                return;
-            }
+        JToggleButton b = courseButtons.get(code);
+        if (b != null) {
+            b.setSelected(true);
+            onFilter.accept(new TaskFilter(Kind.COURSE, code));
         }
     }
 
@@ -169,7 +198,7 @@ public class SidebarPanel extends JPanel {
         courseList.setOpaque(false);
         courseList.setAlignmentX(Component.LEFT_ALIGNMENT);
         personalButton = navButton("Personal Tasks", () -> onFilter.accept(new TaskFilter(Kind.PERSONAL, null)));
-        setCourses(List.of());
+        setCourses(List.of(), Set.of());
         nav.add(courseList);
 
         JScrollPane scroll = new JScrollPane(nav);
@@ -236,10 +265,25 @@ public class SidebarPanel extends JPanel {
         return b;
     }
 
+    /** A course's button: greyed out when hidden, with a right-click menu to hide or show the course. */
+    private JToggleButton courseButton(String code, boolean hidden) {
+        JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
+        if (hidden) {
+            b.putClientProperty(FlatClientProperties.STYLE, NAV_STYLE + "; " + MUTED);
+            b.setToolTipText("Hidden. Right-click to show it again.");
+        }
+        JMenuItem toggle = new JMenuItem(hidden ? "Show Course" : "Hide Course");
+        toggle.addActionListener(e -> onSetCourseHidden.accept(code, !hidden));
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(toggle);
+        b.setComponentPopupMenu(menu);
+        return b;
+    }
+
     private JToggleButton navButton(String text, Runnable action) {
         JToggleButton b = new JToggleButton(text);
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        b.putClientProperty(FlatClientProperties.STYLE, "margin: 5,0,5,0");
+        b.putClientProperty(FlatClientProperties.STYLE, NAV_STYLE);
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setAlignmentX(Component.LEFT_ALIGNMENT);
         PreferredHeight.cap(b);

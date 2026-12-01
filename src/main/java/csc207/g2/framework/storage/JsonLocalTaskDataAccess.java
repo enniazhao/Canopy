@@ -54,6 +54,9 @@ public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
         if (data.getCustomTasks() == null) {
             data.setCustomTasks(new ArrayList<>());
         }
+        if (data.getHiddenCourseIds() == null) {
+            data.setHiddenCourseIds(new HashSet<>());
+        }
         return data;
     }
 

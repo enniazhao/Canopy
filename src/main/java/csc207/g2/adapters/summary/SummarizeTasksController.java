@@ -17,8 +17,8 @@ public class SummarizeTasksController {
     public void execute() {
         interactor.execute(new SummarizeTasksInputData(
                 dashboardViewModel.getTaskRows().stream()
-                        .map(row -> new TaskSnapshot(row.id(), row.canvasAssignment(), row.completed(),
-                                row.submitted(), row.graded(), row.dueAt()))
+                        .map(row -> new TaskSnapshot(row.id(), row.courseCode(), row.canvasAssignment(),
+                                row.completed(), row.submitted(), row.graded(), row.dueAt()))
                         .toList(),
                 dashboardViewModel.getCourseOutlines().stream()
                         .map(course -> new CourseGroups(course.code(), course.title(), course.groups().stream()
@@ -26,6 +26,7 @@ public class SummarizeTasksController {
                                         group.name(), group.weightPercent(), group.taskIds()))
                                 .toList()))
                         .toList(),
-                dashboardViewModel.getOverdueCutoff().getLimit()));
+                dashboardViewModel.getOverdueCutoff().getLimit(),
+                dashboardViewModel.getHiddenCourses()));
     }
 }

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,11 +21,11 @@ class SummarizeTasksInteractorTest {
     @Test
     void countsTasksAndCourseProgress() {
         List<TaskSnapshot> tasks = List.of(
-                new TaskSnapshot("1", true, true, false, false, NOW.minusDays(1)),
-                new TaskSnapshot("2", true, false, false, false, NOW.minusDays(1)),
-                new TaskSnapshot("3", true, false, true, false, NOW.minusDays(1)),
-                new TaskSnapshot("4", false, false, false, false, NOW.plusDays(1)),
-                new TaskSnapshot("5", false, false, false, false, null));
+                new TaskSnapshot("1", "CSC207", true, true, false, false, NOW.minusDays(1)),
+                new TaskSnapshot("2", "CSC207", true, false, false, false, NOW.minusDays(1)),
+                new TaskSnapshot("3", "CSC207", true, false, true, false, NOW.minusDays(1)),
+                new TaskSnapshot("4", "CSC207", false, false, false, false, NOW.plusDays(1)),
+                new TaskSnapshot("5", "CSC207", false, false, false, false, null));
         List<CourseGroups> courses = List.of(new CourseGroups("CSC207", "Software Design",
                 List.of(new CourseGroups.Group("Labs", 10, List.of("1", "2", "3")))));
         AtomicReference<SummarizeTasksOutputData> result = new AtomicReference<>();
@@ -37,12 +38,32 @@ class SummarizeTasksInteractorTest {
     }
 
     @Test
+    void leavesHiddenCoursesOutOfTheCountsButNotOutOfTheirOwnProgress() {
+        List<TaskSnapshot> tasks = List.of(
+                new TaskSnapshot("1", "CSC207", true, true, false, false, NOW.plusDays(1)),
+                new TaskSnapshot("2", "CSC207", true, false, false, false, NOW.plusDays(1)),
+                new TaskSnapshot("3", "MAT223", true, false, false, false, NOW.minusDays(1)),
+                new TaskSnapshot("4", null, false, false, false, false, NOW.plusDays(2)));
+        List<CourseGroups> courses = List.of(new CourseGroups("CSC207", "Software Design",
+                List.of(new CourseGroups.Group("Labs", 10, List.of("1", "2")))));
+        AtomicReference<SummarizeTasksOutputData> result = new AtomicReference<>();
+
+        new SummarizeTasksInteractor(result::set, CLOCK).execute(
+                new SummarizeTasksInputData(tasks, courses, OverdueLimit.DEFAULT, Set.of("CSC207")));
+
+        // Only MAT223's overdue task and the personal task are counted.
+        assertEquals(new TaskCountsData(2, 2, 1, 1, 0), result.get().counts());
+        assertEquals(new CourseProgressData("CSC207", "Software Design", 1, 2,
+                List.of(new CourseProgressData.Group("Labs", 10, 2))), result.get().courses().get(0));
+    }
+
+    @Test
     void excludesGradedAndOldOverdueFromOverdueAndTodoCounts() {
         List<TaskSnapshot> tasks = List.of(
-                new TaskSnapshot("recent-overdue", true, false, false, false, NOW.minusDays(5)),
-                new TaskSnapshot("old-overdue", true, false, false, false, NOW.minusMonths(2)),
-                new TaskSnapshot("graded-only", true, false, false, true, NOW.minusDays(3)),
-                new TaskSnapshot("upcoming", true, false, false, false, NOW.plusDays(2)));
+                new TaskSnapshot("recent-overdue", "CSC207", true, false, false, false, NOW.minusDays(5)),
+                new TaskSnapshot("old-overdue", "CSC207", true, false, false, false, NOW.minusMonths(2)),
+                new TaskSnapshot("graded-only", "CSC207", true, false, false, true, NOW.minusDays(3)),
+                new TaskSnapshot("upcoming", "CSC207", true, false, false, false, NOW.plusDays(2)));
         AtomicReference<SummarizeTasksOutputData> oneMonth = new AtomicReference<>();
         AtomicReference<SummarizeTasksOutputData> never = new AtomicReference<>();
 

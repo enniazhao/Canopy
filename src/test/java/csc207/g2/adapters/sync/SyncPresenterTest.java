@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,9 +30,9 @@ class SyncPresenterTest {
     void sidebarAndTaskRowsUseTheSameCourseCode() {
         SyncedAssignment assignment = new SyncedAssignment(10, "Lab 1", null, "<p>Real text</p>", 25,
                 "https://canvas.example/courses/1/assignments/10", false, false, true);
-        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true,
+        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true, false,
                 List.of(new SyncedGroup("Labs", 10, List.of(assignment))));
-        SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, List.of());
+        SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, false, List.of());
         DashboardViewModel viewModel = new DashboardViewModel();
 
         new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(List.of(course, unloaded),
@@ -73,10 +74,24 @@ class SyncPresenterTest {
     }
 
     @Test
+    void hiddenCoursesKeepTheirPlaceAndAreMarkedHidden() {
+        SyncedCourse csc = new SyncedCourse(1, "CSC207", "Software Design", true, true, List.of());
+        SyncedCourse mat = new SyncedCourse(2, "MAT223", "Linear Algebra I", true, false, List.of());
+        DashboardViewModel viewModel = new DashboardViewModel();
+
+        new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(List.of(csc, mat), List.of()));
+
+        // The sidebar, not the presenter, decides where hidden courses go.
+        assertEquals(List.of("CSC207", "MAT223"), viewModel.getCourses());
+        assertEquals(Set.of("CSC207"), viewModel.getHiddenCourses());
+    }
+
+    @Test
     void cachedCoursesAreShownWithoutEndingASyncOrWarning() {
-        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true, List.of(new SyncedGroup("Labs",
-                10, List.of(new SyncedAssignment(10, "Lab 1", null, null, 25, null, false, false, false)))));
-        SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, List.of());
+        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true, false,
+                List.of(new SyncedGroup("Labs", 10,
+                        List.of(new SyncedAssignment(10, "Lab 1", null, null, 25, null, false, false, false)))));
+        SyncedCourse unloaded = new SyncedCourse(2, "Course 2", null, false, false, List.of());
         DashboardViewModel viewModel = new DashboardViewModel();
         viewModel.setSyncing(true);
 

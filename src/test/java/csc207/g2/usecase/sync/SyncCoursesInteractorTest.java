@@ -50,11 +50,11 @@ class SyncCoursesInteractorTest {
         assertEquals(List.of(1, 2), canvas.requestedCourseIds);
         assertNull(presenter.errorMessage);
         List<SyncedCourse> courses = presenter.outputData.courses();
-        assertEquals(new SyncedCourse(1, "CSC207", "Software Design", true, List.of(
+        assertEquals(new SyncedCourse(1, "CSC207", "Software Design", true, false, List.of(
                 new SyncedGroup("Labs", 20, List.of(new SyncedAssignment(10, "Lab 1", "2026-12-01T04:59:00Z",
                         "<p>Write the tests</p>", 5, "https://canvas.example/courses/1/assignments/10",
                         true, false, false))))), courses.get(0));
-        assertEquals(new SyncedCourse(2, "MAT223", "Linear Algebra I", true, List.of(
+        assertEquals(new SyncedCourse(2, "MAT223", "Linear Algebra I", true, false, List.of(
                 new SyncedGroup("Problem Sets", 40, List.of(new SyncedAssignment(20, "PS1", null,
                         null, 0, null, false, false, false))))), courses.get(1));
         assertEquals(2, courses.size());
@@ -71,6 +71,18 @@ class SyncCoursesInteractorTest {
         List<SyncedAssignment> assignments = presenter.outputData.courses().get(0).groups().get(0).assignments();
         assertTrue(assignments.get(0).completed());
         assertFalse(assignments.get(1).completed());
+    }
+
+    @Test
+    void execute_coursesHiddenLocally_areReportedHidden() {
+        localTasks.saveLocalData(new LocalTaskData(new HashSet<>(), new ArrayList<>(), new HashSet<>(Set.of(2))));
+        canvas.courses = List.of(csc, mat);
+
+        interactor.execute();
+
+        List<SyncedCourse> courses = presenter.outputData.courses();
+        assertFalse(courses.get(0).hidden());
+        assertTrue(courses.get(1).hidden());
     }
 
     @Test

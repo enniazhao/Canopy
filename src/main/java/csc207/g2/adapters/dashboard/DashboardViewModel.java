@@ -11,6 +11,7 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class DashboardViewModel {
 
@@ -26,6 +27,9 @@ public class DashboardViewModel {
     private List<TaskRowData> taskRows = List.of();
     @Getter
     private Map<String, Integer> courseIds = Map.of();
+    /** Codes of the courses the user hid; the sidebar greys them out and lists them last. */
+    @Getter
+    private Set<String> hiddenCourses = Set.of();
     @Getter
     private List<CourseOutline> courseOutlines = List.of();
     @Getter
@@ -55,10 +59,19 @@ public class DashboardViewModel {
         support.firePropertyChange(STATE_CHANGED, old, syncing);
     }
 
-    /** @param courseIds the same courses, from course code to id */
-    public void setCourses(List<String> courses, Map<String, Integer> courseIds) {
+    /**
+     * @param courseIds     the same courses, from course code to id
+     * @param hiddenCourses the codes of those courses the user hid
+     */
+    public void setCourses(List<String> courses, Map<String, Integer> courseIds, Set<String> hiddenCourses) {
         this.courses = courses;
         this.courseIds = courseIds;
+        this.hiddenCourses = hiddenCourses;
+        support.firePropertyChange(STATE_CHANGED, null, this);
+    }
+
+    public void setHiddenCourses(Set<String> hiddenCourses) {
+        this.hiddenCourses = hiddenCourses;
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 

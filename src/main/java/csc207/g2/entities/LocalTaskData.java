@@ -16,4 +16,11 @@ public class LocalTaskData {
 
     private Set<Integer> completedAssignmentIds = new HashSet<>();
     private List<CustomTask> customTasks = new ArrayList<>();
+    /** Canvas ids of the courses the user hid in the sidebar. */
+    private Set<Integer> hiddenCourseIds = new HashSet<>();
+
+    /** Task data with no hidden courses. */
+    public LocalTaskData(Set<Integer> completedAssignmentIds, List<CustomTask> customTasks) {
+        this(completedAssignmentIds, customTasks, new HashSet<>());
+    }
 }

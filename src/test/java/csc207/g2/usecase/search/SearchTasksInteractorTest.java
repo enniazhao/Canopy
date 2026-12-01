@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,6 +63,23 @@ class SearchTasksInteractorTest {
     }
 
     @Test
+    void hiddenCoursesTasksOnlyShowInThatCoursesOwnList() {
+        List<SearchableTask> mixed = List.of(
+                new SearchableTask("lab", "lab", "CSC207", DAY.plusDays(1), 0, false, false, false),
+                new SearchableTask("quiz", "quiz", "MAT223", DAY.plusDays(1), 0, false, false, false),
+                new SearchableTask("done", "done", "CSC207", DAY.minusDays(1), 0, false, true, false),
+                new SearchableTask("chores", "chores", null, DAY.plusDays(1), 0, false, false, false));
+        Set<String> hidden = Set.of("CSC207");
+
+        assertEquals(List.of("chores", "quiz"), hiding(mixed, TaskView.TODO, null, hidden));
+        assertEquals(List.of("chores", "quiz"), hiding(mixed, TaskView.ALL, null, hidden));
+        assertEquals(List.of("chores", "quiz"), hiding(mixed, TaskView.UPCOMING, null, hidden));
+        assertEquals(List.of(), hiding(mixed, TaskView.COMPLETED, null, hidden));
+        assertEquals(List.of("chores"), hiding(mixed, TaskView.PERSONAL, null, hidden));
+        assertEquals(List.of("done", "lab"), hiding(mixed, TaskView.COURSE, "CSC207", hidden));
+    }
+
+    @Test
     void hidesOldOverdueTasksAccordingToOverdueLimit() {
         List<SearchableTask> overdueTasks = List.of(
                 new SearchableTask("recent", "recent", "CSC207", DAY.minusDays(5), 0, false, false, false),
@@ -96,6 +114,12 @@ class SearchTasksInteractorTest {
 
     private static List<String> view(List<SearchableTask> from, TaskView view, String courseCode, OverdueLimit limit) {
         return run(new SearchTasksInputData("", SortKey.NAME, view, courseCode, from, limit));
+    }
+
+    private static List<String> hiding(List<SearchableTask> from, TaskView view, String courseCode,
+                                       Set<String> hiddenCourses) {
+        return run(new SearchTasksInputData("", SortKey.NAME, view, courseCode, from, OverdueLimit.DEFAULT,
+                hiddenCourses));
     }
 
     private static List<String> run(SearchTasksInputData inputData) {

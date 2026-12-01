@@ -31,11 +31,23 @@ class JsonLocalTaskDataAccessTest {
         Path file = directory.resolve("tasks.json");
         LocalTaskData data = new LocalTaskData(
                 Set.of(42),
-                List.of(new CustomTask("task-1", "Read notes", "Chapter 3", "2026-12-01", null, true)));
+                List.of(new CustomTask("task-1", "Read notes", "Chapter 3", "2026-12-01", null, true)),
+                Set.of(7));
 
         new JsonLocalTaskDataAccess(file).saveLocalData(data);
 
         assertEquals(data, new JsonLocalTaskDataAccess(file).loadLocalData());
+    }
+
+    @Test
+    void fileSavedBeforeCoursesCouldBeHiddenLoadsWithNoneHidden() throws IOException {
+        Path file = directory.resolve("tasks.json");
+        Files.writeString(file, "{\"completedAssignmentIds\": [42], \"customTasks\": []}");
+
+        LocalTaskData loaded = new JsonLocalTaskDataAccess(file).loadLocalData();
+
+        assertEquals(Set.of(42), loaded.getCompletedAssignmentIds());
+        assertEquals(Set.of(), loaded.getHiddenCourseIds());
     }
 
     @Test

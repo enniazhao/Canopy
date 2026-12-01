@@ -21,6 +21,7 @@ public class SearchTasksController {
                         .map(row -> new SearchableTask(row.id(), row.title(), row.courseCode(), row.dueAt(),
                                 row.weightPercent(), row.completed(), row.submitted(), row.graded()))
                         .toList(),
-                dashboardViewModel.getOverdueCutoff().getLimit()));
+                dashboardViewModel.getOverdueCutoff().getLimit(),
+                dashboardViewModel.getHiddenCourses()));
     }
 }

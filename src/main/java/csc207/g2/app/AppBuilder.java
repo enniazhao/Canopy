@@ -1,6 +1,8 @@
 package csc207.g2.app;
 
 import csc207.g2.adapters.ViewManagerModel;
+import csc207.g2.adapters.courses.SetCourseHiddenController;
+import csc207.g2.adapters.courses.SetCourseHiddenPresenter;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
@@ -43,6 +45,7 @@ import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
 import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
+import csc207.g2.usecase.courses.SetCourseHiddenInteractor;
 import csc207.g2.framework.tasks.AddTaskDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
@@ -71,6 +74,8 @@ import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Composition root for Canopy.
@@ -175,6 +180,9 @@ public class AppBuilder {
                 new ToggleCompletionPresenter(dashboardViewModel), localTaskDataAccess));
         DeleteCustomTaskController deleteController = new DeleteCustomTaskController(new DeleteCustomTaskInteractor(
                 new DeleteCustomTaskPresenter(dashboardViewModel), localTaskDataAccess));
+        SetCourseHiddenController courseHiddenController = new SetCourseHiddenController(
+                new SetCourseHiddenInteractor(new SetCourseHiddenPresenter(dashboardViewModel), localTaskDataAccess),
+                dashboardViewModel);
         AddTaskViewModel addTaskViewModel = new AddTaskViewModel();
         AddCustomTaskController addController = new AddCustomTaskController(new AddCustomTaskInteractor(
                 new AddCustomTaskPresenter(addTaskViewModel, dashboardViewModel), localTaskDataAccess),
@@ -203,7 +211,7 @@ public class AppBuilder {
         );
 
         HomePanel homePanel = new HomePanel(
-                dashboardViewModel::getTaskRows,
+                this::visibleTaskRows,
                 dashboardViewModel::getOverdueCutoff,
                 addTask,
                 this::openTaskFromHome);
@@ -222,13 +230,22 @@ public class AppBuilder {
                 courseSummaryPanel,
                 settingsPanel,
                 homePanel,
-                summaryController::execute
+                summaryController::execute,
+                courseHiddenController::execute
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
                 new LoadCustomTasksPresenter(dashboardViewModel), localTaskDataAccess)).execute();
         pages.add(dashboardView, Page.DASHBOARD.name());
         return this;
+    }
+
+    /** The task rows outside the courses the user hid, for overviews that read the rows directly. */
+    private List<TaskRowData> visibleTaskRows() {
+        Set<String> hidden = dashboardViewModel.getHiddenCourses();
+        return dashboardViewModel.getTaskRows().stream()
+                .filter(row -> row.courseCode() == null || !hidden.contains(row.courseCode()))
+                .toList();
     }
 
     private void openTaskFromHome(TaskRowData task) {

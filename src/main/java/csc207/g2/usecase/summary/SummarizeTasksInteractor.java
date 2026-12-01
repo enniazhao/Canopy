@@ -19,8 +19,19 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
     @Override
     public void execute(SummarizeTasksInputData inputData) {
         presenter.prepareSuccessView(new SummarizeTasksOutputData(
-                count(inputData.tasks(), inputData.overdueLimit()),
+                count(visibleTasks(inputData.tasks(), inputData.hiddenCourses()),
+                        inputData.overdueLimit()),
                 progress(inputData.courses(), inputData.tasks())));
+    }
+
+    /** The tasks outside hidden courses. A hidden course's own progress still counts all of its tasks. */
+    private static List<TaskSnapshot> visibleTasks(List<TaskSnapshot> tasks, Set<String> hiddenCourses) {
+        if (hiddenCourses == null || hiddenCourses.isEmpty()) {
+            return tasks;
+        }
+        return tasks.stream()
+                .filter(task -> task.courseCode() == null || !hiddenCourses.contains(task.courseCode()))
+                .toList();
     }
 
     private TaskCountsData count(List<TaskSnapshot> tasks, OverdueLimit rawLimit) {

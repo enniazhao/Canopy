@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Keeps the tasks in the chosen view whose title or course matches the query, in the chosen order. */
 @RequiredArgsConstructor
@@ -30,6 +31,10 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
     }
 
     private static boolean isInView(SearchableTask task, SearchTasksInputData inputData, LocalDateTime now) {
+        // A hidden course's tasks stay out of every list except that course's own.
+        if (inputData.view() != TaskView.COURSE && inHiddenCourse(task.courseCode(), inputData.hiddenCourses())) {
+            return false;
+        }
         boolean done = task.completed() || task.submitted() || task.graded();
         OverdueLimit limit = inputData.overdueLimit() != null ? inputData.overdueLimit() : OverdueLimit.DEFAULT;
         boolean hiddenOldOverdue = !done && task.dueAt() != null
@@ -43,6 +48,10 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
             case PERSONAL -> task.courseCode() == null;
             case COURSE -> task.courseCode() != null && task.courseCode().equals(inputData.courseCode());
         };
+    }
+
+    private static boolean inHiddenCourse(String courseCode, Set<String> hiddenCourses) {
+        return courseCode != null && hiddenCourses != null && hiddenCourses.contains(courseCode);
     }
 
     private static boolean matches(SearchableTask task, String needle) {

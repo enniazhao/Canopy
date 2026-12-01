@@ -17,9 +17,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Shows Canvas courses on the dashboard, whether just synced or read from the cache. */
@@ -65,10 +67,13 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
 
     private void showCourses(SyncCoursesOutputData outputData) {
         Map<String, Integer> courseIds = new LinkedHashMap<>();
+        Set<String> hiddenCourses = new HashSet<>();
         for (SyncedCourse course : outputData.courses()) {
-            courseIds.putIfAbsent(course.code(), course.id());
+            if (courseIds.putIfAbsent(course.code(), course.id()) == null && course.hidden()) {
+                hiddenCourses.add(course.code());
+            }
         }
-        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds);
+        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds, Set.copyOf(hiddenCourses));
 
         List<TaskRowData> taskRows = new ArrayList<>();
         List<CourseOutline> outlines = new ArrayList<>();

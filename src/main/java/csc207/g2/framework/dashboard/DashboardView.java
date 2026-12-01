@@ -16,6 +16,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -49,7 +50,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent courseSummary,
                          JComponent settings,
                          JComponent home,
-                         Runnable onTasksChanged) {
+                         Runnable onTasksChanged,
+                         BiConsumer<String, Boolean> onSetCourseHidden) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
         this.onSync = onSync;
@@ -67,7 +69,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                     onCourseSummary.run();
                 },
                 () -> pages.show(pageHost, SETTINGS),
-                () -> pages.show(pageHost, HOME));
+                () -> pages.show(pageHost, HOME),
+                onSetCourseHidden);
 
         pageHost.add(buildTasksCard(taskList, taskDetail), TASKS);
         pageHost.add(courseSummary, SUMMARY);
@@ -100,7 +103,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 Toast.error(msg);
             }
         } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
-            sidebar.setCourses(viewModel.getCourses());
+            sidebar.setCourses(viewModel.getCourses(), viewModel.getHiddenCourses());
             sidebar.setSyncing(viewModel.isSyncing());
             onTasksChanged.run();
         } else if (DashboardViewModel.SUMMARY_CHANGED.equals(evt.getPropertyName())) {
