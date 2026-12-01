@@ -171,4 +171,55 @@ class PomodoroSessionTest {
         assertTrue(session.clearFocusedTaskIfMatches("abc"));
         assertNull(session.getFocusedTask());
     }
+
+    @Test
+    void adjustsDurationInFiveMinuteStepsWithinLimits() {
+        PomodoroSession session = new PomodoroSession();
+
+        assertTrue(session.adjustDuration(PomodoroMode.WORK, 300));
+        assertEquals(30 * 60, session.durationFor(PomodoroMode.WORK));
+
+        assertFalse(session.adjustDuration(PomodoroMode.BREAK, -300)); // already at the 5-minute minimum
+        assertEquals(5 * 60, session.durationFor(PomodoroMode.BREAK));
+
+        for (int i = 0; i < 30; i++) {
+            session.adjustDuration(PomodoroMode.WORK, 300);
+        }
+        assertEquals(120 * 60, session.durationFor(PomodoroMode.WORK));
+    }
+
+    @Test
+    void adjustingTheCurrentModeUpdatesTheIdleCountdown() {
+        PomodoroSession session = new PomodoroSession();
+
+        session.adjustDuration(PomodoroMode.WORK, 300);
+
+        assertEquals(30 * 60, session.getRemainingSeconds());
+    }
+
+    @Test
+    void adjustingTheOtherModeLeavesTheCountdownAlone() {
+        PomodoroSession session = new PomodoroSession();
+
+        session.adjustDuration(PomodoroMode.BREAK, 300);
+
+        assertEquals(25 * 60, session.getRemainingSeconds());
+    }
+
+    @Test
+    void cannotAdjustTheCurrentModeAfterItHasStartedButCanAdjustTheOther() {
+        PomodoroSession session = new PomodoroSession();
+        session.start();
+        assertFalse(session.adjustDuration(PomodoroMode.WORK, 300)); // running
+
+        session.tick();
+        session.pause();
+        int remaining = session.getRemainingSeconds();
+        assertFalse(session.adjustDuration(PomodoroMode.WORK, 300)); // partway through the countdown
+        assertEquals(remaining, session.getRemainingSeconds());
+        assertTrue(session.adjustDuration(PomodoroMode.BREAK, 300)); // the other mode is still adjustable
+
+        session.reset();
+        assertTrue(session.adjustDuration(PomodoroMode.WORK, 300)); // fresh again
+    }
 }

@@ -24,11 +24,14 @@ public class PomodoroPresenter implements PomodoroOutputBoundary {
         String formattedTime = formatSeconds(remaining);
         String sessionLabel = formatSessionCount(outputData.completedSessions());
         String focusedLabel = formatFocusedTask(outputData.focusedCourseCode(), outputData.focusedTaskTitle());
-        String notification = formatCompletionNotification(outputData.completedPhase(), outputData.focusedTaskTitle());
+        String notification = formatCompletionNotification(
+                outputData.completedPhase(), outputData.focusedTaskTitle(), outputData.breakSeconds() / 60);
         boolean workCompleted = outputData.completedPhase() == PomodoroPhase.WORK;
 
         viewModel.update(new PomodoroState(
                 outputData.phase(),
+                outputData.workSeconds() / 60,
+                outputData.breakSeconds() / 60,
                 formattedTime,
                 progress,
                 outputData.running(),
@@ -60,15 +63,16 @@ public class PomodoroPresenter implements PomodoroOutputBoundary {
         return title;
     }
 
-    private static String formatCompletionNotification(PomodoroPhase completedPhase, String taskTitle) {
+    private static String formatCompletionNotification(PomodoroPhase completedPhase, String taskTitle,
+                                                       int breakMinutes) {
         if (completedPhase == null) {
             return null;
         }
         if (completedPhase == PomodoroPhase.WORK) {
             if (taskTitle != null && !taskTitle.isBlank()) {
-                return "Focus session complete for " + taskTitle + "! Time for a 5-minute break.";
+                return "Focus session complete for " + taskTitle + "! Time for a " + breakMinutes + "-minute break.";
             }
-            return "Focus session complete! Time for a 5-minute break.";
+            return "Focus session complete! Time for a " + breakMinutes + "-minute break.";
         }
         return "Break complete! Ready for the next focus session.";
     }

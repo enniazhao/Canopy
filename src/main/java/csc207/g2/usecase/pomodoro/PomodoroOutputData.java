@@ -12,11 +12,15 @@ package csc207.g2.usecase.pomodoro;
  * @param focusedTaskTitle  title of the focused task, or null when none is linked
  * @param focusedCourseCode course code of the focused task, or null for personal tasks or no task
  * @param completedPhase    the phase that just finished on this update, or null on regular updates
+ * @param workSeconds       configured length of a focus session in seconds
+ * @param breakSeconds      configured length of a break in seconds
  */
 public record PomodoroOutputData(
         PomodoroPhase phase,
         int remainingSeconds,
         int totalSeconds,
+        int workSeconds,
+        int breakSeconds,
         boolean running,
         int completedSessions,
         String focusedTaskId,

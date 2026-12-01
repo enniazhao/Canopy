@@ -29,6 +29,8 @@ import java.awt.Graphics2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Objects;
+import csc207.g2.entities.PomodoroSession;
+import java.awt.GridLayout;
 
 /**
  * Compact Pomodoro focus timer bar docked in the dashboard workspace.
@@ -50,6 +52,17 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
     private final JLabel focusTaskLabel = new JLabel(NO_TASK_PLACEHOLDER);
     private final JButton startPauseButton = new JButton("Start");
     private final JButton resetButton = new JButton("Reset");
+
+    private static final int STEP_MINUTES = PomodoroSession.ADJUST_STEP_SECONDS / 60;
+    private static final int MIN_MINUTES = PomodoroSession.MIN_DURATION_SECONDS / 60;
+    private static final int MAX_MINUTES = PomodoroSession.MAX_DURATION_SECONDS / 60;
+
+    private final JLabel workMinutesLabel = new JLabel("25m");
+    private final JLabel breakMinutesLabel = new JLabel("5m");
+    private final JButton workUp = new JButton("\u25B2");
+    private final JButton workDown = new JButton("\u25BC");
+    private final JButton breakUp = new JButton("\u25B2");
+    private final JButton breakDown = new JButton("\u25BC");
 
     private boolean syncingUi;
     private double progress;
@@ -93,12 +106,14 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         JPanel modeSwitch = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         modeSwitch.setOpaque(false);
         modeSwitch.add(workToggle);
+        modeSwitch.add(buildStepper(PomodoroPhase.WORK, workMinutesLabel, workUp, workDown));
         modeSwitch.add(breakToggle);
+        modeSwitch.add(buildStepper(PomodoroPhase.BREAK, breakMinutesLabel, breakUp, breakDown));
 
         timerLabel.setName("pomodoro.timer");
         timerLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
         timerLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
-        Dimension timerSize = new Dimension(68, timerLabel.getPreferredSize().height);
+        Dimension timerSize = new Dimension(84, timerLabel.getPreferredSize().height);
         timerLabel.setPreferredSize(timerSize);
         timerLabel.setMinimumSize(timerSize);
 
@@ -163,6 +178,34 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         toggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
+    private JPanel buildStepper(PomodoroPhase phase, JLabel minutes, JButton up, JButton down) {
+        minutes.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        minutes.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        for (JButton arrow : new JButton[] {up, down}) {
+            arrow.putClientProperty(FlatClientProperties.STYLE_CLASS, "mini");
+            arrow.putClientProperty(FlatClientProperties.BUTTON_TYPE,
+                    FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+            arrow.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4");
+            arrow.setFocusable(false);
+            arrow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+        up.setToolTipText("Add " + STEP_MINUTES + " minutes");
+        down.setToolTipText("Remove " + STEP_MINUTES + " minutes");
+        up.addActionListener(e -> controller.adjustDuration(phase, STEP_MINUTES));
+        down.addActionListener(e -> controller.adjustDuration(phase, -STEP_MINUTES));
+
+        JPanel arrows = new JPanel(new GridLayout(2, 1, 0, 0));
+        arrows.setOpaque(false);
+        arrows.add(up);
+        arrows.add(down);
+
+        JPanel stepper = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        stepper.setOpaque(false);
+        stepper.add(minutes);
+        stepper.add(arrows);
+        return stepper;
+    }
+
     private void wireActions() {
         workToggle.addActionListener(e -> {
             if (!syncingUi && workToggle.isSelected()) {
@@ -207,6 +250,20 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
             timerLabel.setText(state.formattedTime());
             sessionsLabel.setText(state.sessionCountLabel());
             startPauseButton.setText(state.running() ? "Pause" : "Start");
+
+            workToggle.setEnabled(!state.running());
+            breakToggle.setEnabled(!state.running());
+
+            workMinutesLabel.setText(state.workMinutes() + "m");
+            breakMinutesLabel.setText(state.breakMinutes() + "m");
+            boolean idle = !state.running();
+            boolean fresh = state.progress() <= 0.0;
+            boolean workEditable = idle && (state.phase() != PomodoroPhase.WORK || fresh);
+            boolean breakEditable = idle && (state.phase() != PomodoroPhase.BREAK || fresh);
+            workUp.setEnabled(workEditable && state.workMinutes() < MAX_MINUTES);
+            workDown.setEnabled(workEditable && state.workMinutes() > MIN_MINUTES);
+            breakUp.setEnabled(breakEditable && state.breakMinutes() < MAX_MINUTES);
+            breakDown.setEnabled(breakEditable && state.breakMinutes() > MIN_MINUTES);
 
             if (state.hasFocusedTask() && state.focusedTaskLabel() != null) {
                 focusPrefixLabel.setVisible(true);
