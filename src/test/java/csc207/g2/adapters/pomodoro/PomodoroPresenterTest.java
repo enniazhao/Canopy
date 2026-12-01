@@ -22,7 +22,7 @@ class PomodoroPresenterTest {
         viewModel.addPropertyChangeListener(evt -> events.add(evt.getPropertyName()));
 
         presenter.present(new PomodoroOutputData(
-                PomodoroPhase.WORK, 750, 1500, true, 1, "42", "Project Demo", "CSC207", null));
+                PomodoroPhase.WORK, 750, 1500, 1500, 300, true, 1, "42", "Project Demo", "CSC207", null));
 
         PomodoroState state = viewModel.getState();
         assertEquals("12:30", state.formattedTime());
@@ -43,7 +43,7 @@ class PomodoroPresenterTest {
         viewModel.addPropertyChangeListener(evt -> events.add(evt.getPropertyName()));
 
         presenter.present(new PomodoroOutputData(
-                PomodoroPhase.BREAK, 300, 300, false, 2, "c1", "Read notes", null, PomodoroPhase.WORK));
+                PomodoroPhase.BREAK, 300, 300, 1500, 300, false, 2, "c1", "Read notes", null, PomodoroPhase.WORK));
 
         assertEquals("05:00", viewModel.getState().formattedTime());
         assertEquals("2 sessions", viewModel.getState().sessionCountLabel());
@@ -55,7 +55,7 @@ class PomodoroPresenterTest {
 
         events.clear();
         presenter.present(new PomodoroOutputData(
-                PomodoroPhase.WORK, 1500, 1500, false, 2, null, null, null, PomodoroPhase.BREAK));
+                PomodoroPhase.WORK, 1500, 1500, 1500, 300, false, 2, null, null, null, PomodoroPhase.BREAK));
 
         assertFalse(viewModel.getState().workCompleted());
         assertEquals("Break complete! Ready for the next focus session.",
