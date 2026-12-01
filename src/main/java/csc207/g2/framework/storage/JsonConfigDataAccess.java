@@ -63,7 +63,10 @@ public class JsonConfigDataAccess implements LoginDataAccessInterface,
 
     @Override
     public boolean clearConfig() {
-        return saveConfig(new Configuration());
+        // Text size belongs to this computer, not the Canvas account, and the login screen still uses it.
+        Configuration cleared = new Configuration();
+        cleared.setTextSize(loadConfig().getTextSize());
+        return saveConfig(cleared);
     }
 
     private synchronized void writeConfig(Configuration config) throws IOException {

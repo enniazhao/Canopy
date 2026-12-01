@@ -9,6 +9,7 @@ import csc207.g2.adapters.search.TaskListState;
 import csc207.g2.adapters.search.TaskListViewModel;
 import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.tasks.TaskRowData;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
 
@@ -33,7 +34,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -239,7 +239,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
             }
         });
 
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        PreferredHeight.cap(row);
         return row;
     }
 

@@ -17,6 +17,8 @@ import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.adapters.settings.UpdateOverdueLimitController;
 import csc207.g2.adapters.settings.UpdateOverdueLimitPresenter;
+import csc207.g2.adapters.settings.UpdateTextSizeController;
+import csc207.g2.adapters.settings.UpdateTextSizePresenter;
 import csc207.g2.adapters.summary.SummarizeTasksController;
 import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.sync.LoadCachedCoursesController;
@@ -39,6 +41,7 @@ import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
 import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
+import csc207.g2.framework.design.Theme;
 import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.pomodoro.PomodoroPanel;
 import csc207.g2.framework.pomodoro.SwingPomodoroTicker;
@@ -57,6 +60,7 @@ import csc207.g2.usecase.pomodoro.PomodoroInputBoundary;
 import csc207.g2.usecase.pomodoro.PomodoroInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
 import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
+import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.LoadCachedCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
@@ -99,6 +103,8 @@ public class AppBuilder {
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
     private final SettingsViewModel settingsViewModel = new SettingsViewModel();
+    private final UpdateTextSizeController textSizeController = new UpdateTextSizeController(
+            new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settingsViewModel), configDataAccess));
 
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
@@ -117,6 +123,10 @@ public class AppBuilder {
         frame.setContentPane(pages);
         frame.setMinimumSize(new Dimension(640, 480));
         Toast.install(frame.getRootPane());
+
+        // Use the saved text size before any view is built, then follow changes made in Settings.
+        settingsViewModel.addPropertyChangeListener(evt -> applyTextSize());
+        textSizeController.loadSaved();
 
         viewManagerModel.addPropertyChangeListener(evt -> {
             String viewName = (String) evt.getNewValue();
@@ -296,7 +306,17 @@ public class AppBuilder {
         LogoutController logoutController = new LogoutController(new LogoutInteractor(
                 new LogoutPresenter(settingsViewModel, viewManagerModel, dashboardViewModel),
                 configDataAccess, courseCacheDataAccess));
-        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, logoutController);
+        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, textSizeController,
+                logoutController);
+    }
+
+    private void applyTextSize() {
+        int offset = settingsViewModel.getState().effectiveTextSize().getPointOffset();
+        if (SwingUtilities.isEventDispatchThread()) {
+            Theme.setFontSizeOffset(offset);
+        } else {
+            SwingUtilities.invokeLater(() -> Theme.setFontSizeOffset(offset));
+        }
     }
 
     private void onTaskSelected(TaskRowData selected) {
