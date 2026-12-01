@@ -61,9 +61,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
                          JComponent notepad) {
-                         Runnable onTasksChanged) {
         this(viewModel, onFilter, onSync, onCourseSummary, taskList, taskDetail,
-                courseSummary, settings, home, weeklyCalendar, onTasksChanged, null);
+                courseSummary, settings, home, weeklyCalendar, onTasksChanged, notepad, null);
     }
 
     public DashboardView(DashboardViewModel viewModel,
@@ -77,6 +76,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
+                         JComponent notepad,
                          JComponent pomodoroBar) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;

@@ -242,7 +242,7 @@ public class AppBuilder {
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
                 syncController::onSyncClicked,
-                () -> System.out.println("Course Summary opened"),
+                () -> { },
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
@@ -250,7 +250,7 @@ public class AppBuilder {
                 homePanel,
                 weeklyCalendarPanel,
                 summaryController::execute,
-                notepadPanel
+                notepadPanel,
                 pomodoroPanel
         );
 
