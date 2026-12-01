@@ -125,13 +125,17 @@ public class NotepadPanel extends JPanel {
         }
         int index = list.getSelectedIndex();
         notes.remove(note);
+        if (!save("Page deleted.")) {
+            // The file still has this page, so keep it visible and in the data.
+            notes.add(index, note);
+            return;
+        }
         listModel.removeElement(note);
         if (listModel.isEmpty()) {
             show(null);
         } else {
             list.setSelectedIndex(Math.min(index, listModel.size() - 1));
         }
-        save("Page deleted.");
     }
 
     private void show(Note note) {
@@ -145,12 +149,14 @@ public class NotepadPanel extends JPanel {
         deleteButton.setEnabled(note != null);
     }
 
-    private void save(String successMessage) {
+    private boolean save(String successMessage) {
         try {
             storage.save(notes);
             Toast.success(successMessage);
+            return true;
         } catch (RuntimeException e) {
             Toast.error("Couldn't save the notepad: " + e.getMessage());
+            return false;
         }
     }
 
