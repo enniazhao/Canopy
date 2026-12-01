@@ -30,6 +30,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
     private static final String HOME = "home";
+    private static final String NOTEPAD = "notepad";
 
     private static final int SIDEBAR_MIN = 160;
     private static final int SIDEBAR_MAX = 260;
@@ -58,7 +59,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent settings,
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
-                         Runnable onTasksChanged) {
+                         Runnable onTasksChanged,
+                         JComponent notepad) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
         this.onSync = onSync;
@@ -82,12 +84,14 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 },
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
-                () -> showTaskPage(true));
+                () -> showTaskPage(true),
+                () -> pages.show(pageHost, NOTEPAD));
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
+        pageHost.add(notepad, NOTEPAD);
         pages.show(pageHost, TASKS);
 
         add(sidebar, BorderLayout.WEST);

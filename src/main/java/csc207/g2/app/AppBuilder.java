@@ -69,6 +69,9 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
 
+import csc207.g2.framework.dashboard.NotepadPanel;
+import csc207.g2.framework.storage.JsonNotepadDataAccess;
+
 /**
  * Composition root for Canopy.
  * Wires views, view models, controllers, and use case interactors together.
@@ -209,6 +212,8 @@ public class AppBuilder {
                 SwingUtilities.invokeLater(homePanel::refresh);
             }
         });
+
+        NotepadPanel notepadPanel = new NotepadPanel(new JsonNotepadDataAccess());
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
@@ -220,7 +225,8 @@ public class AppBuilder {
                 settingsPanel,
                 homePanel,
                 weeklyCalendarPanel,
-                summaryController::execute
+                summaryController::execute,
+                notepadPanel
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
