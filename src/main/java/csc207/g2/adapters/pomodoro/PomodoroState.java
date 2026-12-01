@@ -7,6 +7,8 @@ import csc207.g2.usecase.pomodoro.PomodoroPhase;
  */
 public record PomodoroState(
         PomodoroPhase phase,
+        int workMinutes,
+        int breakMinutes,
         String formattedTime,
         double progress,
         boolean running,
@@ -20,6 +22,8 @@ public record PomodoroState(
     public static PomodoroState initial() {
         return new PomodoroState(
                 PomodoroPhase.WORK,
+                25,
+                5,
                 "25:00",
                 0.0,
                 false,
