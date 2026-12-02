@@ -37,7 +37,7 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
         return switch (inputData.view()) {
             case TODO -> !done && !hiddenOldOverdue;
             case ALL -> true;
-            case UPCOMING -> !done && task.dueAt() != null && task.dueAt().isAfter(now);
+            case UPCOMING -> !done && (task.dueAt() == null || task.dueAt().isAfter(now));
             case OVERDUE -> !done && task.dueAt() != null && task.dueAt().isBefore(now) && !hiddenOldOverdue;
             case COMPLETED -> done;
             case PERSONAL -> task.courseCode() == null;

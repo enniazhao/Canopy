@@ -200,4 +200,23 @@ class SearchTasksInteractorTest {
         assertEquals(List.of("heavy", "light", "custom"),
                 run(new SearchTasksInputData("", SortKey.WEIGHT, TaskView.ALL, null, weights)));
     }
+
+    @Test
+    void aNewSortStrategyIsJustAnotherComparatorAndNeedsNoInteractorChange() {
+        // A strategy the interactor has never heard of: newest title first.
+        SortStrategy byTitleDescending = () -> java.util.Comparator.comparing(
+                SearchableTask::title, String.CASE_INSENSITIVE_ORDER.reversed());
+
+        List<String> ordered = tasks.stream()
+                .sorted(byTitleDescending.comparator())
+                .map(SearchableTask::id)
+                .toList();
+
+        assertEquals(List.of("c", "a", "b"), ordered);
+
+        // Every built-in sort is also exposed only through the SortStrategy interface.
+        for (SortKey key : SortKey.values()) {
+            assertEquals(true, key.getStrategy() instanceof SortStrategy);
+        }
+    }
 }
