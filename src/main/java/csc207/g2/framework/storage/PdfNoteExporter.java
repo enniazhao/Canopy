@@ -6,7 +6,11 @@ import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
+import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
 import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
@@ -17,65 +21,31 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
-import com.lowagie.text.Phrase;
-import com.lowagie.text.pdf.PdfPTable;
 import java.util.List;
+import java.util.Locale;
 
-/** Writes one notepad page, with its formatting, alignment and line spacing, to a PDF file. */
+/** Writes one notepad page, with its formatting, alignment, spacing and tables, to a PDF file. */
 public class PdfNoteExporter {
 
     private static final int DEFAULT_SIZE = 14;
-
+    private static final float MARGIN = 36f;
+    /** A line of text is about 1.2 times its font size tall; line spacing adds a fraction of that on top. */
     private static final float LINE_HEIGHT = 1.2f;
 
     public void export(Note note, Path file) {
-        Document document = new Document();
+        Document document = new Document(PageSize.A4, MARGIN, MARGIN, MARGIN, MARGIN);
         try (OutputStream out = Files.newOutputStream(file)) {
             PdfWriter.getInstance(document, out);
             document.open();
-
-            Paragraph paragraph = newParagraph(0f, "LEFT");
-            boolean startOfParagraph = true;
             if (note.runs != null && !note.runs.isEmpty()) {
-                for (Run run : note.runs) {
-                    if (run.table != null) {
-                        if (!paragraph.isEmpty()) {
-                            document.add(paragraph);
-                        }
-                        PdfPTable table = tableOf(run.table);
-                        if (table != null) {
-                            document.add(table);
-                        }
-                        paragraph = newParagraph(run.lineSpacing, run.align);
-                        startOfParagraph = true;
-                        continue;
-                    }
-                    if (run.text == null || run.text.isEmpty()) {
-                        continue;
-                    }
-                    String[] lines = run.text.split("\n", -1);
-                    for (int i = 0; i < lines.length; i++) {
-                        if (i > 0) {
-                            document.add(paragraph);
-                            paragraph = newParagraph(run.lineSpacing, run.align);
-                            startOfParagraph = true;
-                        }
-                        if (startOfParagraph) {
-                            paragraph.setAlignment(alignmentOf(run.align));
-                            paragraph.setLeading(0f, LINE_HEIGHT + run.lineSpacing);
-                            startOfParagraph = false;
-                        }
-                        if (!lines[i].isEmpty()) {
-                            paragraph.add(chunkOf(lines[i], run));
-                        }
-                    }
-                }
+                writeRuns(document, note.runs);
             } else {
-                paragraph.add(new Chunk(note.body == null ? "" : note.body,
-                        FontFactory.getFont(FontFactory.HELVETICA, DEFAULT_SIZE)));
+                String body = note.body == null || note.body.isEmpty() ? " " : note.body;
+                Paragraph plain = new Paragraph(
+                        new Chunk(body, FontFactory.getFont(FontFactory.HELVETICA, DEFAULT_SIZE)));
+                plain.setLeading(DEFAULT_SIZE * LINE_HEIGHT);
+                document.add(plain);
             }
-            document.add(paragraph);
             document.close();
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write " + file, e);
@@ -84,11 +54,80 @@ public class PdfNoteExporter {
         }
     }
 
-    private static Paragraph newParagraph(float spacing, String align) {
-        Paragraph p = new Paragraph();
-        p.setLeading(0f, LINE_HEIGHT + spacing);
-        p.setAlignment(alignmentOf(align));
-        return p;
+    private static void writeRuns(Document document, List<Run> runs) throws DocumentException {
+        Builder builder = new Builder(document);
+        for (Run run : runs) {
+            if (run.table != null) {
+                builder.finish();
+                PdfPTable table = tableOf(run.table);
+                if (table != null) {
+                    document.add(table);
+                }
+                continue;
+            }
+            String[] lines = (run.text == null ? "" : run.text).replace("\t", "    ").split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                if (i > 0) {
+                    builder.newline(run);
+                }
+                if (!lines[i].isEmpty()) {
+                    builder.add(run, lines[i]);
+                }
+            }
+        }
+        builder.finish();
+    }
+
+    /** Collects the text of one paragraph, so its line height can follow its largest font. */
+    private static final class Builder {
+        private final Document document;
+        private Paragraph paragraph;
+        private float largest = DEFAULT_SIZE;
+        private float spacing;
+        private float previousSpacing;
+
+        Builder(Document document) {
+            this.document = document;
+        }
+
+        void add(Run run, String text) {
+            if (paragraph == null) {
+                // The first text of a paragraph decides its alignment and spacing.
+                paragraph = new Paragraph();
+                paragraph.setAlignment(alignmentOf(run.align));
+                spacing = run.lineSpacing;
+                largest = DEFAULT_SIZE;
+            }
+            paragraph.add(chunkOf(text, run));
+            largest = Math.max(largest, run.size > 0 ? run.size : DEFAULT_SIZE);
+        }
+
+        /** A line break: ends the paragraph being built, or writes a blank line if nothing was typed on it. */
+        void newline(Run run) throws DocumentException {
+            if (paragraph == null) {
+                Paragraph blank = new Paragraph(
+                        new Chunk(" ", FontFactory.getFont(FontFactory.HELVETICA, DEFAULT_SIZE)));
+                blank.setLeading(DEFAULT_SIZE * LINE_HEIGHT * (1f + run.lineSpacing));
+                document.add(blank);
+                previousSpacing = run.lineSpacing;
+            } else {
+                finish();
+            }
+        }
+
+        void finish() throws DocumentException {
+            if (paragraph != null) {
+                // Inside the paragraph, lines are spaced by its own setting. The gap above its first line follows the
+                // paragraph before it, as in the editor, so a double-spaced paragraph after a 1.15 one starts 1.15 down.
+                float leading = largest * LINE_HEIGHT * (1f + spacing);
+                float firstLine = largest * LINE_HEIGHT * (1f + previousSpacing);
+                paragraph.setLeading(leading);
+                paragraph.setSpacingBefore(firstLine - leading);
+                document.add(paragraph);
+                previousSpacing = spacing;
+                paragraph = null;
+            }
+        }
     }
 
     private static Chunk chunkOf(String text, Run run) {
@@ -112,6 +151,29 @@ public class PdfNoteExporter {
             style |= Font.UNDERLINE;
         }
         return FontFactory.getFont(pdfFamily(run.family), run.size > 0 ? run.size : DEFAULT_SIZE, style);
+    }
+
+    /** Rows of cell text become a full-width PDF table; short rows are padded and empty cells keep their height. */
+    private static PdfPTable tableOf(List<List<String>> rows) {
+        int columns = rows.stream().mapToInt(List::size).max().orElse(0);
+        if (columns == 0) {
+            return null;
+        }
+        PdfPTable table = new PdfPTable(columns);
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(6f);
+        table.setSpacingAfter(6f);
+        Font font = FontFactory.getFont(FontFactory.HELVETICA, 12);
+        for (List<String> row : rows) {
+            for (int c = 0; c < columns; c++) {
+                String text = c < row.size() && row.get(c) != null ? row.get(c) : "";
+                PdfPCell cell = new PdfPCell(new Phrase(text, font));
+                cell.setMinimumHeight(26f);
+                cell.setPadding(4f);
+                table.addCell(cell);
+            }
+        }
+        return table;
     }
 
     /** The PDF only has Helvetica, Times and Courier built in, so other families fall back to Helvetica. */
@@ -147,25 +209,5 @@ public class PdfNoteExporter {
             return new Color(255, 190, 215);
         }
         return null;
-    }
-
-    /** Rows of cell text become a full-width PDF table; short rows are padded with empty cells. */
-    private static PdfPTable tableOf(List<List<String>> rows) {
-        int columns = rows.stream().mapToInt(List::size).max().orElse(0);
-        if (columns == 0) {
-            return null;
-        }
-        PdfPTable table = new PdfPTable(columns);
-        table.setWidthPercentage(100);
-        table.setSpacingBefore(6f);
-        table.setSpacingAfter(6f);
-        Font font = FontFactory.getFont(FontFactory.HELVETICA, 12);
-        for (List<String> row : rows) {
-            for (int c = 0; c < columns; c++) {
-                String text = c < row.size() && row.get(c) != null ? row.get(c) : "";
-                table.addCell(new Phrase(text, font));
-            }
-        }
-        return table;
     }
 }

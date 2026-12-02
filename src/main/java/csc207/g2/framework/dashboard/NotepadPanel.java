@@ -63,6 +63,8 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.UIManager;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Component;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
@@ -71,6 +73,9 @@ import java.awt.Component;
 public class NotepadPanel extends JPanel {
 
     private static final int DEFAULT_SIZE = 14;
+    private static final int PAGE_WIDTH = 595;   // A4 in points, same as the PDF
+    private static final int PAGE_HEIGHT = 842;
+    private static final int PAGE_MARGIN = 36;
     private static final Integer[] SIZES = {10, 12, 14, 16, 18, 20, 24, 28, 32};
     private static final String[] FAMILIES = {"SansSerif", "Serif", "Monospaced"};
     private static final String[] SPACING_LABELS = {"Single", "1.15", "1.5", "Double"};
@@ -88,7 +93,24 @@ public class NotepadPanel extends JPanel {
     private final DefaultListModel<Note> listModel = new DefaultListModel<>();
     private final JList<Note> list = new JList<>(listModel);
     private final JTextField titleField = new JTextField();
-    private final JTextPane bodyPane = new JTextPane();
+    /** A text pane that is always exactly one page wide, however big the window is. */
+    private final JTextPane bodyPane = new JTextPane() {
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return false;
+        }
+
+        @Override
+        public void setBounds(int x, int y, int width, int height) {
+            super.setBounds(x, y, PAGE_WIDTH, height);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            return new Dimension(PAGE_WIDTH, Math.max(d.height, PAGE_HEIGHT));
+        }
+    };
     private final JButton deleteButton = new JButton("Delete");
     private final JToggleButton boldButton = new JToggleButton("B");
     private final JToggleButton italicButton = new JToggleButton("I");
@@ -162,14 +184,26 @@ public class NotepadPanel extends JPanel {
         header.add(buildFormatBar(), BorderLayout.CENTER);
         header.add(statusLabel, BorderLayout.SOUTH);
 
-        bodyPane.setMargin(new java.awt.Insets(8, 8, 8, 8));
 
         JPanel right = new JPanel(new BorderLayout(0, 8));
         right.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         right.add(header, BorderLayout.NORTH);
-        JScrollPane bodyScroll = new JScrollPane(bodyPane);
         Color edge = UIManager.getColor("Component.borderColor");
-        bodyScroll.setBorder(BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY));
+        bodyPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY),
+                BorderFactory.createEmptyBorder(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)));
+// The page sits centred on a "desk"; a window narrower than the page scrolls sideways instead of re-wrapping.
+        JPanel desk = new JPanel(new GridBagLayout());
+        GridBagConstraints pageSpot = new GridBagConstraints();
+        pageSpot.anchor = GridBagConstraints.NORTH;
+        pageSpot.weightx = 1;
+        pageSpot.weighty = 1;
+        pageSpot.insets = new java.awt.Insets(12, 12, 12, 12);
+        desk.add(bodyPane, pageSpot);
+        JScrollPane bodyScroll = new JScrollPane(desk);
+        bodyScroll.setBorder(BorderFactory.createEmptyBorder());
+        bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
+        bodyScroll.getHorizontalScrollBar().setUnitIncrement(16);
         right.add(bodyScroll, BorderLayout.CENTER);
 
         add(left, BorderLayout.WEST);
@@ -224,11 +258,21 @@ public class NotepadPanel extends JPanel {
         });
 
         Action insertBreak = bodyPane.getActionMap().get(DefaultEditorKit.insertBreakAction);
-        bodyPane.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "bullet-enter");
-        bodyPane.getActionMap().put("bullet-enter", new AbstractAction() {
+        bodyPane.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "indent-tab");
+        bodyPane.getActionMap().put("indent-tab", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                continueBullets(insertBreak, e);
+                try {
+                    StyledDocument doc = bodyPane.getStyledDocument();
+                    int start = bodyPane.getSelectionStart();
+                    int end = bodyPane.getSelectionEnd();
+                    if (end > start) {
+                        doc.remove(start, end - start);
+                    }
+                    doc.insertString(start, "    ", characterAttributesNoHighlight(bodyPane.getInputAttributes()));
+                } catch (BadLocationException ex) {
+                    throw new IllegalStateException(ex);
+                }
             }
         });
 
@@ -598,6 +642,14 @@ public class NotepadPanel extends JPanel {
         if (result.isDefined(StyleConstants.Background) && !result.isDefined(StyleConstants.Foreground)) {
             StyleConstants.setForeground(result, Color.BLACK);
         }
+        return result;
+    }
+
+    /** Typing attributes without a highlight, so indent spaces don't get a coloured block. */
+    private static AttributeSet characterAttributesNoHighlight(AttributeSet source) {
+        SimpleAttributeSet result = new SimpleAttributeSet(characterAttributesOnly(source));
+        result.removeAttribute(StyleConstants.Background);
+        result.removeAttribute(StyleConstants.Foreground);
         return result;
     }
 
@@ -1077,8 +1129,10 @@ public class NotepadPanel extends JPanel {
         }
 
         private void sizeColumns() {
-            for (int c = 0; c < table.getColumnModel().getColumnCount(); c++) {
-                table.getColumnModel().getColumn(c).setPreferredWidth(COLUMN_WIDTH);
+            int count = Math.max(1, table.getColumnModel().getColumnCount());
+            int width = Math.min(COLUMN_WIDTH, (PAGE_WIDTH - 2 * PAGE_MARGIN - 4) / count);
+            for (int c = 0; c < count; c++) {
+                table.getColumnModel().getColumn(c).setPreferredWidth(width);
             }
         }
 
