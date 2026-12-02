@@ -105,6 +105,7 @@ class PomodoroInteractorTest {
         ticker.fireTick();
         assertEquals(1499, latest().remainingSeconds());
 
+        interactor.pause();
         interactor.switchMode(new PomodoroSwitchModeInputData(PomodoroPhase.BREAK));
         assertFalse(ticker.running);
         assertEquals(PomodoroPhase.BREAK, latest().phase());
@@ -142,5 +143,56 @@ class PomodoroInteractorTest {
         interactor.selectTask(new PomodoroSelectTaskInputData("a1", "Assignment 1", "CSC207", true));
         interactor.clearFocusedTask();
         assertNull(latest().focusedTaskId());
+    }
+
+    @Test
+    void ignoresModeSwitchWhileRunningAndKeepsTheRealState() {
+        PomodoroInteractor interactor = new PomodoroInteractor(new PomodoroSession(1500, 300), ticker, presenter);
+
+        interactor.start();
+        interactor.switchMode(new PomodoroSwitchModeInputData(PomodoroPhase.BREAK));
+
+        assertTrue(ticker.running);
+        assertEquals(PomodoroPhase.WORK, latest().phase());
+        assertTrue(latest().running());
+    }
+
+    @Test
+    void adjustDurationChangesTheLengthsReportedToThePresenter() {
+        PomodoroInteractor interactor = new PomodoroInteractor(new PomodoroSession(), ticker, presenter);
+
+        interactor.adjustDuration(PomodoroPhase.WORK, 5);
+        assertEquals(30 * 60, latest().workSeconds());
+        assertEquals(30 * 60, latest().remainingSeconds());
+        assertEquals(5 * 60, latest().breakSeconds());
+
+        interactor.adjustDuration(PomodoroPhase.BREAK, 5);
+        assertEquals(10 * 60, latest().breakSeconds());
+        assertEquals(30 * 60, latest().remainingSeconds());
+    }
+
+    @Test
+    void adjustDurationIsIgnoredWhileRunning() {
+        PomodoroInteractor interactor = new PomodoroInteractor(new PomodoroSession(), ticker, presenter);
+
+        interactor.start();
+        int countBefore = presented.size();
+        interactor.adjustDuration(PomodoroPhase.WORK, 5);
+
+        assertEquals(countBefore, presented.size());
+        assertEquals(25 * 60, latest().workSeconds());
+    }
+
+    @Test
+    void adjustDurationStopsAtTheLimits() {
+        PomodoroInteractor interactor = new PomodoroInteractor(new PomodoroSession(), ticker, presenter);
+
+        interactor.adjustDuration(PomodoroPhase.BREAK, -5);
+        assertTrue(presented.isEmpty()); // already at the 5-minute minimum, so nothing changes
+
+        for (int i = 0; i < 30; i++) {
+            interactor.adjustDuration(PomodoroPhase.BREAK, 5);
+        }
+        assertEquals(120 * 60, latest().breakSeconds());
     }
 }

@@ -10,9 +10,12 @@ public class PomodoroSession {
 
     public static final int DEFAULT_WORK_SECONDS = PomodoroMode.WORK.getDefaultDurationSeconds();
     public static final int DEFAULT_BREAK_SECONDS = PomodoroMode.BREAK.getDefaultDurationSeconds();
+    public static final int ADJUST_STEP_SECONDS = 5 * 60;
+    public static final int MIN_DURATION_SECONDS = 5 * 60;
+    public static final int MAX_DURATION_SECONDS = 120 * 60;
 
-    private final int workDurationSeconds;
-    private final int breakDurationSeconds;
+    private int workDurationSeconds;
+    private int breakDurationSeconds;
 
     private PomodoroMode mode;
     private int remainingSeconds;
@@ -64,6 +67,34 @@ public class PomodoroSession {
 
     public int durationFor(PomodoroMode targetMode) {
         return targetMode == PomodoroMode.BREAK ? breakDurationSeconds : workDurationSeconds;
+    }
+
+    /**
+     * Moves the work or break length by {@code deltaSeconds}, keeping it between 5 and 120 minutes.
+     * Does nothing while the timer is running, or while the current mode is partway through its countdown.
+     * idle at its full duration, the countdown shows the new length straight away.
+     *
+     * @return true if the length changed
+     */
+    public boolean adjustDuration(PomodoroMode targetMode, int deltaSeconds) {
+        if (targetMode == null || running || (targetMode == mode && !isAtFullDuration())) {
+            return false;
+        }
+        int old = durationFor(targetMode);
+        int updated = Math.max(MIN_DURATION_SECONDS, Math.min(MAX_DURATION_SECONDS, old + deltaSeconds));
+        if (updated == old) {
+            return false;
+        }
+        boolean showingFullTime = targetMode == mode && isAtFullDuration();
+        if (targetMode == PomodoroMode.BREAK) {
+            breakDurationSeconds = updated;
+        } else {
+            workDurationSeconds = updated;
+        }
+        if (showingFullTime) {
+            remainingSeconds = updated;
+        }
+        return true;
     }
 
     public boolean isAtFullDuration() {

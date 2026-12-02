@@ -13,6 +13,8 @@ public interface PomodoroInputBoundary {
 
     void switchMode(PomodoroSwitchModeInputData inputData);
 
+    void adjustDuration(PomodoroPhase phase, int deltaMinutes);
+
     void selectTask(PomodoroSelectTaskInputData inputData);
 
     void clearTaskIfDeleted(String taskId);

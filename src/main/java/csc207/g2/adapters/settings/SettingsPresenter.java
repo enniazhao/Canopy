@@ -19,6 +19,7 @@ public class SettingsPresenter implements LoginOutputBoundary {
                 data.canvasDomain(),
                 data.canvasToken(),
                 OverdueCutoffOption.fromLimit(data.overdueLimit()),
+                settingsViewModel.getState().effectiveTextSize(),
                 "Saved Canvas credentials.",
                 null));
     }

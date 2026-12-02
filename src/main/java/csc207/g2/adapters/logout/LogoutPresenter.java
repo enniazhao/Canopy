@@ -25,7 +25,9 @@ public class LogoutPresenter implements LogoutOutputBoundary {
         if (dashboardViewModel != null) {
             dashboardViewModel.setOverdueCutoff(OverdueCutoffOption.DEFAULT);
         }
-        settingsViewModel.update(new SettingsState("", "", OverdueCutoffOption.DEFAULT, "Logged out.", null));
+        // Text size is kept on logout, so the login screen stays readable.
+        settingsViewModel.update(new SettingsState("", "", OverdueCutoffOption.DEFAULT,
+                settingsViewModel.getState().effectiveTextSize(), "Logged out.", null));
         viewManagerModel.setState(LoginViewModel.VIEW_NAME);
         viewManagerModel.firePropertyChange();
     }

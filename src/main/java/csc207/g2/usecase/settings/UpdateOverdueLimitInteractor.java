@@ -3,7 +3,7 @@ package csc207.g2.usecase.settings;
 import csc207.g2.entities.Configuration;
 import lombok.RequiredArgsConstructor;
 
-/** Saves the user's chosen overdue-hiding threshold while keeping their Canvas credentials intact. */
+/** Saves the user's chosen overdue-hiding threshold while keeping their other settings intact. */
 @RequiredArgsConstructor
 public class UpdateOverdueLimitInteractor implements UpdateOverdueLimitInputBoundary {
 
@@ -17,11 +17,7 @@ public class UpdateOverdueLimitInteractor implements UpdateOverdueLimitInputBoun
                 : OverdueLimit.DEFAULT;
 
         Configuration existing = configDataAccess.loadConfig();
-        Configuration updated = new Configuration();
-        if (existing != null) {
-            updated.setCanvasDomain(existing.getCanvasDomain());
-            updated.setApiKey(existing.getApiKey());
-        }
+        Configuration updated = existing != null ? existing.copy() : new Configuration();
         updated.setOverdueCutoff(chosen.toEntity());
 
         if (!configDataAccess.saveConfig(updated)) {

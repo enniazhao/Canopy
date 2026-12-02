@@ -70,9 +70,24 @@ public class PomodoroInteractor implements PomodoroInputBoundary {
         if (inputData == null || inputData.phase() == null) {
             return;
         }
+        if (session.isRunning()) {
+            // Ignore accidental clicks mid-session, and re-present so the UI snaps back to the real mode.
+            present(null);
+            return;
+        }
         session.switchMode(inputData.phase().toEntity());
         ticker.stop();
         present(null);
+    }
+
+    @Override
+    public void adjustDuration(PomodoroPhase phase, int deltaMinutes) {
+        if (phase == null) {
+            return;
+        }
+        if (session.adjustDuration(phase.toEntity(), deltaMinutes * 60)) {
+            present(null);
+        }
     }
 
     @Override
@@ -132,6 +147,8 @@ public class PomodoroInteractor implements PomodoroInputBoundary {
                 PomodoroPhase.fromEntity(session.getMode()),
                 session.getRemainingSeconds(),
                 session.getTotalSecondsForCurrentMode(),
+                session.durationFor(PomodoroMode.WORK),
+                session.durationFor(PomodoroMode.BREAK),
                 session.isRunning(),
                 session.getCompletedWorkSessions(),
                 task != null ? task.taskId() : null,
