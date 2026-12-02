@@ -48,6 +48,7 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
     private static boolean matches(SearchableTask task, String needle) {
         String title = task.title() == null ? "" : task.title().toLowerCase(Locale.ROOT);
         String course = task.courseCode() == null ? "personal" : task.courseCode().toLowerCase(Locale.ROOT);
-        return title.contains(needle) || course.contains(needle);
+        String courseTitle = task.courseTitle() == null ? "" : task.courseTitle().toLowerCase(Locale.ROOT);
+        return title.contains(needle) || course.contains(needle) || courseTitle.contains(needle);
     }
 }
