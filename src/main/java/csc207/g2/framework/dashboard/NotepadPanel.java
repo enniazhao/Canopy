@@ -48,6 +48,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.swing.JLabel;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import javax.swing.AbstractAction;
+import javax.swing.KeyStroke;
+import javax.swing.text.DefaultEditorKit;
+import java.awt.event.KeyEvent;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
@@ -89,10 +96,19 @@ public class NotepadPanel extends JPanel {
     private boolean syncingToolbar;
     private AttributeSet lastFormat;
 
+    private static final int AUTOSAVE_DELAY_MS = 1500;
+    private static final String BULLET = "\u2022 ";
+    private final JButton bulletButton = new JButton("\u2022 List");
+    private final JLabel statusLabel = new JLabel(" ");
+    private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
+
     public NotepadPanel(JsonNotepadDataAccess storage) {
         super(new BorderLayout());
         this.storage = storage;
         this.notes = storage.load();
+        autosaveTimer.setRepeats(false);
+        statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        statusLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
         notes.forEach(listModel::addElement);
 
         Style base = bodyPane.getStyle(StyleContext.DEFAULT_STYLE);
@@ -135,6 +151,7 @@ public class NotepadPanel extends JPanel {
         JPanel header = new JPanel(new BorderLayout(0, 6));
         header.add(top, BorderLayout.NORTH);
         header.add(buildFormatBar(), BorderLayout.CENTER);
+        header.add(statusLabel, BorderLayout.SOUTH);
 
         bodyPane.setMargin(new java.awt.Insets(8, 8, 8, 8));
 
@@ -151,12 +168,14 @@ public class NotepadPanel extends JPanel {
             if (!loading && current != null) {
                 current.title = titleField.getText();
                 list.repaint();
+                markDirty();
             }
         });
         bodyPane.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
                 syncNote();
+                markDirty();
                 SwingUtilities.invokeLater(() -> refreshToolbar());
             }
 
@@ -170,6 +189,7 @@ public class NotepadPanel extends JPanel {
                             doc.getCharacterElement(Math.min(offset, doc.getLength() - 1)).getAttributes());
                 }
                 syncNote();
+                markDirty();
                 SwingUtilities.invokeLater(() -> {
                     restoreFormatAtLineStart();
                     refreshToolbar();
@@ -178,12 +198,23 @@ public class NotepadPanel extends JPanel {
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                // Attribute changes don't affect the text or the saved runs.
+                // Formatting changes (bold, highlight, alignment, spacing) don't change the text but are saved.
+                syncNote();
+                markDirty();
             }
         });
         bodyPane.addCaretListener(e -> {
             restoreFormatAtLineStart();
             refreshToolbar();
+        });
+
+        Action insertBreak = bodyPane.getActionMap().get(DefaultEditorKit.insertBreakAction);
+        bodyPane.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "bullet-enter");
+        bodyPane.getActionMap().put("bullet-enter", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                continueBullets(insertBreak, e);
+            }
         });
 
         if (listModel.isEmpty()) {
@@ -253,6 +284,10 @@ public class NotepadPanel extends JPanel {
             }
         });
 
+        bulletButton.setFocusable(false);
+        bulletButton.setToolTipText("Bullet list (current paragraph or selection)");
+        bulletButton.addActionListener(e -> toggleBullets());
+
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row1.setOpaque(false);
         row1.add(boldButton);
@@ -268,6 +303,7 @@ public class NotepadPanel extends JPanel {
             row2.add(b);
         }
         row2.add(spacingBox);
+        row2.add(bulletButton);
 
         JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
         bar.setOpaque(false);
@@ -339,6 +375,76 @@ public class NotepadPanel extends JPanel {
         doc.setParagraphAttributes(start, Math.max(end - start, 1), a, false);
         syncNote();
         bodyPane.requestFocusInWindow();
+    }
+
+    private static boolean lineHasBullet(StyledDocument doc, int lineStart) {
+        try {
+            return doc.getLength() - lineStart >= BULLET.length()
+                    && BULLET.equals(doc.getText(lineStart, BULLET.length()));
+        } catch (BadLocationException e) {
+            return false;
+        }
+    }
+
+    /** Adds a bullet to each selected paragraph, or removes them if every selected paragraph already has one. */
+    private void toggleBullets() {
+        StyledDocument doc = bodyPane.getStyledDocument();
+        Element root = doc.getDefaultRootElement();
+        int start = bodyPane.getSelectionStart();
+        int end = bodyPane.getSelectionEnd();
+        int first = root.getElementIndex(start);
+        int last = root.getElementIndex(end > start ? end - 1 : end);
+        boolean remove = true;
+        for (int i = first; i <= last; i++) {
+            if (!lineHasBullet(doc, root.getElement(i).getStartOffset())) {
+                remove = false;
+            }
+        }
+        try {
+            for (int i = last; i >= first; i--) { // bottom-up so earlier offsets stay valid
+                int lineStart = root.getElement(i).getStartOffset();
+                if (remove) {
+                    doc.remove(lineStart, BULLET.length());
+                } else if (!lineHasBullet(doc, lineStart)) {
+                    AttributeSet look = doc.getLength() > lineStart
+                            ? characterAttributesOnly(doc.getCharacterElement(lineStart).getAttributes())
+                            : characterAttributesOnly(bodyPane.getInputAttributes());
+                    doc.insertString(lineStart, BULLET, look);
+                }
+            }
+        } catch (BadLocationException e) {
+            throw new IllegalStateException(e);
+        }
+        bodyPane.requestFocusInWindow();
+    }
+
+    /** Enter on a bulleted line starts a new bullet; Enter on an empty bullet ends the list. */
+    private void continueBullets(Action insertBreak, ActionEvent e) {
+        StyledDocument doc = bodyPane.getStyledDocument();
+        Element root = doc.getDefaultRootElement();
+        int caret = bodyPane.getCaretPosition();
+        Element line = root.getElement(root.getElementIndex(caret));
+        int lineStart = line.getStartOffset();
+        boolean bulleted = bodyPane.getSelectionStart() == bodyPane.getSelectionEnd()
+                && caret >= lineStart + BULLET.length() && lineHasBullet(doc, lineStart);
+        if (!bulleted) {
+            insertBreak.actionPerformed(e);
+            return;
+        }
+        try {
+            boolean emptyBullet = line.getEndOffset() - 1 - lineStart == BULLET.length();
+            if (emptyBullet) {
+                doc.remove(lineStart, BULLET.length());
+                return;
+            }
+            AttributeSet look = characterAttributesOnly(doc.getCharacterElement(lineStart).getAttributes());
+            insertBreak.actionPerformed(e);
+            int pos = bodyPane.getCaretPosition();
+            doc.insertString(pos, BULLET, look);
+            bodyPane.setCaretPosition(pos + BULLET.length());
+        } catch (BadLocationException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     /** Shows the formatting at the caret (or the start of the selection) on the toolbar. */
@@ -456,6 +562,7 @@ public class NotepadPanel extends JPanel {
         sizeBox.setEnabled(enabled);
         highlightBox.setEnabled(enabled);
         spacingBox.setEnabled(enabled);
+        bulletButton.setEnabled(enabled);
         for (JToggleButton b : alignButtons) {
             b.setEnabled(enabled);
         }
@@ -499,6 +606,10 @@ public class NotepadPanel extends JPanel {
     }
 
     private void show(Note note) {
+        if (autosaveTimer.isRunning()) {
+            autosaveTimer.stop();
+            autosave();
+        }
         current = note;
         loading = true;
         try {
@@ -635,11 +746,36 @@ public class NotepadPanel extends JPanel {
         try {
             storage.save(notes);
             Toast.success(successMessage);
+            autosaveTimer.stop();
+            statusLabel.setText(savedText());
             return true;
         } catch (RuntimeException e) {
             Toast.error("Couldn't save the notepad: " + e.getMessage());
             return false;
         }
+    }
+
+    /** Called after every edit; saves once typing has paused. */
+    private void markDirty() {
+        if (loading || current == null) {
+            return;
+        }
+        statusLabel.setText("Unsaved changes\u2026");
+        autosaveTimer.restart();
+    }
+
+    private void autosave() {
+        try {
+            storage.save(notes);
+            statusLabel.setText(savedText());
+        } catch (RuntimeException e) {
+            statusLabel.setText("Couldn't save");
+            Toast.error("Couldn't autosave the notepad: " + e.getMessage());
+        }
+    }
+
+    private static String savedText() {
+        return "Saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm:ss a"));
     }
 
     private void exportPdf() {
@@ -671,7 +807,7 @@ public class NotepadPanel extends JPanel {
         }
     }
 
-    private void onChange(JTextComponent field, Runnable action) {
+    private static void onChange(JTextComponent field, Runnable action) {
         field.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -685,7 +821,7 @@ public class NotepadPanel extends JPanel {
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                syncNote();
+                // Plain text fields have no attribute changes.
             }
         });
     }
