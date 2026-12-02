@@ -47,6 +47,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import csc207.g2.adapters.dashboard.CourseGroup;
 
 /**
  * Center-left task list view with live search, sorting, completion checkboxes,
@@ -65,6 +68,11 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private final ScrollableStackPanel listContainer = new ScrollableStackPanel(12, 16, 16, 12);
 
     private String selectedTaskId;
+    private final JPanel courseRow = new JPanel(new BorderLayout());
+    private final JLabel courseLabel = new JLabel();
+    private String courseContext;
+    private java.util.function.Predicate<String> hiddenCourse = code -> false;
+    private BiConsumer<String, CourseGroup> onMoveCourse;
     private TaskFilter filter = TaskFilter.of(TaskFilter.Kind.TODO);
     private final DashboardViewModel viewModel;
     private final TaskListViewModel listViewModel;
@@ -93,8 +101,13 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         add(scroll, BorderLayout.CENTER);
 
         viewModel.addPropertyChangeListener(this);
-        listViewModel.addPropertyChangeListener(event -> render(listViewModel.getState()));
-        search();
+        listViewModel.addPropertyChangeListener(event -> {
+            if (SwingUtilities.isEventDispatchThread()) {
+                render(listViewModel.getState());
+            } else {
+                SwingUtilities.invokeLater(() -> render(listViewModel.getState()));
+            }
+        });        search();
     }
 
     @Override
@@ -124,6 +137,48 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     public void selectTask(String id) {
         selectedTaskId = id;
         search();
+    }
+
+    public void setCourseMover(BiConsumer<String, CourseGroup> mover) {
+        this.onMoveCourse = mover;
+    }
+
+    /** Courses whose tasks are hidden everywhere except when that course itself is selected. */
+    public void setHiddenCourse(java.util.function.Predicate<String> hiddenCourse) {
+        this.hiddenCourse = hiddenCourse;
+        search();
+    }
+
+    /** Shows the course row for a selected course; null hides it. */
+    public void setCourseContext(String code) {
+        this.courseContext = code;
+        courseLabel.setText(code);
+        courseRow.setVisible(code != null);
+        revalidate();
+        repaint();
+    }
+
+    private JPanel buildCourseRow() {
+        courseLabel.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+
+        JButton moveButton = new JButton("Move to...");
+        JPopupMenu menu = new JPopupMenu();
+        for (CourseGroup group : CourseGroup.values()) {
+            JMenuItem item = new JMenuItem(group.toString());
+            item.addActionListener(e -> {
+                if (onMoveCourse != null && courseContext != null) {
+                    onMoveCourse.accept(courseContext, group);
+                }
+            });
+            menu.add(item);
+        }
+        moveButton.addActionListener(e -> menu.show(moveButton, 0, moveButton.getHeight()));
+
+        courseRow.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 12));
+        courseRow.add(courseLabel, BorderLayout.WEST);
+        courseRow.add(moveButton, BorderLayout.EAST);
+        courseRow.setVisible(false);
+        return courseRow;
     }
 
     private JPanel buildToolbar() {
@@ -158,8 +213,12 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         bar.add(searchField, BorderLayout.CENTER);
         bar.add(controls, BorderLayout.EAST);
 
+        JPanel rows = new JPanel(new BorderLayout());
+        rows.add(bar, BorderLayout.NORTH);
+        rows.add(buildCourseRow(), BorderLayout.CENTER);
+
         JPanel header = new JPanel(new BorderLayout());
-        header.add(bar, BorderLayout.CENTER);
+        header.add(rows, BorderLayout.CENTER);
         header.add(new JSeparator(), BorderLayout.SOUTH);
         return header;
     }
@@ -167,14 +226,20 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private void render(TaskListState state) {
         listContainer.removeAll();
 
-        if (state.rows().isEmpty()) {
+        java.util.List<TaskRowData> rows = state.rows().stream()
+                .filter(t -> t.courseCode() == null
+                        || !hiddenCourse.test(t.courseCode())
+                        || (filter.kind() == TaskFilter.Kind.COURSE && t.courseCode().equals(filter.courseCode())))
+                .toList();
+
+        if (rows.isEmpty()) {
             listContainer.add(buildEmptyState(state.query()));
         } else {
-            for (int i = 0; i < state.rows().size(); i++) {
+            for (int i = 0; i < rows.size(); i++) {
                 if (i > 0) {
                     listContainer.add(Box.createVerticalStrut(6));
                 }
-                listContainer.add(buildTaskRow(state.rows().get(i)));
+                listContainer.add(buildTaskRow(rows.get(i)));
             }
         }
 
