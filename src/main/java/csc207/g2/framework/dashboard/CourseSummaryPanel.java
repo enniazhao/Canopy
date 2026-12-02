@@ -30,6 +30,8 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.util.List;
 import java.util.function.Consumer;
+import csc207.g2.adapters.dashboard.CourseGroup;
+import java.util.function.Function;
 
 /**
  * Displays per-course completion progress and assignment group weight breakdowns.
@@ -40,6 +42,8 @@ public class CourseSummaryPanel extends JPanel {
 
     private final Consumer<String> onViewCourseTasks;
     private final ScrollableStackPanel cardsContainer = new ScrollableStackPanel(4, 24, 24, 24);
+    private Function<String, CourseGroup> groupOf = code -> CourseGroup.ACTIVE;
+    private List<CourseCardData> latestCards = List.of();
 
     public CourseSummaryPanel(DashboardViewModel viewModel, Consumer<String> onViewCourseTasks) {
         super(new BorderLayout());
@@ -65,7 +69,20 @@ public class CourseSummaryPanel extends JPanel {
         setCourses(List.of());
     }
 
-    private void setCourses(List<CourseCardData> courses) {
+    /** Courses whose summary cards are left out (archived courses). */
+    /** Where each course sits: Archived courses are left out, and Miscellaneous ones are listed last. */
+    public void setGroupLookup(Function<String, CourseGroup> groupOf) {
+        this.groupOf = groupOf;
+        setCourses(latestCards);
+    }
+
+    private void setCourses(List<CourseCardData> allCourses) {
+        latestCards = allCourses == null ? List.of() : allCourses;
+        List<CourseCardData> courses = latestCards.stream()
+                .filter(c -> groupOf.apply(c.code()) != CourseGroup.ARCHIVED)
+                .sorted(java.util.Comparator.comparingInt(
+                        (CourseCardData c) -> groupOf.apply(c.code()) == CourseGroup.MISC ? 1 : 0))
+                .toList();
         cardsContainer.removeAll();
 
         if (courses == null || courses.isEmpty()) {
