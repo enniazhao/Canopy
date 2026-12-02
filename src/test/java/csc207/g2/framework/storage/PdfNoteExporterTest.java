@@ -85,4 +85,22 @@ class PdfNoteExporterTest {
 
         assertTrue(Files.size(file) > 100);
     }
+
+    @Test
+    void exportsATableBetweenParagraphsAndPadsShortRows(@TempDir Path dir) throws Exception {
+        Run before = new Run();
+        before.text = "Marks:\n";
+        Run table = new Run();
+        table.text = " ";
+        table.table = List.of(List.of("Lab", "Mark"), List.of("1", "9"), List.of("2"));
+        Run after = new Run();
+        after.text = "\nDone";
+        Note note = new Note();
+        note.runs = List.of(before, table, after);
+        Path file = dir.resolve("table.pdf");
+
+        new PdfNoteExporter().export(note, file);
+
+        assertTrue(Files.size(file) > 100);
+    }
 }

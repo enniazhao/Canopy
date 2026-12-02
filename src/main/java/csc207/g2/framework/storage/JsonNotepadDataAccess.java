@@ -42,6 +42,7 @@ public class JsonNotepadDataAccess {
         public String highlight = "";
         public String align = "LEFT";
         public float lineSpacing;
+        public List<List<String>> table;
     }
 
     static class Data {
@@ -98,4 +99,6 @@ public class JsonNotepadDataAccess {
             throw new UncheckedIOException("Could not write " + file, e);
         }
     }
+
+
 }

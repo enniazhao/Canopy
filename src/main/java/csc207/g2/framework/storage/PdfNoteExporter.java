@@ -18,6 +18,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.PdfPTable;
+import java.util.List;
 
 /** Writes one notepad page, with its formatting, alignment and line spacing, to a PDF file. */
 public class PdfNoteExporter {
@@ -36,6 +39,18 @@ public class PdfNoteExporter {
             boolean startOfParagraph = true;
             if (note.runs != null && !note.runs.isEmpty()) {
                 for (Run run : note.runs) {
+                    if (run.table != null) {
+                        if (!paragraph.isEmpty()) {
+                            document.add(paragraph);
+                        }
+                        PdfPTable table = tableOf(run.table);
+                        if (table != null) {
+                            document.add(table);
+                        }
+                        paragraph = newParagraph(run.lineSpacing, run.align);
+                        startOfParagraph = true;
+                        continue;
+                    }
                     if (run.text == null || run.text.isEmpty()) {
                         continue;
                     }
@@ -132,5 +147,25 @@ public class PdfNoteExporter {
             return new Color(255, 190, 215);
         }
         return null;
+    }
+
+    /** Rows of cell text become a full-width PDF table; short rows are padded with empty cells. */
+    private static PdfPTable tableOf(List<List<String>> rows) {
+        int columns = rows.stream().mapToInt(List::size).max().orElse(0);
+        if (columns == 0) {
+            return null;
+        }
+        PdfPTable table = new PdfPTable(columns);
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(6f);
+        table.setSpacingAfter(6f);
+        Font font = FontFactory.getFont(FontFactory.HELVETICA, 12);
+        for (List<String> row : rows) {
+            for (int c = 0; c < columns; c++) {
+                String text = c < row.size() && row.get(c) != null ? row.get(c) : "";
+                table.addCell(new Phrase(text, font));
+            }
+        }
+        return table;
     }
 }

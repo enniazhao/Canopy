@@ -55,6 +55,14 @@ import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
 import javax.swing.text.DefaultEditorKit;
 import java.awt.event.KeyEvent;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JSpinner;
+import javax.swing.JTable;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.UIManager;
+import javax.swing.table.DefaultTableModel;
+import java.awt.Component;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
@@ -91,6 +99,7 @@ public class NotepadPanel extends JPanel {
     private final JComboBox<Integer> sizeBox = new JComboBox<>(SIZES);
     private final JComboBox<String> highlightBox = new JComboBox<>(HIGHLIGHT_LABELS);
     private final JComboBox<String> spacingBox = new JComboBox<>(SPACING_LABELS);
+    private final JButton tableButton = new JButton("Table");
     private Note current;
     private boolean loading;
     private boolean syncingToolbar;
@@ -158,7 +167,10 @@ public class NotepadPanel extends JPanel {
         JPanel right = new JPanel(new BorderLayout(0, 8));
         right.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         right.add(header, BorderLayout.NORTH);
-        right.add(new JScrollPane(bodyPane), BorderLayout.CENTER);
+        JScrollPane bodyScroll = new JScrollPane(bodyPane);
+        Color edge = UIManager.getColor("Component.borderColor");
+        bodyScroll.setBorder(BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY));
+        right.add(bodyScroll, BorderLayout.CENTER);
 
         add(left, BorderLayout.WEST);
         add(right, BorderLayout.CENTER);
@@ -176,7 +188,10 @@ public class NotepadPanel extends JPanel {
             public void insertUpdate(DocumentEvent e) {
                 syncNote();
                 markDirty();
-                SwingUtilities.invokeLater(() -> refreshToolbar());
+                SwingUtilities.invokeLater(() -> {
+                    carryFormatIntoTypedText(e.getOffset(), e.getLength());
+                    refreshToolbar();
+                });
             }
 
             @Override
@@ -288,6 +303,10 @@ public class NotepadPanel extends JPanel {
         bulletButton.setToolTipText("Bullet list (current paragraph or selection)");
         bulletButton.addActionListener(e -> toggleBullets());
 
+        tableButton.setFocusable(false);
+        tableButton.setToolTipText("Insert a table at the caret");
+        tableButton.addActionListener(e -> insertTable());
+
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row1.setOpaque(false);
         row1.add(boldButton);
@@ -304,6 +323,7 @@ public class NotepadPanel extends JPanel {
         }
         row2.add(spacingBox);
         row2.add(bulletButton);
+        row2.add(tableButton);
 
         JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
         bar.setOpaque(false);
@@ -313,11 +333,23 @@ public class NotepadPanel extends JPanel {
     }
 
     private void apply(Action action) {
+        if (editingTableCell()) {
+            return;
+        }
         action.actionPerformed(new ActionEvent(bodyPane, ActionEvent.ACTION_PERFORMED, null));
         bodyPane.requestFocusInWindow();
     }
 
+    /** True while the user is typing inside a table cell, where character formatting doesn't apply. */
+    private boolean editingTableCell() {
+        Component focus = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        return focus != null && SwingUtilities.getAncestorOfClass(TableBlock.class, focus) != null;
+    }
+
     private void applyHighlight(int index) {
+        if (editingTableCell()) {
+            return;
+        }
         StyledDocument doc = bodyPane.getStyledDocument();
         int start = bodyPane.getSelectionStart();
         int end = bodyPane.getSelectionEnd();
@@ -355,6 +387,9 @@ public class NotepadPanel extends JPanel {
     }
 
     private void applyAlignment(int index) {
+        if (editingTableCell()) {
+            return;
+        }
         SimpleAttributeSet a = new SimpleAttributeSet();
         StyleConstants.setAlignment(a, ALIGN_VALUES[index]);
         int start = bodyPane.getSelectionStart();
@@ -364,9 +399,11 @@ public class NotepadPanel extends JPanel {
         bodyPane.requestFocusInWindow();
     }
 
-    /** Line spacing applies to the whole page and is saved with it. */
     /** Line spacing applies to the paragraph at the caret, or to every paragraph in the selection. */
     private void applySpacing(float spacing) {
+        if (editingTableCell()) {
+            return;
+        }
         StyledDocument doc = bodyPane.getStyledDocument();
         SimpleAttributeSet a = new SimpleAttributeSet();
         StyleConstants.setLineSpacing(a, spacing);
@@ -388,6 +425,9 @@ public class NotepadPanel extends JPanel {
 
     /** Adds a bullet to each selected paragraph, or removes them if every selected paragraph already has one. */
     private void toggleBullets() {
+        if (editingTableCell()) {
+            return;
+        }
         StyledDocument doc = bodyPane.getStyledDocument();
         Element root = doc.getDefaultRootElement();
         int start = bodyPane.getSelectionStart();
@@ -452,7 +492,7 @@ public class NotepadPanel extends JPanel {
         int caretPos = bodyPane.getCaretPosition();
         StyledDocument styled = bodyPane.getStyledDocument();
         if (!loading && bodyPane.getSelectionStart() == bodyPane.getSelectionEnd() && caretPos > 0
-                && caretPos <= styled.getLength()) {
+                && caretPos <= styled.getLength() && !caretAfterNewline(styled, caretPos)) {
             lastFormat = new SimpleAttributeSet(styled.getCharacterElement(caretPos - 1).getAttributes());
         }
 
@@ -504,6 +544,35 @@ public class NotepadPanel extends JPanel {
             MutableAttributeSet input = bodyPane.getInputAttributes();
             input.removeAttributes(new SimpleAttributeSet(input));
             input.addAttributes(characterAttributesOnly(source));
+        }
+    }
+
+    /**
+     * Typing at the start of a line, right after deleting back to it, comes out plain because Swing forgot the
+     * formatting. If the new text has none and we remember what was there, give it that formatting.
+     */
+    private void carryFormatIntoTypedText(int offset, int length) {
+        if (loading || current == null || lastFormat == null || length != 1) {
+            return;
+        }
+        StyledDocument doc = bodyPane.getStyledDocument();
+        if (offset < 0 || offset >= doc.getLength()) {
+            return;
+        }
+        boolean atLineStart = offset == 0 || caretAfterNewline(doc, offset);
+        if (!atLineStart) {
+            return;
+        }
+        AttributeSet typed = doc.getCharacterElement(offset).getAttributes();
+        boolean looksPlain = !StyleConstants.isBold(typed) && !StyleConstants.isItalic(typed)
+                && !StyleConstants.isUnderline(typed) && !typed.isDefined(StyleConstants.Background);
+        boolean hadFormat = StyleConstants.isBold(lastFormat) || StyleConstants.isItalic(lastFormat)
+                || StyleConstants.isUnderline(lastFormat) || lastFormat.isDefined(StyleConstants.Background);
+        if (looksPlain && hadFormat) {
+            doc.setCharacterAttributes(offset, 1, characterAttributesOnly(lastFormat), false);
+            // Keep going in the same style for the rest of the line.
+            MutableAttributeSet input = bodyPane.getInputAttributes();
+            input.addAttributes(characterAttributesOnly(lastFormat));
         }
     }
 
@@ -563,6 +632,7 @@ public class NotepadPanel extends JPanel {
         highlightBox.setEnabled(enabled);
         spacingBox.setEnabled(enabled);
         bulletButton.setEnabled(enabled);
+        tableButton.setEnabled(enabled);
         for (JToggleButton b : alignButtons) {
             b.setEnabled(enabled);
         }
@@ -623,6 +693,7 @@ public class NotepadPanel extends JPanel {
         deleteButton.setEnabled(note != null);
         setFormatEnabled(note != null);
         refreshToolbar();
+
     }
 
     private void loadInto(Note note) {
@@ -634,7 +705,16 @@ public class NotepadPanel extends JPanel {
                     int pos = 0;
                     for (Run run : note.runs) {
                         String text = run.text == null ? "" : run.text;
-                        doc.insertString(doc.getLength(), text, attributesOf(run));
+                        AttributeSet look;
+                        if (run.table != null) {
+                            SimpleAttributeSet component = new SimpleAttributeSet();
+                            StyleConstants.setComponent(component, new TableBlock(run.table));
+                            look = component;
+                            text = " ";
+                        } else {
+                            look = attributesOf(run);
+                        }
+                        doc.insertString(doc.getLength(), text, look);
                         SimpleAttributeSet paragraph = new SimpleAttributeSet();
                         StyleConstants.setAlignment(paragraph, ALIGN_VALUES[alignNameIndex(run.align)]);
                         StyleConstants.setLineSpacing(paragraph, run.lineSpacing);
@@ -704,6 +784,10 @@ public class NotepadPanel extends JPanel {
                 AttributeSet a = element.getAttributes();
                 Run run = new Run();
                 run.text = doc.getText(pos, end - pos);
+                Component embedded = StyleConstants.getComponent(a);
+                if (embedded instanceof TableBlock block) {
+                    run.table = block.rows();
+                }
                 run.bold = StyleConstants.isBold(a);
                 run.italic = StyleConstants.isItalic(a);
                 run.underline = StyleConstants.isUnderline(a);
@@ -804,6 +888,211 @@ public class NotepadPanel extends JPanel {
             Toast.success("Exported " + file.getFileName());
         } catch (RuntimeException e) {
             Toast.error("Couldn't export the PDF: " + e.getMessage());
+        }
+    }
+
+    // ---- tables ----
+
+    private void insertTable() {
+        JSpinner rows = new JSpinner(new SpinnerNumberModel(3, 1, 30, 1));
+        JSpinner columns = new JSpinner(new SpinnerNumberModel(3, 1, 8, 1));
+        JPanel form = new JPanel(new GridLayout(2, 2, 6, 6));
+        form.add(new JLabel("Rows"));
+        form.add(rows);
+        form.add(new JLabel("Columns"));
+        form.add(columns);
+        if (JOptionPane.showConfirmDialog(this, form, "Insert table",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        List<List<String>> data = new ArrayList<>();
+        for (int r = 0; r < (Integer) rows.getValue(); r++) {
+            List<String> row = new ArrayList<>();
+            for (int c = 0; c < (Integer) columns.getValue(); c++) {
+                row.add("");
+            }
+            data.add(row);
+        }
+
+        StyledDocument doc = bodyPane.getStyledDocument();
+        int caret = bodyPane.getSelectionStart();
+        SimpleAttributeSet component = new SimpleAttributeSet();
+        StyleConstants.setComponent(component, new TableBlock(data));
+        try {
+            // The table sits on its own line, with a fresh line below it to keep typing.
+            if (caret > 0 && !caretAfterNewline(doc, caret)) {
+                doc.insertString(caret, "\n", new SimpleAttributeSet());
+                caret++;
+            }
+            doc.insertString(caret, " ", component);
+            doc.insertString(caret + 1, "\n", new SimpleAttributeSet());
+            bodyPane.setCaretPosition(caret + 2);
+        } catch (BadLocationException e) {
+            throw new IllegalStateException(e);
+        }
+        bodyPane.requestFocusInWindow();
+    }
+
+    private int offsetOf(TableBlock block) {
+        StyledDocument doc = bodyPane.getStyledDocument();
+        for (int pos = 0; pos < doc.getLength(); pos++) {
+            if (StyleConstants.getComponent(doc.getCharacterElement(pos).getAttributes()) == block) {
+                return pos;
+            }
+        }
+        return -1;
+    }
+
+    /** Makes the text pane re-measure a table after its rows or columns changed. */
+    private void relayout(TableBlock block) {
+        SwingUtilities.invokeLater(() -> {
+            int offset = offsetOf(block);
+            if (offset >= 0) {
+                bodyPane.getStyledDocument().setCharacterAttributes(offset, 1, new SimpleAttributeSet(), false);
+            }
+            bodyPane.revalidate();
+            bodyPane.repaint();
+        });
+    }
+
+    private void deleteTable(TableBlock block) {
+        int offset = offsetOf(block);
+        if (offset >= 0) {
+            try {
+                bodyPane.getStyledDocument().remove(offset, 1);
+            } catch (BadLocationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /** An editable grid that lives inside the text. Right-click it to add or remove rows and columns. */
+    private final class TableBlock extends JPanel {
+        private static final int COLUMN_WIDTH = 110;
+        private final DefaultTableModel model;
+        private final JTable table;
+
+        TableBlock(List<List<String>> data) {
+            super(new BorderLayout());
+            int columns = Math.max(1, data.stream().mapToInt(List::size).max().orElse(1));
+            model = new DefaultTableModel(0, columns);
+            for (List<String> row : data) {
+                Object[] cells = new Object[columns];
+                for (int c = 0; c < columns; c++) {
+                    cells[c] = c < row.size() && row.get(c) != null ? row.get(c) : "";
+                }
+                model.addRow(cells);
+            }
+            if (model.getRowCount() == 0) {
+                Object[] blank = new Object[columns];
+                java.util.Arrays.fill(blank, "");
+                model.addRow(blank);
+            }
+
+            table = new JTable(model);
+            table.setShowGrid(true);
+            table.setShowHorizontalLines(true);
+            table.setShowVerticalLines(true);
+            table.setIntercellSpacing(new java.awt.Dimension(1, 1));
+
+            table.setRowSelectionAllowed(false);
+            table.setColumnSelectionAllowed(false);
+// Draw every cell as unselected and unfocused, so no selection or focus colour (grey or black) can appear.
+            table.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
+                @Override
+                public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
+                                                               boolean hasFocus, int row, int column) {
+                    Component cell = super.getTableCellRendererComponent(t, value, false, false, row, column);
+                    cell.setBackground(t.getBackground());
+                    cell.setForeground(t.getForeground());
+                    return cell;
+                }
+            });
+
+
+            table.setFillsViewportHeight(true);
+
+            table.setRowHeight(26);
+            table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+            table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+            Color border = UIManager.getColor("Component.borderColor");
+            table.setGridColor(border != null ? border : Color.GRAY);
+            sizeColumns();
+            setBorder(BorderFactory.createLineBorder(border != null ? border : Color.GRAY));
+            add(table, BorderLayout.CENTER);
+
+            model.addTableModelListener(e -> {
+                syncNote();
+                markDirty();
+            });
+
+            JPopupMenu menu = new JPopupMenu();
+            addItem(menu, "Add row", () -> {
+                Object[] blank = new Object[model.getColumnCount()];
+                java.util.Arrays.fill(blank, "");
+                model.addRow(blank);
+                relayout(this);
+            });
+            addItem(menu, "Add column", () -> {
+                model.addColumn("");
+                for (int r = 0; r < model.getRowCount(); r++) {
+                    model.setValueAt("", r, model.getColumnCount() - 1);
+                }
+                sizeColumns();
+                relayout(this);
+            });
+            addItem(menu, "Remove last row", () -> {
+                if (model.getRowCount() > 1) {
+                    model.removeRow(model.getRowCount() - 1);
+                    relayout(this);
+                }
+            });
+            addItem(menu, "Remove last column", () -> {
+                if (model.getColumnCount() > 1) {
+                    model.setColumnCount(model.getColumnCount() - 1);
+                    sizeColumns();
+                    relayout(this);
+                }
+            });
+            menu.addSeparator();
+            addItem(menu, "Delete table", () -> deleteTable(this));
+            table.setComponentPopupMenu(menu);
+
+            addHierarchyListener(e -> {
+                if (isShowing()) {
+                    table.setSelectionBackground(table.getBackground());
+                    table.setSelectionForeground(table.getForeground());
+                    SwingUtilities.invokeLater(() -> {
+                        table.revalidate();
+                        table.repaint();
+                    });
+                }
+            });
+        }
+
+        private void addItem(JPopupMenu menu, String label, Runnable action) {
+            JMenuItem item = new JMenuItem(label);
+            item.addActionListener(e -> action.run());
+            menu.add(item);
+        }
+
+        private void sizeColumns() {
+            for (int c = 0; c < table.getColumnModel().getColumnCount(); c++) {
+                table.getColumnModel().getColumn(c).setPreferredWidth(COLUMN_WIDTH);
+            }
+        }
+
+        List<List<String>> rows() {
+            List<List<String>> result = new ArrayList<>();
+            for (int r = 0; r < model.getRowCount(); r++) {
+                List<String> row = new ArrayList<>();
+                for (int c = 0; c < model.getColumnCount(); c++) {
+                    Object value = model.getValueAt(r, c);
+                    row.add(value == null ? "" : value.toString());
+                }
+                result.add(row);
+            }
+            return result;
         }
     }
 

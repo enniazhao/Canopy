@@ -66,4 +66,20 @@ class JsonNotepadDataAccessTest {
         assertEquals("CENTER", loaded.runs.get(0).align);
         assertEquals(0.5f, loaded.runs.get(0).lineSpacing, 0.0001f);
     }
+
+    @Test
+    void savesAndReloadsATable(@TempDir Path dir) {
+        JsonNotepadDataAccess storage = new JsonNotepadDataAccess(dir.resolve("notepad.json"));
+        Note note = new Note();
+        Run table = new Run();
+        table.text = " ";
+        table.table = List.of(List.of("Name", "Mark"), List.of("Lab 1", "9/10"));
+        note.runs = List.of(table);
+
+        storage.save(List.of(note));
+        Run loaded = storage.load().get(0).runs.get(0);
+
+        assertEquals(2, loaded.table.size());
+        assertEquals("9/10", loaded.table.get(1).get(1));
+    }
 }
