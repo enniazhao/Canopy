@@ -2,14 +2,17 @@ package csc207.g2.framework.tasks;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.tasks.TaskRowData;
+import csc207.g2.framework.components.Card;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -18,6 +21,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -43,6 +47,9 @@ public class WeeklyCalendarPanel extends JPanel {
     private final Supplier<List<TaskRowData>> taskRows;
     private final Consumer<TaskRowData> onSelectTask;
     private final JLabel weekRange = new JLabel();
+    private final JLabel progressText = new JLabel();
+    private final JProgressBar progressBar = new JProgressBar();
+    private final JPanel progressPanel = buildProgressPanel();
     private final JPanel days = new JPanel(new GridLayout(1, DAYS_PER_WEEK, 6, 0));
     private final Map<String, JToggleButton> chips = new HashMap<>();
 
@@ -80,13 +87,12 @@ public class WeeklyCalendarPanel extends JPanel {
     /** Refreshes the currently displayed week with the latest dashboard tasks. */
     public void refresh() {
         LocalDate today = LocalDate.now(clock);
+        List<TaskRowData> tasks = taskRows.get();
+        updateProgress(tasks, mondayOf(today));
+
         LocalDate nextWeek = weekStart.plusWeeks(1);
-        Map<LocalDate, List<TaskRowData>> tasksByDay = taskRows.get().stream()
-                .filter(task -> task.dueAt() != null && !task.completed() && !task.submitted())
-                .filter(task -> {
-                    LocalDate dueDay = task.dueAt().toLocalDate();
-                    return !dueDay.isBefore(weekStart) && dueDay.isBefore(nextWeek);
-                })
+        Map<LocalDate, List<TaskRowData>> tasksByDay = tasks.stream()
+                .filter(task -> !task.isDone() && isDueInWeek(task, weekStart, nextWeek))
                 .sorted(Comparator.comparing(TaskRowData::dueAt))
                 .collect(Collectors.groupingBy(task -> task.dueAt().toLocalDate()));
 
@@ -101,6 +107,54 @@ public class WeeklyCalendarPanel extends JPanel {
         selectTask(selectedTaskId);
         days.revalidate();
         days.repaint();
+    }
+
+    /** The dashboard places this card above the shared detail pane. */
+    public JComponent progressComponent() {
+        return progressPanel;
+    }
+
+    private JPanel buildProgressPanel() {
+        JLabel heading = new JLabel("This week's progress");
+        heading.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+        progressText.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
+        progressBar.getAccessibleContext().setAccessibleName(heading.getText());
+
+        JPanel summary = new JPanel(new BorderLayout(0, 4));
+        summary.setOpaque(false);
+        summary.add(heading, BorderLayout.NORTH);
+        summary.add(progressText, BorderLayout.SOUTH);
+
+        Card card = new Card(new BorderLayout(0, 8), new Insets(10, 12, 10, 12));
+        card.add(summary, BorderLayout.NORTH);
+        card.add(progressBar, BorderLayout.CENTER);
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 0, 16));
+        panel.add(card, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void updateProgress(List<TaskRowData> tasks, LocalDate currentMonday) {
+        LocalDate nextMonday = currentMonday.plusWeeks(1);
+        List<TaskRowData> dueThisWeek = tasks.stream()
+                .filter(task -> isDueInWeek(task, currentMonday, nextMonday))
+                .toList();
+        int total = dueThisWeek.size();
+        int done = (int) dueThisWeek.stream().filter(TaskRowData::isDone).count();
+        String text = total == 0 ? "No tasks due this week" : done + " of " + total + " tasks done";
+        progressText.setText(text);
+        progressBar.setMaximum(Math.max(1, total));
+        progressBar.setValue(done);
+        progressBar.setVisible(total > 0);
+    }
+
+    private static boolean isDueInWeek(TaskRowData task, LocalDate monday, LocalDate nextMonday) {
+        if (task.dueAt() == null) {
+            return false;
+        }
+        LocalDate dueDate = task.dueAt().toLocalDate();
+        return !dueDate.isBefore(monday) && dueDate.isBefore(nextMonday);
     }
 
     /** Keeps the selection in sync with the task detail pane. */
