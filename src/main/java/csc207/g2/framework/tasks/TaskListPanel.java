@@ -168,6 +168,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     public void setCourseContext(String code) {
         this.courseContext = code;
         courseLabel.setText(code);
+        courseLabel.setToolTipText(code);
         courseRow.setVisible(code != null);
         summaryButton.setVisible(summaryAvailable && code != null
                 && !csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(code));
@@ -191,7 +192,6 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         }
         moveButton.addActionListener(e -> menu.show(moveButton, 0, moveButton.getHeight()));
 
-        courseRow.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 12));
         summaryButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         summaryButton.addActionListener(e -> {
             if (onOpenSummary != null && courseContext != null) {
@@ -199,13 +199,16 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
             }
         });
 
-        JPanel nameStack = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        nameStack.setOpaque(false);
-        nameStack.add(courseLabel);
-        nameStack.add(summaryButton);
+        // Both buttons sit together on the right. The name gets the space that's left and is trimmed with "…".
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        buttons.setOpaque(false);
+        buttons.add(summaryButton);
+        buttons.add(moveButton);
 
-        courseRow.add(nameStack, BorderLayout.WEST);
-        courseRow.add(moveButton, BorderLayout.EAST);
+        courseLabel.setMinimumSize(new java.awt.Dimension(0, 0));
+        courseRow.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 12));
+        courseRow.add(courseLabel, BorderLayout.CENTER);
+        courseRow.add(buttons, BorderLayout.EAST);
         courseRow.setVisible(false);
         return courseRow;
     }
