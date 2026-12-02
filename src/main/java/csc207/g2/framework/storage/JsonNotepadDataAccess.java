@@ -22,11 +22,21 @@ public class JsonNotepadDataAccess {
         public String id = UUID.randomUUID().toString();
         public String title = "Untitled";
         public String body = "";
+        public List<Run> runs;
 
         @Override
         public String toString() {
             return title == null || title.isBlank() ? "Untitled" : title;
         }
+    }
+
+    /** One stretch of text with the same formatting. */
+    public static class Run {
+        public String text = "";
+        public boolean bold;
+        public boolean italic;
+        public boolean underline;
+        public int size = 14;
     }
 
     static class Data {
