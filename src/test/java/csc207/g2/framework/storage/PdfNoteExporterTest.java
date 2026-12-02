@@ -1,5 +1,7 @@
 package csc207.g2.framework.storage;
 
+import com.lowagie.text.Element;
+import com.lowagie.text.FontFactory;
 import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
 import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PdfNoteExporterTest {
@@ -47,5 +52,37 @@ class PdfNoteExporterTest {
 
         assertTrue(Files.size(plainFile) > 0);
         assertTrue(Files.size(emptyFile) > 0);
+    }
+
+    @Test
+    void mapsFontsHighlightsAndAlignmentsToPdfValues() {
+        assertEquals(FontFactory.COURIER, PdfNoteExporter.pdfFamily("Monospaced"));
+        assertEquals(FontFactory.TIMES_ROMAN, PdfNoteExporter.pdfFamily("Serif"));
+        assertEquals(FontFactory.HELVETICA, PdfNoteExporter.pdfFamily("SansSerif"));
+        assertEquals(FontFactory.HELVETICA, PdfNoteExporter.pdfFamily("Segoe UI"));
+        assertEquals(Element.ALIGN_CENTER, PdfNoteExporter.alignmentOf("CENTER"));
+        assertEquals(Element.ALIGN_RIGHT, PdfNoteExporter.alignmentOf("RIGHT"));
+        assertEquals(Element.ALIGN_LEFT, PdfNoteExporter.alignmentOf(null));
+        assertNotNull(PdfNoteExporter.highlightOf("PINK"));
+        assertNull(PdfNoteExporter.highlightOf(""));
+    }
+
+    @Test
+    void exportsParagraphsWithTheirOwnAlignmentHighlightAndSpacing(@TempDir Path dir) throws Exception {
+        Run first = new Run();
+        first.text = "Left line\n";
+        Run second = new Run();
+        second.text = "Right line highlighted";
+        second.align = "RIGHT";
+        second.highlight = "YELLOW";
+        second.family = "Serif";
+        second.lineSpacing = 1.0f;
+        Note note = new Note();
+        note.runs = List.of(first, second);
+        Path file = dir.resolve("formatted.pdf");
+
+        new PdfNoteExporter().export(note, file);
+
+        assertTrue(Files.size(file) > 100);
     }
 }

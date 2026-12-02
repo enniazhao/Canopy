@@ -45,4 +45,25 @@ class JsonNotepadDataAccessTest {
         assertEquals("hi", loaded.get(0).body);
         assertNull(loaded.get(0).runs);
     }
+
+    @Test
+    void savesAndReloadsFontHighlightAlignmentAndSpacing(@TempDir Path dir) {
+        JsonNotepadDataAccess storage = new JsonNotepadDataAccess(dir.resolve("notepad.json"));
+        Note note = new Note();
+        Run run = new Run();
+        run.text = "Centered";
+        run.family = "Monospaced";
+        run.highlight = "YELLOW";
+        run.align = "CENTER";
+        note.runs = List.of(run);
+        run.lineSpacing = 0.5f;
+
+        storage.save(List.of(note));
+        Note loaded = storage.load().get(0);
+
+        assertEquals("Monospaced", loaded.runs.get(0).family);
+        assertEquals("YELLOW", loaded.runs.get(0).highlight);
+        assertEquals("CENTER", loaded.runs.get(0).align);
+        assertEquals(0.5f, loaded.runs.get(0).lineSpacing, 0.0001f);
+    }
 }

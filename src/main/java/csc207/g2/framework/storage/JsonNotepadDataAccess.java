@@ -23,6 +23,7 @@ public class JsonNotepadDataAccess {
         public String title = "Untitled";
         public String body = "";
         public List<Run> runs;
+        public float lineSpacing;
 
         @Override
         public String toString() {
@@ -37,6 +38,10 @@ public class JsonNotepadDataAccess {
         public boolean italic;
         public boolean underline;
         public int size = 14;
+        public String family = "SansSerif";
+        public String highlight = "";
+        public String align = "LEFT";
+        public float lineSpacing;
     }
 
     static class Data {

@@ -9,6 +9,7 @@ import csc207.g2.framework.storage.PdfNoteExporter;
 
 import javax.swing.Action;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -21,6 +22,7 @@ import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import javax.swing.JToggleButton;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -36,6 +38,7 @@ import javax.swing.text.StyleContext;
 import javax.swing.text.StyledDocument;
 import javax.swing.text.StyledEditorKit;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -43,16 +46,27 @@ import java.awt.event.ActionEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * Notepad: a list of pages on the left, the selected page on the right with a small formatting bar.
+ * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
  * Save writes every page to disk; Export PDF writes the open page to a PDF.
  */
 public class NotepadPanel extends JPanel {
 
     private static final int DEFAULT_SIZE = 14;
     private static final Integer[] SIZES = {10, 12, 14, 16, 18, 20, 24, 28, 32};
+    private static final String[] FAMILIES = {"SansSerif", "Serif", "Monospaced"};
+    private static final String[] SPACING_LABELS = {"Single", "1.15", "1.5", "Double"};
+    private static final float[] SPACING_VALUES = {0f, 0.15f, 0.5f, 1.0f};
+    private static final String[] HIGHLIGHT_LABELS = {"No highlight", "Yellow", "Green", "Pink"};
+    private static final String[] HIGHLIGHT_NAMES = {"", "YELLOW", "GREEN", "PINK"};
+    private static final Color[] HIGHLIGHT_COLORS = {
+            null, new Color(255, 245, 120), new Color(170, 235, 170), new Color(255, 190, 215)};
+    private static final String[] ALIGN_NAMES = {"LEFT", "CENTER", "RIGHT"};
+    private static final int[] ALIGN_VALUES = {
+            StyleConstants.ALIGN_LEFT, StyleConstants.ALIGN_CENTER, StyleConstants.ALIGN_RIGHT};
 
     private final JsonNotepadDataAccess storage;
     private final List<Note> notes;
@@ -64,10 +78,16 @@ public class NotepadPanel extends JPanel {
     private final JToggleButton boldButton = new JToggleButton("B");
     private final JToggleButton italicButton = new JToggleButton("I");
     private final JToggleButton underlineButton = new JToggleButton("U");
+    private final JToggleButton[] alignButtons = {
+            new JToggleButton("Left"), new JToggleButton("Center"), new JToggleButton("Right")};
+    private final JComboBox<String> familyBox = new JComboBox<>(FAMILIES);
     private final JComboBox<Integer> sizeBox = new JComboBox<>(SIZES);
+    private final JComboBox<String> highlightBox = new JComboBox<>(HIGHLIGHT_LABELS);
+    private final JComboBox<String> spacingBox = new JComboBox<>(SPACING_LABELS);
     private Note current;
     private boolean loading;
     private boolean syncingToolbar;
+    private AttributeSet lastFormat;
 
     public NotepadPanel(JsonNotepadDataAccess storage) {
         super(new BorderLayout());
@@ -76,7 +96,7 @@ public class NotepadPanel extends JPanel {
         notes.forEach(listModel::addElement);
 
         Style base = bodyPane.getStyle(StyleContext.DEFAULT_STYLE);
-        StyleConstants.setFontFamily(base, bodyPane.getFont().getFamily());
+        StyleConstants.setFontFamily(base, FAMILIES[0]);
         StyleConstants.setFontSize(base, DEFAULT_SIZE);
 
         JButton newPage = new JButton("New page");
@@ -133,11 +153,38 @@ public class NotepadPanel extends JPanel {
                 list.repaint();
             }
         });
-        onChange(bodyPane, () -> {
-            syncNote();
-            javax.swing.SwingUtilities.invokeLater(this::refreshToolbar);
+        bodyPane.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                syncNote();
+                SwingUtilities.invokeLater(() -> refreshToolbar());
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                // Remember what the deleted text looked like, so typing again at this spot keeps that formatting.
+                int offset = e.getOffset();
+                StyledDocument doc = bodyPane.getStyledDocument();
+                if (!loading && doc.getLength() > 0) {
+                    lastFormat = new SimpleAttributeSet(
+                            doc.getCharacterElement(Math.min(offset, doc.getLength() - 1)).getAttributes());
+                }
+                syncNote();
+                SwingUtilities.invokeLater(() -> {
+                    restoreFormatAtLineStart();
+                    refreshToolbar();
+                });
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                // Attribute changes don't affect the text or the saved runs.
+            }
         });
-        bodyPane.addCaretListener(e -> refreshToolbar());
+        bodyPane.addCaretListener(e -> {
+            restoreFormatAtLineStart();
+            refreshToolbar();
+        });
 
         if (listModel.isEmpty()) {
             show(null);
@@ -152,29 +199,80 @@ public class NotepadPanel extends JPanel {
         boldButton.setToolTipText("Bold");
         italicButton.setToolTipText("Italic");
         underlineButton.setToolTipText("Underline");
+        familyBox.setToolTipText("Font");
         sizeBox.setToolTipText("Font size");
+        highlightBox.setToolTipText("Highlight");
+        spacingBox.setToolTipText("Line spacing (current paragraph or selection)");
+        ButtonGroup alignGroup = new ButtonGroup();
+        for (JToggleButton b : alignButtons) {
+            alignGroup.add(b);
+        }
         for (JToggleButton b : new JToggleButton[] {boldButton, italicButton, underlineButton}) {
             b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
             b.setFocusable(false);
         }
+        for (JToggleButton b : alignButtons) {
+            b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+            b.setFocusable(false);
+        }
+        familyBox.setFocusable(false);
         sizeBox.setFocusable(false);
+        highlightBox.setFocusable(false);
+        spacingBox.setFocusable(false);
         sizeBox.setSelectedItem(DEFAULT_SIZE);
 
         boldButton.addActionListener(e -> apply(new StyledEditorKit.BoldAction()));
         italicButton.addActionListener(e -> apply(new StyledEditorKit.ItalicAction()));
         underlineButton.addActionListener(e -> apply(new StyledEditorKit.UnderlineAction()));
+        familyBox.addActionListener(e -> {
+            if (!syncingToolbar && familyBox.getSelectedItem() != null) {
+                apply(new StyledEditorKit.FontFamilyAction("family", (String) familyBox.getSelectedItem()));
+            }
+        });
         sizeBox.addActionListener(e -> {
             if (!syncingToolbar && sizeBox.getSelectedItem() != null) {
                 apply(new StyledEditorKit.FontSizeAction("size", (Integer) sizeBox.getSelectedItem()));
             }
         });
+        highlightBox.addActionListener(e -> {
+            if (!syncingToolbar) {
+                applyHighlight(highlightBox.getSelectedIndex());
+            }
+        });
+        for (int i = 0; i < alignButtons.length; i++) {
+            int index = i;
+            alignButtons[i].addActionListener(e -> {
+                if (!syncingToolbar) {
+                    applyAlignment(index);
+                }
+            });
+        }
+        spacingBox.addActionListener(e -> {
+            if (!syncingToolbar && current != null) {
+                applySpacing(SPACING_VALUES[spacingBox.getSelectedIndex()]);
+            }
+        });
 
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        row1.setOpaque(false);
+        row1.add(boldButton);
+        row1.add(italicButton);
+        row1.add(underlineButton);
+        row1.add(familyBox);
+        row1.add(sizeBox);
+        row1.add(highlightBox);
+
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        row2.setOpaque(false);
+        for (JToggleButton b : alignButtons) {
+            row2.add(b);
+        }
+        row2.add(spacingBox);
+
+        JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
         bar.setOpaque(false);
-        bar.add(boldButton);
-        bar.add(italicButton);
-        bar.add(underlineButton);
-        bar.add(sizeBox);
+        bar.add(row1);
+        bar.add(row2);
         return bar;
     }
 
@@ -183,28 +281,184 @@ public class NotepadPanel extends JPanel {
         bodyPane.requestFocusInWindow();
     }
 
+    private void applyHighlight(int index) {
+        StyledDocument doc = bodyPane.getStyledDocument();
+        int start = bodyPane.getSelectionStart();
+        int end = bodyPane.getSelectionEnd();
+        MutableAttributeSet input = bodyPane.getInputAttributes();
+        if (HIGHLIGHT_COLORS[index] == null) {
+            if (start != end) {
+                clearHighlight(doc, start, end);
+            }
+            input.removeAttribute(StyleConstants.Background);
+            input.removeAttribute(StyleConstants.Foreground);
+        } else {
+            SimpleAttributeSet a = new SimpleAttributeSet();
+            StyleConstants.setBackground(a, HIGHLIGHT_COLORS[index]);
+            StyleConstants.setForeground(a, Color.BLACK);
+            if (start != end) {
+                doc.setCharacterAttributes(start, end - start, a, false);
+            }
+            input.addAttributes(a);
+        }
+        bodyPane.requestFocusInWindow();
+    }
+
+    /** Removes the highlight and its black text colour so the text goes back to the theme's colours. */
+    private static void clearHighlight(StyledDocument doc, int start, int end) {
+        int pos = start;
+        while (pos < end) {
+            Element element = doc.getCharacterElement(pos);
+            int elementEnd = Math.min(element.getEndOffset(), end);
+            SimpleAttributeSet copy = new SimpleAttributeSet(element.getAttributes());
+            copy.removeAttribute(StyleConstants.Background);
+            copy.removeAttribute(StyleConstants.Foreground);
+            doc.setCharacterAttributes(pos, elementEnd - pos, copy, true);
+            pos = elementEnd;
+        }
+    }
+
+    private void applyAlignment(int index) {
+        SimpleAttributeSet a = new SimpleAttributeSet();
+        StyleConstants.setAlignment(a, ALIGN_VALUES[index]);
+        int start = bodyPane.getSelectionStart();
+        int end = bodyPane.getSelectionEnd();
+        bodyPane.getStyledDocument().setParagraphAttributes(start, Math.max(end - start, 1), a, false);
+        syncNote();
+        bodyPane.requestFocusInWindow();
+    }
+
+    /** Line spacing applies to the whole page and is saved with it. */
+    /** Line spacing applies to the paragraph at the caret, or to every paragraph in the selection. */
+    private void applySpacing(float spacing) {
+        StyledDocument doc = bodyPane.getStyledDocument();
+        SimpleAttributeSet a = new SimpleAttributeSet();
+        StyleConstants.setLineSpacing(a, spacing);
+        int start = bodyPane.getSelectionStart();
+        int end = bodyPane.getSelectionEnd();
+        doc.setParagraphAttributes(start, Math.max(end - start, 1), a, false);
+        syncNote();
+        bodyPane.requestFocusInWindow();
+    }
+
     /** Shows the formatting at the caret (or the start of the selection) on the toolbar. */
     private void refreshToolbar() {
+        int caretPos = bodyPane.getCaretPosition();
+        StyledDocument styled = bodyPane.getStyledDocument();
+        if (!loading && bodyPane.getSelectionStart() == bodyPane.getSelectionEnd() && caretPos > 0
+                && caretPos <= styled.getLength()) {
+            lastFormat = new SimpleAttributeSet(styled.getCharacterElement(caretPos - 1).getAttributes());
+        }
+
         AttributeSet a;
         if (bodyPane.getSelectionStart() != bodyPane.getSelectionEnd()) {
             a = bodyPane.getStyledDocument().getCharacterElement(bodyPane.getSelectionStart()).getAttributes();
         } else {
-            // At the caret, this is what the next typed character will look like, and it also works on an empty page.
+            // At the caret, this is what the next typed character will look like; it also works on an empty page.
             a = bodyPane.getInputAttributes();
         }
+        Object family = a.getAttribute(StyleConstants.FontFamily);
+        Object size = a.getAttribute(StyleConstants.FontSize);
         syncingToolbar = true;
         boldButton.setSelected(StyleConstants.isBold(a));
         italicButton.setSelected(StyleConstants.isItalic(a));
         underlineButton.setSelected(StyleConstants.isUnderline(a));
-        sizeBox.setSelectedItem(StyleConstants.getFontSize(a));
+        familyBox.setSelectedItem(family instanceof String && Arrays.asList(FAMILIES).contains(family)
+                ? family : FAMILIES[0]);
+        sizeBox.setSelectedItem(size instanceof Integer ? size : DEFAULT_SIZE);
+        highlightBox.setSelectedIndex(highlightIndexOf(a));
+        AttributeSet paragraph = bodyPane.getStyledDocument()
+                .getParagraphElement(bodyPane.getSelectionStart()).getAttributes();
+        alignButtons[alignIndexOf(StyleConstants.getAlignment(paragraph))].setSelected(true);
+        spacingBox.setSelectedIndex(spacingIndex(StyleConstants.getLineSpacing(paragraph)));
         syncingToolbar = false;
+    }
+
+    /**
+     * After a deletion, if the caret sits at the start of the page or a line, Swing forgets the formatting.
+     * Put the formatting of the text that was just deleted (or of the line's first character) back into
+     * the typing attributes, so the next character comes out the same and the toolbar stays lit.
+     */
+    private void restoreFormatAtLineStart() {
+        if (loading || current == null || bodyPane.getSelectionStart() != bodyPane.getSelectionEnd()) {
+            return;
+        }
+        StyledDocument doc = bodyPane.getStyledDocument();
+        int caret = bodyPane.getCaretPosition();
+        boolean atLineStart = caret == 0 || caretAfterNewline(doc, caret);
+        if (!atLineStart) {
+            return;
+        }
+        AttributeSet source = lastFormat;
+        if (doc.getLength() > caret) {
+            // Text follows the caret on this line: use its formatting.
+            source = doc.getCharacterElement(caret).getAttributes();
+        }
+        if (source != null) {
+            MutableAttributeSet input = bodyPane.getInputAttributes();
+            input.removeAttributes(new SimpleAttributeSet(input));
+            input.addAttributes(characterAttributesOnly(source));
+        }
+    }
+
+    private static boolean caretAfterNewline(StyledDocument doc, int caret) {
+        try {
+            return caret > 0 && doc.getText(caret - 1, 1).charAt(0) == '\n';
+        } catch (BadLocationException e) {
+            return false;
+        }
+    }
+
+    /** Keeps only the character formatting (not paragraph settings or element names). */
+    private static AttributeSet characterAttributesOnly(AttributeSet source) {
+        SimpleAttributeSet result = new SimpleAttributeSet();
+        Object[] keys = {StyleConstants.Bold, StyleConstants.Italic, StyleConstants.Underline,
+                StyleConstants.FontFamily, StyleConstants.FontSize, StyleConstants.Background,
+                StyleConstants.Foreground};
+        for (Object key : keys) {
+            if (source.isDefined(key)) {
+                result.addAttribute(key, source.getAttribute(key));
+            }
+        }
+        if (result.isDefined(StyleConstants.Background) && !result.isDefined(StyleConstants.Foreground)) {
+            StyleConstants.setForeground(result, Color.BLACK);
+        }
+        return result;
+    }
+
+    private int highlightIndexOf(AttributeSet a) {
+        if (!a.isDefined(StyleConstants.Background)) {
+            return 0;
+        }
+        Color background = StyleConstants.getBackground(a);
+        for (int i = 1; i < HIGHLIGHT_COLORS.length; i++) {
+            if (HIGHLIGHT_COLORS[i].equals(background)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private static int alignIndexOf(int alignment) {
+        for (int i = 0; i < ALIGN_VALUES.length; i++) {
+            if (ALIGN_VALUES[i] == alignment) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     private void setFormatEnabled(boolean enabled) {
         boldButton.setEnabled(enabled);
         italicButton.setEnabled(enabled);
         underlineButton.setEnabled(enabled);
+        familyBox.setEnabled(enabled);
         sizeBox.setEnabled(enabled);
+        highlightBox.setEnabled(enabled);
+        spacingBox.setEnabled(enabled);
+        for (JToggleButton b : alignButtons) {
+            b.setEnabled(enabled);
+        }
     }
 
     // ---- pages ----
@@ -266,8 +520,15 @@ public class NotepadPanel extends JPanel {
             doc.remove(0, doc.getLength());
             if (note != null) {
                 if (note.runs != null && !note.runs.isEmpty()) {
+                    int pos = 0;
                     for (Run run : note.runs) {
-                        doc.insertString(doc.getLength(), run.text == null ? "" : run.text, attributesOf(run));
+                        String text = run.text == null ? "" : run.text;
+                        doc.insertString(doc.getLength(), text, attributesOf(run));
+                        SimpleAttributeSet paragraph = new SimpleAttributeSet();
+                        StyleConstants.setAlignment(paragraph, ALIGN_VALUES[alignNameIndex(run.align)]);
+                        StyleConstants.setLineSpacing(paragraph, run.lineSpacing);
+                        doc.setParagraphAttributes(pos, Math.max(text.length(), 1), paragraph, false);
+                        pos += text.length();
                     }
                 } else if (note.body != null && !note.body.isEmpty()) {
                     doc.insertString(0, note.body, attributesOf(new Run()));
@@ -276,11 +537,33 @@ public class NotepadPanel extends JPanel {
         } catch (BadLocationException e) {
             throw new IllegalStateException(e);
         }
-        // New typing starts unformatted at the default size, not with the previous page's style.
+
+
+        // New typing starts unformatted at the default size and font, not with the previous page's style.
         MutableAttributeSet input = bodyPane.getInputAttributes();
         input.removeAttributes(new SimpleAttributeSet(input));
         StyleConstants.setFontSize(input, DEFAULT_SIZE);
+        StyleConstants.setFontFamily(input, FAMILIES[0]);
         bodyPane.setCaretPosition(0);
+    }
+
+    private static int spacingIndex(float spacing) {
+        int best = 0;
+        for (int i = 1; i < SPACING_VALUES.length; i++) {
+            if (Math.abs(SPACING_VALUES[i] - spacing) < Math.abs(SPACING_VALUES[best] - spacing)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private static int alignNameIndex(String name) {
+        for (int i = 0; i < ALIGN_NAMES.length; i++) {
+            if (ALIGN_NAMES[i].equals(name)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     // ---- turning the editor into saved data ----
@@ -313,7 +596,14 @@ public class NotepadPanel extends JPanel {
                 run.bold = StyleConstants.isBold(a);
                 run.italic = StyleConstants.isItalic(a);
                 run.underline = StyleConstants.isUnderline(a);
-                run.size = StyleConstants.getFontSize(a);
+                Object family = a.getAttribute(StyleConstants.FontFamily);
+                Object size = a.getAttribute(StyleConstants.FontSize);
+                run.family = family instanceof String ? (String) family : FAMILIES[0];
+                run.size = size instanceof Integer ? (Integer) size : DEFAULT_SIZE;
+                run.highlight = HIGHLIGHT_NAMES[highlightIndexOf(a)];
+                AttributeSet paragraph = doc.getParagraphElement(pos).getAttributes();
+                run.align = ALIGN_NAMES[alignIndexOf(StyleConstants.getAlignment(paragraph))];
+                run.lineSpacing = StyleConstants.getLineSpacing(paragraph);
                 runs.add(run);
                 pos = end;
             }
@@ -329,6 +619,13 @@ public class NotepadPanel extends JPanel {
         StyleConstants.setItalic(a, run.italic);
         StyleConstants.setUnderline(a, run.underline);
         StyleConstants.setFontSize(a, run.size > 0 ? run.size : DEFAULT_SIZE);
+        StyleConstants.setFontFamily(a, run.family != null ? run.family : FAMILIES[0]);
+        for (int i = 1; i < HIGHLIGHT_NAMES.length; i++) {
+            if (HIGHLIGHT_NAMES[i].equals(run.highlight)) {
+                StyleConstants.setBackground(a, HIGHLIGHT_COLORS[i]);
+                StyleConstants.setForeground(a, Color.BLACK);
+            }
+        }
         return a;
     }
 
@@ -374,7 +671,7 @@ public class NotepadPanel extends JPanel {
         }
     }
 
-    private static void onChange(JTextComponent field, Runnable action) {
+    private void onChange(JTextComponent field, Runnable action) {
         field.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -388,7 +685,7 @@ public class NotepadPanel extends JPanel {
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                action.run();
+                syncNote();
             }
         });
     }
