@@ -91,8 +91,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     showTaskPage(false);
-                    taskList.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
-                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
+                    String context = filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null;
+                    taskList.setCourseContext(context);
+                    taskList.setSummaryAvailable(context == null || !isArchived(context));
                     onFilter.accept(filter);
                 },
                 this::startSync,
@@ -108,8 +110,15 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
             courseSummary.setGroupLookup(sidebar::groupOf);
             home.setGroupLookup(sidebar::groupOf);
+            taskList.setSummaryAvailable(!isArchived(code));
             onTasksChanged.run();
         });
+
+        taskList.setSummaryOpener(code -> {
+            pages.show(pageHost, SUMMARY);
+            courseSummary.showCourse(code);
+        });
+
         taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
         courseSummary.setGroupLookup(sidebar::groupOf);
         home.setGroupLookup(sidebar::groupOf);

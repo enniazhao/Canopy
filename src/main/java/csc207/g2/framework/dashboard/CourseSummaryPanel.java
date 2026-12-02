@@ -44,6 +44,8 @@ public class CourseSummaryPanel extends JPanel {
     private final ScrollableStackPanel cardsContainer = new ScrollableStackPanel(4, 24, 24, 24);
     private Function<String, CourseGroup> groupOf = code -> CourseGroup.ACTIVE;
     private List<CourseCardData> latestCards = List.of();
+    private final java.util.Map<String, JPanel> cardsByCode = new java.util.HashMap<>();
+    private JScrollPane scrollPane;
 
     public CourseSummaryPanel(DashboardViewModel viewModel, Consumer<String> onViewCourseTasks) {
         super(new BorderLayout());
@@ -61,6 +63,7 @@ public class CourseSummaryPanel extends JPanel {
         add(buildHeader(), BorderLayout.NORTH);
 
         JScrollPane scroll = new JScrollPane(cardsContainer);
+        this.scrollPane = scroll;
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -69,11 +72,26 @@ public class CourseSummaryPanel extends JPanel {
         setCourses(List.of());
     }
 
-    /** Courses whose summary cards are left out (archived courses). */
     /** Where each course sits: Archived courses are left out, and Miscellaneous ones are listed last. */
     public void setGroupLookup(Function<String, CourseGroup> groupOf) {
         this.groupOf = groupOf;
         setCourses(latestCards);
+    }
+
+    /** Scrolls to a course's card so it is at the top of the page. */
+    public void showCourse(String code) {
+        SwingUtilities.invokeLater(() -> {
+            JPanel card = cardsByCode.get(code);
+            if (card == null || scrollPane == null) {
+                return;
+            }
+            cardsContainer.revalidate();
+            scrollPane.validate();
+            java.awt.Rectangle bounds = SwingUtilities.convertRectangle(
+                    card.getParent(), card.getBounds(), cardsContainer);
+            bounds.height = Math.max(bounds.height, scrollPane.getViewport().getHeight());
+            cardsContainer.scrollRectToVisible(bounds);
+        });
     }
 
     private void setCourses(List<CourseCardData> allCourses) {
@@ -84,6 +102,7 @@ public class CourseSummaryPanel extends JPanel {
                         (CourseCardData c) -> groupOf.apply(c.code()) == CourseGroup.MISC ? 1 : 0))
                 .toList();
         cardsContainer.removeAll();
+        cardsByCode.clear();
 
         if (courses == null || courses.isEmpty()) {
             JLabel empty = new JLabel("No courses synced yet. Click \"Sync Courses\" in the sidebar to load them.");
@@ -95,7 +114,9 @@ public class CourseSummaryPanel extends JPanel {
                 if (i > 0) {
                     cardsContainer.add(Box.createVerticalStrut(16));
                 }
-                cardsContainer.add(buildCourseCard(courses.get(i)));
+                JPanel card = buildCourseCard(courses.get(i));
+                cardsByCode.put(courses.get(i).code(), card);
+                cardsContainer.add(card);
             }
         }
 
