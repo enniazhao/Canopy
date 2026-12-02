@@ -5,6 +5,7 @@ import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.framework.components.BackgroundTask;
 import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
+import csc207.g2.framework.tasks.TaskListPanel;
 import csc207.g2.framework.tasks.WeeklyCalendarPanel;
 
 import javax.swing.JComponent;
@@ -18,6 +19,7 @@ import java.awt.event.ComponentEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.function.Consumer;
+import csc207.g2.adapters.dashboard.CourseGroup;
 
 /**
  * Shell of the signed-in dashboard: a responsive sidebar on the left and a
@@ -52,13 +54,29 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          Consumer<TaskFilter> onFilter,
                          Runnable onSync,
                          Runnable onCourseSummary,
+                         TaskListPanel taskList,
+                         JComponent taskDetail,
+                         CourseSummaryPanel courseSummary,
+                         JComponent settings,
+                         JComponent home,
+                         WeeklyCalendarPanel weeklyCalendar,
+                         Runnable onTasksChanged) {
+        this(viewModel, onFilter, onSync, onCourseSummary, taskList, taskDetail,
+                courseSummary, settings, home, weeklyCalendar, onTasksChanged, null);
+    }
+
+    public DashboardView(DashboardViewModel viewModel,
+                         Consumer<TaskFilter> onFilter,
+                         Runnable onSync,
+                         Runnable onCourseSummary,
                          JComponent taskList,
                          JComponent taskDetail,
                          JComponent courseSummary,
                          JComponent settings,
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
-                         Runnable onTasksChanged) {
+                         Runnable onTasksChanged,
+                         JComponent pomodoroBar) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
         this.onSync = onSync;
@@ -73,6 +91,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     showTaskPage(false);
+                    taskList.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
                     onFilter.accept(filter);
                 },
                 this::startSync,
@@ -83,6 +103,14 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
                 () -> showTaskPage(true));
+        taskList.setCourseMover((code, group) -> {
+            sidebar.moveCourse(code, group);
+            taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
+            courseSummary.setGroupLookup(sidebar::groupOf);
+            onTasksChanged.run();
+        });
+        taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
+        courseSummary.setGroupLookup(sidebar::groupOf);
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
@@ -90,8 +118,14 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         pageHost.add(home, HOME);
         pages.show(pageHost, HOME);
 
+        JPanel workspace = new JPanel(new BorderLayout());
+        workspace.add(pageHost, BorderLayout.CENTER);
+        if (pomodoroBar != null) {
+            workspace.add(pomodoroBar, BorderLayout.SOUTH);
+        }
+
         add(sidebar, BorderLayout.WEST);
-        add(pageHost, BorderLayout.CENTER);
+        add(workspace, BorderLayout.CENTER);
         onFilter.accept(TaskFilter.of(TaskFilter.Kind.TODO));
 
         addComponentListener(new ComponentAdapter() {
@@ -141,6 +175,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     public void selectCourse(String code) {
         sidebar.selectCourse(code);
+    }
+
+    public boolean isArchived(String code) {
+        return sidebar.groupOf(code) == CourseGroup.ARCHIVED;
     }
 
     private void showTaskPage(boolean calendar) {

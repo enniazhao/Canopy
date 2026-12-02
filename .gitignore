@@ -52,3 +52,8 @@ tasks-unreadable-*.json
 ### Cached Canvas data ###
 canvas-cache.json
 .canvas-cache-*.tmp
+
+### Course groups ###
+course-groups.json
+course-groups-unreadable.json
+.course-groups-*.tmp

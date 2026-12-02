@@ -37,7 +37,8 @@ public class LoginPresenter implements LoginOutputBoundary {
             dashboardViewModel.setOverdueCutoff(cutoff);
         }
         settingsViewModel.update(new SettingsState(outputData.canvasDomain(), outputData.canvasToken(),
-                cutoff, "Connected to " + outputData.canvasDomain(), null));
+                cutoff, settingsViewModel.getState().effectiveTextSize(),
+                "Connected to " + outputData.canvasDomain(), null));
 
         // go to the dashboard page
         viewManagerModel.setState("dashboard");

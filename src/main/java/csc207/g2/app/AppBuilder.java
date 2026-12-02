@@ -10,10 +10,15 @@ import csc207.g2.adapters.search.SearchTasksPresenter;
 import csc207.g2.adapters.search.TaskListViewModel;
 import csc207.g2.adapters.logout.LogoutController;
 import csc207.g2.adapters.logout.LogoutPresenter;
+import csc207.g2.adapters.pomodoro.PomodoroController;
+import csc207.g2.adapters.pomodoro.PomodoroPresenter;
+import csc207.g2.adapters.pomodoro.PomodoroViewModel;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.adapters.settings.UpdateOverdueLimitController;
 import csc207.g2.adapters.settings.UpdateOverdueLimitPresenter;
+import csc207.g2.adapters.settings.UpdateTextSizeController;
+import csc207.g2.adapters.settings.UpdateTextSizePresenter;
 import csc207.g2.adapters.summary.SummarizeTasksController;
 import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.sync.LoadCachedCoursesController;
@@ -36,7 +41,10 @@ import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
 import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
+import csc207.g2.framework.design.Theme;
 import csc207.g2.framework.login.LoginView;
+import csc207.g2.framework.pomodoro.PomodoroPanel;
+import csc207.g2.framework.pomodoro.SwingPomodoroTicker;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
 import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
@@ -48,8 +56,11 @@ import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.logout.LogoutInteractor;
+import csc207.g2.usecase.pomodoro.PomodoroInputBoundary;
+import csc207.g2.usecase.pomodoro.PomodoroInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
 import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
+import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
 import csc207.g2.usecase.sync.LoadCachedCoursesInteractor;
 import csc207.g2.usecase.sync.SyncCoursesInputBoundary;
@@ -92,6 +103,8 @@ public class AppBuilder {
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final DashboardViewModel dashboardViewModel = new DashboardViewModel();
     private final SettingsViewModel settingsViewModel = new SettingsViewModel();
+    private final UpdateTextSizeController textSizeController = new UpdateTextSizeController(
+            new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settingsViewModel), configDataAccess));
 
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
@@ -100,6 +113,7 @@ public class AppBuilder {
     private CourseSummaryPanel courseSummaryPanel;
     private SyncController syncController;
     private LoadCachedCoursesController loadCachedCoursesController;
+    private PomodoroController pomodoroController;
     private LoginController loginController;
     private LoginView loginView;
     private Page currentPage;
@@ -109,6 +123,10 @@ public class AppBuilder {
         frame.setContentPane(pages);
         frame.setMinimumSize(new Dimension(640, 480));
         Toast.install(frame.getRootPane());
+
+        // Use the saved text size before any view is built, then follow changes made in Settings.
+        settingsViewModel.addPropertyChangeListener(evt -> applyTextSize());
+        textSizeController.loadSaved();
 
         viewManagerModel.addPropertyChangeListener(evt -> {
             String viewName = (String) evt.getNewValue();
@@ -172,10 +190,26 @@ public class AppBuilder {
                 new AddCustomTaskPresenter(addTaskViewModel, dashboardViewModel), localTaskDataAccess),
                 dashboardViewModel);
 
+        PomodoroViewModel pomodoroViewModel = new PomodoroViewModel();
+        PomodoroInputBoundary pomodoroInteractor = new PomodoroInteractor(
+                new SwingPomodoroTicker(),
+                new PomodoroPresenter(pomodoroViewModel));
+        pomodoroController = new PomodoroController(pomodoroInteractor);
+        PomodoroPanel pomodoroPanel = new PomodoroPanel(pomodoroViewModel, pomodoroController);
+
         taskDetailPanel = new TaskDetailPanel(
                 dashboardViewModel,
                 (task, completed) -> toggleController.execute(task.id(), task.isCanvasAssignment()),
-                task -> deleteController.execute(task.id())
+                task -> {
+                    deleteController.execute(task.id());
+                    boolean stillPresent = dashboardViewModel.getTaskRows().stream()
+                            .anyMatch(row -> row.id().equals(task.id()));
+                    if (!stillPresent) {
+                        pomodoroController.clearTaskIfDeleted(task.id());
+                    }
+                },
+                pomodoroViewModel,
+                task -> pomodoroController.focusTask(task.id(), task.title(), task.courseCode())
         );
         TaskListViewModel taskListViewModel = new TaskListViewModel();
         SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
@@ -183,6 +217,7 @@ public class AppBuilder {
                 dashboardViewModel);
         SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
                 new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
+        summaryController.setHiddenCourse(code -> dashboardView.isArchived(code));
         Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
                 addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(
@@ -232,7 +267,8 @@ public class AppBuilder {
                 settingsPanel,
                 homePanel,
                 weeklyCalendarPanel,
-                summaryController::execute
+                summaryController::execute,
+                pomodoroPanel
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
@@ -267,6 +303,9 @@ public class AppBuilder {
                 dashboardView.startSync();
             }
         } else if (LoginViewModel.VIEW_NAME.equals(viewName)) {
+            if (pomodoroController != null) {
+                pomodoroController.stopAndClear();
+            }
             showPage(Page.LOGIN);
         }
     }
@@ -280,12 +319,25 @@ public class AppBuilder {
         LogoutController logoutController = new LogoutController(new LogoutInteractor(
                 new LogoutPresenter(settingsViewModel, viewManagerModel, dashboardViewModel),
                 configDataAccess, courseCacheDataAccess));
-        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, logoutController);
+        return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, textSizeController,
+                logoutController);
+    }
+
+    private void applyTextSize() {
+        int offset = settingsViewModel.getState().effectiveTextSize().getPointOffset();
+        if (SwingUtilities.isEventDispatchThread()) {
+            Theme.setFontSizeOffset(offset);
+        } else {
+            SwingUtilities.invokeLater(() -> Theme.setFontSizeOffset(offset));
+        }
     }
 
     private void onTaskSelected(TaskRowData selected) {
         taskDetailPanel.setTask(TaskDetailData.from(selected));
         weeklyCalendarPanel.selectTask(selected.id());
+        if (pomodoroController != null) {
+            pomodoroController.followSelectedTask(selected.id(), selected.title(), selected.courseCode());
+        }
     }
 
     private void showPage(Page page) {

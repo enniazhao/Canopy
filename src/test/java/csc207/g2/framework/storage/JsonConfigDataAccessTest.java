@@ -2,6 +2,7 @@ package csc207.g2.framework.storage;
 
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.OverdueCutoff;
+import csc207.g2.entities.TextSize;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -99,5 +100,35 @@ class JsonConfigDataAccessTest {
         assertTrue(store.saveConfig(updated));
 
         assertEquals(OverdueCutoff.NEVER, new JsonConfigDataAccess(configFile).loadConfig().effectiveOverdueCutoff());
+    }
+
+    @Test
+    void configSavedBeforeTextSizeExistedUsesTheDefaultSize() throws IOException {
+        Path configFile = configDirectory.resolve("config.json");
+        Files.writeString(configFile, """
+                {"canvasDomain":"https://canvas.example","apiKey":"saved-token","overdueCutoff":"NEVER"}
+                """);
+
+        assertEquals(TextSize.DEFAULT, new JsonConfigDataAccess(configFile).loadConfig().effectiveTextSize());
+    }
+
+    @Test
+    void clearingKeepsTheTextSize() {
+        Path configFile = configDirectory.resolve("config.json");
+        JsonConfigDataAccess store = new JsonConfigDataAccess(configFile);
+        Configuration saved = new Configuration();
+        saved.setCanvasDomain("https://canvas.example");
+        saved.setApiKey("saved-token");
+        saved.setOverdueCutoff(OverdueCutoff.NEVER);
+        saved.setTextSize(TextSize.EXTRA_LARGE);
+        assertTrue(store.saveConfig(saved));
+
+        assertTrue(store.clearConfig());
+
+        Configuration cleared = new JsonConfigDataAccess(configFile).loadConfig();
+        assertNull(cleared.getCanvasDomain());
+        assertNull(cleared.getApiKey());
+        assertEquals(OverdueCutoff.DEFAULT, cleared.effectiveOverdueCutoff());
+        assertEquals(TextSize.EXTRA_LARGE, cleared.effectiveTextSize());
     }
 }

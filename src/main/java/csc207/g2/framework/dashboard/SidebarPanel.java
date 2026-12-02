@@ -1,10 +1,13 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.adapters.dashboard.CourseGroup;
 import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
+import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.ThemeToggle;
+import csc207.g2.framework.design.Theme;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -27,6 +30,15 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.HashMap;
+
+import csc207.g2.framework.storage.JsonCourseGroupDataAccess;
+import javax.swing.JOptionPane;
+import java.awt.Cursor;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * Responsive navigation sidebar for the main dashboard.
@@ -36,7 +48,10 @@ public class SidebarPanel extends JPanel {
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final int MIN_WIDTH = 220;
     private static final int MAX_WIDTH = 280;
+    /** Extra width per point of larger-than-standard text, so labels and the sync button still fit. */
+    private static final int WIDTH_PER_TEXT_POINT = 12;
     private static final int HORIZONTAL_MARGIN = 12;
+    public static final String PERSONAL = "Personal Tasks";
 
     private final Consumer<TaskFilter> onFilter;
     private final Runnable onSync;
@@ -49,6 +64,10 @@ public class SidebarPanel extends JPanel {
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
     private final JPanel courseList = new JPanel();
     private final List<JToggleButton> courseButtons = new ArrayList<>();
+    private final JsonCourseGroupDataAccess groupStorage = new JsonCourseGroupDataAccess();
+    private final Map<String, CourseGroup> groups = new HashMap<>(groupStorage.load());
+    private final Set<CourseGroup> collapsed = EnumSet.of(CourseGroup.ARCHIVED);
+    private List<String> allCourses = List.of();
     private final JButton syncButton = new JButton("Sync Courses");
 
     private JToggleButton todoButton;
@@ -82,33 +101,83 @@ public class SidebarPanel extends JPanel {
     @Override
     public Dimension getPreferredSize() {
         Container parent = getParent();
-        int width = MIN_WIDTH;
+        int extra = Math.max(0, Theme.getFontSizeOffset()) * WIDTH_PER_TEXT_POINT;
+        int width = MIN_WIDTH + extra;
         if (parent != null && parent.getWidth() > 0) {
-            width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, (int) (parent.getWidth() * 0.18)));
+            width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, (int) (parent.getWidth() * 0.18))) + extra;
         }
         return new Dimension(width, super.getPreferredSize().height);
     }
 
     // ---- public API ----
 
-    /** Replaces the course buttons. "Personal Tasks" always stays last. */
+    /** Replaces the course buttons, grouped Active / Miscellaneous / Archived. "Personal Tasks" stays last. */
     public void setCourses(List<String> codes) {
-        // Task changes also notify the sidebar; rebuilding then would lose the selected course.
-        if (courseList.getComponentCount() > 0
-                && codes.equals(courseButtons.stream().map(JToggleButton::getText).toList())) {
-            return;
+        // Remember what is highlighted: rebuilding the buttons would otherwise clear it.
+        String selected = personalButton.isSelected() ? PERSONAL : null;
+        for (JToggleButton b : courseButtons) {
+            if (b.isSelected()) {
+                selected = b.getText();
+            }
         }
+
+        allCourses = new ArrayList<>(codes);
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
         }
         courseButtons.clear();
         courseList.removeAll();
-        for (String code : codes) {
-            JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
-            courseButtons.add(b);
-            courseList.add(b);
+
+        List<String> items = new ArrayList<>(codes);
+        items.add(PERSONAL);
+        for (CourseGroup group : CourseGroup.values()) {
+            List<String> inGroup = items.stream()
+                    .filter(c -> groups.getOrDefault(c, CourseGroup.ACTIVE) == group)
+                    .toList();
+            if (inGroup.isEmpty()) {
+                continue;
+            }
+            boolean isCollapsed = collapsed.contains(group);
+            JLabel heading = new JLabel((isCollapsed ? "\u25B8 " : "\u25BE ") + group + " (" + inGroup.size() + ")");
+            heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+            heading.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            heading.setAlignmentX(Component.LEFT_ALIGNMENT);
+            heading.setBorder(BorderFactory.createEmptyBorder(8, 0, 2, 0));
+            heading.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            heading.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (!collapsed.remove(group)) {
+                        collapsed.add(group);
+                    }
+                    setCourses(allCourses);
+                }
+            });
+            courseList.add(heading);
+            if (isCollapsed) {
+                continue;
+            }
+            for (String code : inGroup) {
+                if (PERSONAL.equals(code)) {
+                    courseList.add(personalButton);
+                    continue;
+                }
+                JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
+                courseButtons.add(b);
+                courseList.add(b);
+            }
         }
-        courseList.add(personalButton);
+
+        if (selected != null) {
+            if (PERSONAL.equals(selected)) {
+                personalButton.setSelected(true);
+            }
+            for (JToggleButton b : courseButtons) {
+                if (b.getText().equals(selected)) {
+                    b.setSelected(true);
+                }
+            }
+        }
         courseList.revalidate();
         courseList.repaint();
     }
@@ -122,6 +191,23 @@ public class SidebarPanel extends JPanel {
                 return;
             }
         }
+    }
+
+    /** Moves a course to another section and keeps it highlighted. */
+    /** Moves a course to another section, saves the choice, and keeps it highlighted. */
+    public void moveCourse(String code, CourseGroup group) {
+        groups.put(code, group);
+        try {
+            groupStorage.save(groups);
+        } catch (RuntimeException e) {
+            // The move still applies for this session; it just won't be remembered.
+        }
+        setCourses(allCourses);
+    }
+
+    /** The section a course is in (Active when it has never been moved). */
+    public CourseGroup groupOf(String code) {
+        return groups.getOrDefault(code, CourseGroup.ACTIVE);
     }
 
     public void selectTodo() {
@@ -195,7 +281,7 @@ public class SidebarPanel extends JPanel {
         section.setAlignmentX(Component.LEFT_ALIGNMENT);
         section.add(label, BorderLayout.NORTH);
         section.add(line, BorderLayout.SOUTH);
-        section.setMaximumSize(new Dimension(Integer.MAX_VALUE, section.getPreferredSize().height));
+        PreferredHeight.cap(section);
         return section;
     }
 
@@ -217,7 +303,7 @@ public class SidebarPanel extends JPanel {
         actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         actionRow.add(syncButton, BorderLayout.CENTER);
         actionRow.add(new ThemeToggle(), BorderLayout.EAST);
-        actionRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, actionRow.getPreferredSize().height));
+        PreferredHeight.cap(actionRow);
 
         footer.add(actionRow);
         return footer;
@@ -243,7 +329,7 @@ public class SidebarPanel extends JPanel {
         b.putClientProperty(FlatClientProperties.STYLE, "margin: 5,0,5,0");
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setAlignmentX(Component.LEFT_ALIGNMENT);
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, b.getPreferredSize().height));
+        PreferredHeight.cap(b);
         b.addActionListener(e -> action.run());
         navGroup.add(b);
         return b;
