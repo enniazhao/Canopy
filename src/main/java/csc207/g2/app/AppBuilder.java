@@ -199,7 +199,7 @@ public class AppBuilder {
                 dashboardViewModel);
         SummarizeTasksController summaryController = new SummarizeTasksController(new SummarizeTasksInteractor(
                 new SummarizeTasksPresenter(dashboardViewModel), Clock.systemDefaultZone()), dashboardViewModel);
-        Runnable addTask = () -> new AddTaskDialog(taskListPanel, dashboardViewModel.getCourses(),
+        Runnable addTask = () -> new AddTaskDialog(taskListPanel, visibleCourses(),
                 addController, addTaskViewModel).setVisible(true);
         taskListPanel = new TaskListPanel(
                 dashboardViewModel,
@@ -246,6 +246,12 @@ public class AppBuilder {
         return dashboardViewModel.getTaskRows().stream()
                 .filter(row -> row.courseCode() == null || !hidden.contains(row.courseCode()))
                 .toList();
+    }
+
+    /** The courses the user hasn't hidden. A task added to a hidden course would vanish straight away. */
+    private List<String> visibleCourses() {
+        Set<String> hidden = dashboardViewModel.getHiddenCourses();
+        return dashboardViewModel.getCourses().stream().filter(code -> !hidden.contains(code)).toList();
     }
 
     private void openTaskFromHome(TaskRowData task) {

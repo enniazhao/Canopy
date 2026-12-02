@@ -31,8 +31,8 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
     }
 
     private static boolean isInView(SearchableTask task, SearchTasksInputData inputData, LocalDateTime now) {
-        // A hidden course's tasks stay out of every list except that course's own.
-        if (inputData.view() != TaskView.COURSE && inHiddenCourse(task.courseCode(), inputData.hiddenCourses())) {
+        // A hidden course's tasks stay out of every list, its own included, until it is shown again.
+        if (inHiddenCourse(task.courseCode(), inputData.hiddenCourses())) {
             return false;
         }
         boolean done = task.completed() || task.submitted() || task.graded();

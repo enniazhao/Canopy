@@ -38,14 +38,17 @@ class SummarizeTasksInteractorTest {
     }
 
     @Test
-    void leavesHiddenCoursesOutOfTheCountsButNotOutOfTheirOwnProgress() {
+    void leavesHiddenCoursesOutOfTheCountsAndTheCourseSummary() {
         List<TaskSnapshot> tasks = List.of(
                 new TaskSnapshot("1", "CSC207", true, true, false, false, NOW.plusDays(1)),
                 new TaskSnapshot("2", "CSC207", true, false, false, false, NOW.plusDays(1)),
                 new TaskSnapshot("3", "MAT223", true, false, false, false, NOW.minusDays(1)),
                 new TaskSnapshot("4", null, false, false, false, false, NOW.plusDays(2)));
-        List<CourseGroups> courses = List.of(new CourseGroups("CSC207", "Software Design",
-                List.of(new CourseGroups.Group("Labs", 10, List.of("1", "2")))));
+        List<CourseGroups> courses = List.of(
+                new CourseGroups("CSC207", "Software Design",
+                        List.of(new CourseGroups.Group("Labs", 10, List.of("1", "2")))),
+                new CourseGroups("MAT223", "Linear Algebra",
+                        List.of(new CourseGroups.Group("Problem Sets", 20, List.of("3")))));
         AtomicReference<SummarizeTasksOutputData> result = new AtomicReference<>();
 
         new SummarizeTasksInteractor(result::set, CLOCK).execute(
@@ -53,8 +56,8 @@ class SummarizeTasksInteractorTest {
 
         // Only MAT223's overdue task and the personal task are counted.
         assertEquals(new TaskCountsData(2, 2, 1, 1, 0), result.get().counts());
-        assertEquals(new CourseProgressData("CSC207", "Software Design", 1, 2,
-                List.of(new CourseProgressData.Group("Labs", 10, 2))), result.get().courses().get(0));
+        assertEquals(List.of(new CourseProgressData("MAT223", "Linear Algebra", 0, 1,
+                List.of(new CourseProgressData.Group("Problem Sets", 20, 1)))), result.get().courses());
     }
 
     @Test

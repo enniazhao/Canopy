@@ -63,7 +63,7 @@ class SearchTasksInteractorTest {
     }
 
     @Test
-    void hiddenCoursesTasksOnlyShowInThatCoursesOwnList() {
+    void hiddenCoursesTasksShowInNoListNotEvenTheCoursesOwn() {
         List<SearchableTask> mixed = List.of(
                 new SearchableTask("lab", "lab", "CSC207", DAY.plusDays(1), 0, false, false, false),
                 new SearchableTask("quiz", "quiz", "MAT223", DAY.plusDays(1), 0, false, false, false),
@@ -76,7 +76,8 @@ class SearchTasksInteractorTest {
         assertEquals(List.of("chores", "quiz"), hiding(mixed, TaskView.UPCOMING, null, hidden));
         assertEquals(List.of(), hiding(mixed, TaskView.COMPLETED, null, hidden));
         assertEquals(List.of("chores"), hiding(mixed, TaskView.PERSONAL, null, hidden));
-        assertEquals(List.of("done", "lab"), hiding(mixed, TaskView.COURSE, "CSC207", hidden));
+        assertEquals(List.of(), hiding(mixed, TaskView.COURSE, "CSC207", hidden));
+        assertEquals(List.of("quiz"), hiding(mixed, TaskView.COURSE, "MAT223", hidden));
     }
 
     @Test

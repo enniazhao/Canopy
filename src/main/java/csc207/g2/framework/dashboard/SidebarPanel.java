@@ -136,19 +136,21 @@ public class SidebarPanel extends JPanel {
         }
         courseList.add(personalButton);
         shownHidden = Set.copyOf(hidden);
-        // Hiding or showing a course moves it; keep it selected so the task list still matches the sidebar.
-        JToggleButton reselect = selected != null ? courseButtons.get(selected) : null;
-        if (reselect != null) {
-            reselect.setSelected(true);
+        if (selected != null && hidden.contains(selected)) {
+            // The open course was just hidden, and a hidden course can't be viewed.
+            selectTodo();
+        } else if (selected != null && courseButtons.containsKey(selected)) {
+            // Showing another course moves this one; keep it selected so the task list still matches.
+            courseButtons.get(selected).setSelected(true);
         }
         courseList.revalidate();
         courseList.repaint();
     }
 
-    /** Programmatically selects a course button in the sidebar and triggers its filter. */
+    /** Programmatically selects a course button in the sidebar and triggers its filter. Hidden courses stay shut. */
     public void selectCourse(String code) {
         JToggleButton b = courseButtons.get(code);
-        if (b != null) {
+        if (b != null && !shownHidden.contains(code)) {
             b.setSelected(true);
             onFilter.accept(new TaskFilter(Kind.COURSE, code));
         }
@@ -265,12 +267,22 @@ public class SidebarPanel extends JPanel {
         return b;
     }
 
-    /** A course's button: greyed out when hidden, with a right-click menu to hide or show the course. */
+    /**
+     * A course's button, with a right-click menu to hide or show the course. A hidden course's button is grey
+     * and can't be clicked, so the course can't be opened until it is shown again.
+     */
     private JToggleButton courseButton(String code, boolean hidden) {
-        JToggleButton b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
+        JToggleButton b;
         if (hidden) {
+            b = new JToggleButton(code);
+            // Not disabled: Swing shows no right-click menu on a disabled button.
+            b.setModel(new UnclickableModel());
+            b.setFocusable(false);
+            style(b);
             b.putClientProperty(FlatClientProperties.STYLE, NAV_STYLE + "; " + MUTED);
             b.setToolTipText("Hidden. Right-click to show it again.");
+        } else {
+            b = navButton(code, () -> onFilter.accept(new TaskFilter(Kind.COURSE, code)));
         }
         JMenuItem toggle = new JMenuItem(hidden ? "Show Course" : "Hide Course");
         toggle.addActionListener(e -> onSetCourseHidden.accept(code, !hidden));
@@ -282,13 +294,42 @@ public class SidebarPanel extends JPanel {
 
     private JToggleButton navButton(String text, Runnable action) {
         JToggleButton b = new JToggleButton(text);
+        style(b);
+        b.addActionListener(e -> action.run());
+        navGroup.add(b);
+        return b;
+    }
+
+    /** Gives a sidebar button its flat, left-aligned look. */
+    private static void style(JToggleButton b) {
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         b.putClientProperty(FlatClientProperties.STYLE, NAV_STYLE);
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setAlignmentX(Component.LEFT_ALIGNMENT);
         PreferredHeight.cap(b);
-        b.addActionListener(e -> action.run());
-        navGroup.add(b);
-        return b;
+    }
+
+    /** Ignores hovering, pressing and selecting, so a click on the button does nothing. */
+    private static final class UnclickableModel extends JToggleButton.ToggleButtonModel {
+
+        @Override
+        public void setRollover(boolean rollover) {
+            // stays flat
+        }
+
+        @Override
+        public void setArmed(boolean armed) {
+            // never fires
+        }
+
+        @Override
+        public void setPressed(boolean pressed) {
+            // never fires
+        }
+
+        @Override
+        public void setSelected(boolean selected) {
+            // never opens
+        }
     }
 }

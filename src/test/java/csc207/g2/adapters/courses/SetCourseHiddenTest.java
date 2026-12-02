@@ -1,5 +1,6 @@
 package csc207.g2.adapters.courses;
 
+import csc207.g2.adapters.coursesummary.CourseCardData;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.dashboard.TaskFilter;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
@@ -41,7 +42,7 @@ class SetCourseHiddenTest {
             new SearchTasksInteractor(new SearchTasksPresenter(taskList, viewModel), Clock.systemUTC()), viewModel);
 
     @Test
-    void hidingACourseTakesItsTasksOutOfOverviewsUntilItIsShownAgain() {
+    void aHiddenCourseCantBeViewedUntilItIsShownAgain() {
         new SyncPresenter(viewModel).prepareSuccessView(new SyncCoursesOutputData(
                 List.of(course(1, "CSC207", 10, "Lab 1"), course(2, "MAT223", 20, "PS1")), List.of()));
 
@@ -52,7 +53,8 @@ class SetCourseHiddenTest {
         assertEquals(Set.of(1), storage.loadLocalData().getHiddenCourseIds());
         assertEquals(1, viewModel.getCounts().get(Kind.TODO));
         assertEquals(List.of("PS1"), titles(TaskFilter.of(Kind.TODO)));
-        assertEquals(List.of("Lab 1"), titles(new TaskFilter(Kind.COURSE, "CSC207")));
+        assertEquals(List.of(), titles(new TaskFilter(Kind.COURSE, "CSC207")));
+        assertEquals(List.of("MAT223"), summaryCourses());
 
         hide.execute("CSC207", false);
         summary.execute();
@@ -60,6 +62,12 @@ class SetCourseHiddenTest {
         assertEquals(Set.of(), viewModel.getHiddenCourses());
         assertEquals(2, viewModel.getCounts().get(Kind.TODO));
         assertEquals(List.of("Lab 1", "PS1"), titles(TaskFilter.of(Kind.TODO)));
+        assertEquals(List.of("Lab 1"), titles(new TaskFilter(Kind.COURSE, "CSC207")));
+        assertEquals(List.of("CSC207", "MAT223"), summaryCourses());
+    }
+
+    private List<String> summaryCourses() {
+        return viewModel.getCourseCards().stream().map(CourseCardData::code).toList();
     }
 
     private List<String> titles(TaskFilter filter) {

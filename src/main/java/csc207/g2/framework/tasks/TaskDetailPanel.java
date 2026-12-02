@@ -27,6 +27,7 @@ import java.awt.Desktop;
 import java.awt.GridLayout;
 import java.net.URI;
 import java.time.format.DateTimeFormatter;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -72,13 +73,15 @@ public class TaskDetailPanel extends JPanel {
         clearSelection();
     }
 
-    /** Redraws the selected task from the latest rows, or clears the pane if it is gone. */
+    /** Redraws the selected task from the latest rows, or clears the pane if it is gone or its course was hidden. */
     private void refresh(DashboardViewModel viewModel) {
         if (currentTask == null) {
             return;
         }
+        Set<String> hidden = viewModel.getHiddenCourses();
         setTask(viewModel.getTaskRows().stream()
                 .filter(row -> row.id().equals(currentTask.id()))
+                .filter(row -> row.courseCode() == null || !hidden.contains(row.courseCode()))
                 .findFirst()
                 .map(TaskDetailData::from)
                 .orElse(null));
