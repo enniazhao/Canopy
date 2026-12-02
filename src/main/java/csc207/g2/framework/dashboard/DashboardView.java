@@ -58,7 +58,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged) {
         this(viewModel, onFilter, onSync, onCourseSummary, taskList, taskDetail,
@@ -73,7 +73,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
                          JComponent pomodoroBar) {
@@ -107,10 +107,12 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             sidebar.moveCourse(code, group);
             taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
             courseSummary.setGroupLookup(sidebar::groupOf);
+            home.setGroupLookup(sidebar::groupOf);
             onTasksChanged.run();
         });
         taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
         courseSummary.setGroupLookup(sidebar::groupOf);
+        home.setGroupLookup(sidebar::groupOf);
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);

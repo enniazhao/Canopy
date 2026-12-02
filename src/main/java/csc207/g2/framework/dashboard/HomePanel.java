@@ -33,6 +33,8 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import java.util.Map;
 import java.util.TreeMap;
+import csc207.g2.adapters.dashboard.CourseGroup;
+import java.util.function.Function;
 
 /** Landing page: summary cards and the next few outstanding deadlines (click one to open it). */
 public class HomePanel extends JPanel {
@@ -45,6 +47,7 @@ public class HomePanel extends JPanel {
     private final Supplier<OverdueCutoffOption> overdueCutoff;
     private final Consumer<TaskRowData> onOpenTask;
     private Supplier<List<String>> courseCodes = List::of;
+    private Function<String, CourseGroup> groupOf = code -> CourseGroup.ACTIVE;
     private final JLabel overdueValue = new JLabel("0");
     private final JLabel weekValue = new JLabel("0");
     private final JLabel todoValue = new JLabel("0");
@@ -169,6 +172,12 @@ public class HomePanel extends JPanel {
         this.courseCodes = courseCodes;
     }
 
+    /** Where each course sits: only Active courses get a progress card on Home. */
+    public void setGroupLookup(Function<String, CourseGroup> groupOf) {
+        this.groupOf = groupOf;
+        refresh();
+    }
+
     public void setLastSynced(LocalDateTime time) {
         this.lastSynced = time;
         lastSyncedLabel.setText("Last synced: " + (time == null ? "never" : time.format(SYNCED)));
@@ -196,6 +205,9 @@ public class HomePanel extends JPanel {
                 p[0]++;
             }
         }
+
+        // Archived and Miscellaneous courses don't get a progress card on Home.
+        progress.keySet().removeIf(code -> groupOf.apply(code) != CourseGroup.ACTIVE);
 
         courses.removeAll();
         if (progress.isEmpty()) {
