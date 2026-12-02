@@ -84,7 +84,7 @@ class SidebarPanelTest {
     private SidebarPanel newSidebar() throws Exception {
         AtomicReference<SidebarPanel> sidebar = new AtomicReference<>();
         onUiThread(() -> sidebar.set(new SidebarPanel(filters::add, () -> { }, () -> { }, () -> { }, () -> { },
-                (code, hide) -> hideRequests.add(code + (hide ? " hidden" : " shown")))));
+                () -> { }, (code, hide) -> hideRequests.add(code + (hide ? " hidden" : " shown")))));
         return sidebar.get();
     }
 

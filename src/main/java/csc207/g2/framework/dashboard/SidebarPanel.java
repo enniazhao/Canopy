@@ -54,6 +54,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable onOpenSummary;
     private final Runnable onOpenSettings;
     private final Runnable onOpenHome;
+    private final Runnable onOpenCalendar;
     private final BiConsumer<String, Boolean> onSetCourseHidden;
 
     private final ButtonGroup navGroup = new ButtonGroup();
@@ -72,6 +73,7 @@ public class SidebarPanel extends JPanel {
                         Runnable onOpenSummary,
                         Runnable onOpenSettings,
                         Runnable onOpenHome,
+                        Runnable onOpenCalendar,
                         BiConsumer<String, Boolean> onSetCourseHidden) {
         super(new BorderLayout());
         this.onFilter = onFilter;
@@ -79,6 +81,7 @@ public class SidebarPanel extends JPanel {
         this.onOpenSummary = onOpenSummary;
         this.onOpenSettings = onOpenSettings;
         this.onOpenHome = onOpenHome;
+        this.onOpenCalendar = onOpenCalendar;
         this.onSetCourseHidden = onSetCourseHidden;
 
         putClientProperty(FlatClientProperties.STYLE,
@@ -191,6 +194,7 @@ public class SidebarPanel extends JPanel {
         addQuick(nav, "Upcoming", Kind.UPCOMING);
         addQuick(nav, "Overdue", Kind.OVERDUE);
         addQuick(nav, "Completed", Kind.COMPLETED);
+        nav.add(navButton("This Week", onOpenCalendar));
 
         nav.add(Box.createVerticalStrut(16));
         nav.add(buildSectionHeader("COURSES"));
