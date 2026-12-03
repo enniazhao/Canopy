@@ -71,6 +71,9 @@ import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
 import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
 import csc207.g2.usecase.tasks.ToggleCompletionInteractor;
 import csc207.g2.framework.dashboard.HomePanel;
+import csc207.g2.adapters.tasks.SetCustomDueDateController;
+import csc207.g2.adapters.tasks.SetCustomDueDatePresenter;
+import csc207.g2.usecase.tasks.SetCustomDueDateInteractor;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -183,6 +186,8 @@ public class AppBuilder {
 
         ToggleCompletionController toggleController = new ToggleCompletionController(new ToggleCompletionInteractor(
                 new ToggleCompletionPresenter(dashboardViewModel), localTaskDataAccess));
+        SetCustomDueDateController dueDateController = new SetCustomDueDateController(
+                new SetCustomDueDateInteractor(new SetCustomDueDatePresenter(dashboardViewModel), localTaskDataAccess));
         DeleteCustomTaskController deleteController = new DeleteCustomTaskController(new DeleteCustomTaskInteractor(
                 new DeleteCustomTaskPresenter(dashboardViewModel), localTaskDataAccess));
         AddTaskViewModel addTaskViewModel = new AddTaskViewModel();
@@ -211,6 +216,8 @@ public class AppBuilder {
                 pomodoroViewModel,
                 task -> pomodoroController.focusTask(task.id(), task.title(), task.courseCode())
         );
+        taskDetailPanel.setDueDateHandler((task, date) ->
+                dueDateController.execute(task.id(), task.isCanvasAssignment(), date));
         TaskListViewModel taskListViewModel = new TaskListViewModel();
         SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
                 new SearchTasksPresenter(taskListViewModel, dashboardViewModel), Clock.systemDefaultZone()),

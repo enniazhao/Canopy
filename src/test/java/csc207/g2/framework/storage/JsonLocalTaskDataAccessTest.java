@@ -11,8 +11,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
-
+import java.time.LocalDateTime;
+import java.nio.file.Files;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JsonLocalTaskDataAccessTest {
 
@@ -54,5 +56,28 @@ class JsonLocalTaskDataAccessTest {
                     .orElseThrow();
             assertEquals("{not json", Files.readString(backup));
         }
+    }
+
+    @Test
+    void savesAndReloadsCustomDueDates(@TempDir Path dir) {
+        JsonLocalTaskDataAccess access = new JsonLocalTaskDataAccess(dir.resolve("tasks.json"));
+        LocalTaskData data = new LocalTaskData();
+        data.getCustomDueDates().put("9001", LocalDateTime.of(2026, 12, 4, 17, 0));
+
+        access.saveLocalData(data);
+        LocalTaskData loaded = access.loadLocalData();
+
+        assertEquals(LocalDateTime.of(2026, 12, 4, 17, 0), loaded.getCustomDueDates().get("9001"));
+    }
+
+    @Test
+    void anOldFileWithoutCustomDueDatesStillLoads(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("tasks.json");
+        Files.writeString(file, "{\"completedAssignmentIds\":[1],\"customTasks\":[]}");
+
+        LocalTaskData loaded = new JsonLocalTaskDataAccess(file).loadLocalData();
+
+        assertTrue(loaded.getCustomDueDates().isEmpty());
+        assertTrue(loaded.getCompletedAssignmentIds().contains(1));
     }
 }

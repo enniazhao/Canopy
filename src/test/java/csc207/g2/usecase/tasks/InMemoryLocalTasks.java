@@ -5,6 +5,7 @@ import csc207.g2.entities.LocalTaskData;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
 
 /** In-memory storage that, like a file, only keeps what is saved. */
 public class InMemoryLocalTasks implements LocalTaskDataAccessInterface {
@@ -28,6 +29,7 @@ public class InMemoryLocalTasks implements LocalTaskDataAccessInterface {
                 new ArrayList<>(data.getCustomTasks().stream()
                         .map(t -> new CustomTask(t.getId(), t.getTitle(), t.getNotes(), t.getDueDate(),
                                 t.getCourseId(), t.isCompleted()))
-                        .toList()));
+                        .toList()),
+                new HashMap<>(data.getCustomDueDates()));
     }
 }

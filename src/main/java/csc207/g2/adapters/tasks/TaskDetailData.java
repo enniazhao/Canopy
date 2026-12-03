@@ -14,22 +14,22 @@ public record TaskDetailData(String id,
                              boolean graded,
                              boolean completed,
                              String descriptionOrNotes,
-                             String htmlUrl) {
+                             String htmlUrl,
+                             boolean customDate,
+                             LocalDateTime originalDueAt) {
 
-    /** Builds the detail pane contents for the selected list row. */
+    /** A task whose due date is the original one. */
+    public TaskDetailData(String id, boolean isCanvasAssignment, String title, String courseCode,
+                          LocalDateTime dueAt, Double pointsPossible, double weightPercent, boolean submitted,
+                          boolean graded, boolean completed, String descriptionOrNotes, String htmlUrl) {
+        this(id, isCanvasAssignment, title, courseCode, dueAt, pointsPossible, weightPercent, submitted,
+                graded, completed, descriptionOrNotes, htmlUrl, false, null);
+    }
+
     public static TaskDetailData from(TaskRowData row) {
         return new TaskDetailData(
-                row.id(),
-                row.canvasAssignment(),
-                row.title(),
-                row.courseCode(),
-                row.dueAt(),
-                row.pointsPossible(),
-                row.weightPercent(),
-                row.submitted(),
-                row.graded(),
-                row.completed(),
-                row.description(),
-                row.htmlUrl());
+                row.id(), row.canvasAssignment(), row.title(), row.courseCode(), row.dueAt(),
+                row.pointsPossible(), row.weightPercent(), row.submitted(), row.graded(), row.completed(),
+                row.description(), row.htmlUrl(), row.customDate(), row.originalDueAt());
     }
 }
