@@ -239,7 +239,6 @@ public class SidebarPanel extends JPanel {
 
         homeButton = navButton("Home", onOpenHome);
         nav.add(homeButton);
-        nav.add(navButton("Home", onOpenHome));
         nav.add(navButton("Notepad", onOpenNotepad));
         nav.add(Box.createVerticalStrut(12));
 
