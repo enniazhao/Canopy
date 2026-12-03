@@ -32,6 +32,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
     private static final String HOME = "home";
+    private static final String NOTEPAD = "notepad";
 
     private static final int SIDEBAR_MIN = 160;
     private static final int SIDEBAR_MAX = 260;
@@ -60,9 +61,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent settings,
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
-                         Runnable onTasksChanged) {
+                         Runnable onTasksChanged,
+                         JComponent notepad) {
         this(viewModel, onFilter, onSync, onCourseSummary, taskList, taskDetail,
-                courseSummary, settings, home, weeklyCalendar, onTasksChanged, null);
+                courseSummary, settings, home, weeklyCalendar, onTasksChanged, notepad, null);
     }
 
     public DashboardView(DashboardViewModel viewModel,
@@ -76,6 +78,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
+                         JComponent notepad,
                          JComponent pomodoroBar) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
@@ -102,7 +105,8 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 },
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
-                () -> showTaskPage(true));
+                () -> showTaskPage(true),
+                () -> pages.show(pageHost, NOTEPAD));
         taskList.setCourseMover((code, group) -> {
             sidebar.moveCourse(code, group);
             taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
@@ -116,6 +120,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
+        pageHost.add(notepad, NOTEPAD);
         pages.show(pageHost, TASKS);
 
         JPanel workspace = new JPanel(new BorderLayout());

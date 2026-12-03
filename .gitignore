@@ -53,6 +53,11 @@ tasks-unreadable-*.json
 canvas-cache.json
 .canvas-cache-*.tmp
 
+### Notepad data ###
+notepad.json
+notepad-unreadable.json
+.notepad-*.tmp
+
 ### Course groups ###
 course-groups.json
 course-groups-unreadable.json
