@@ -73,6 +73,9 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     private String courseContext;
     private java.util.function.Predicate<String> hiddenCourse = code -> false;
     private BiConsumer<String, CourseGroup> onMoveCourse;
+    private Consumer<String> onOpenSummary;
+    private final JButton summaryButton = new JButton("Course summary");
+    private boolean summaryAvailable = true;
     private TaskFilter filter = TaskFilter.of(TaskFilter.Kind.TODO);
     private final DashboardViewModel viewModel;
     private final TaskListViewModel listViewModel;
@@ -143,6 +146,18 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         this.onMoveCourse = mover;
     }
 
+    /** Called with the course code when the "Course summary" button is pressed. */
+    public void setSummaryOpener(Consumer<String> opener) {
+        this.onOpenSummary = opener;
+    }
+
+    /** The button only shows for courses that have a card on the Course Summary page (not Archived or Personal). */
+    public void setSummaryAvailable(boolean available) {
+        this.summaryAvailable = available;
+        summaryButton.setVisible(available && courseContext != null
+                && !csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(courseContext));
+    }
+
     /** Courses whose tasks are hidden everywhere except when that course itself is selected. */
     public void setHiddenCourse(java.util.function.Predicate<String> hiddenCourse) {
         this.hiddenCourse = hiddenCourse;
@@ -153,7 +168,10 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     public void setCourseContext(String code) {
         this.courseContext = code;
         courseLabel.setText(code);
+        courseLabel.setToolTipText(code);
         courseRow.setVisible(code != null);
+        summaryButton.setVisible(summaryAvailable && code != null
+                && !csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(code));
         revalidate();
         repaint();
     }
@@ -174,9 +192,23 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         }
         moveButton.addActionListener(e -> menu.show(moveButton, 0, moveButton.getHeight()));
 
+        summaryButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        summaryButton.addActionListener(e -> {
+            if (onOpenSummary != null && courseContext != null) {
+                onOpenSummary.accept(courseContext);
+            }
+        });
+
+        // Both buttons sit together on the right. The name gets the space that's left and is trimmed with "…".
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        buttons.setOpaque(false);
+        buttons.add(summaryButton);
+        buttons.add(moveButton);
+
+        courseLabel.setMinimumSize(new java.awt.Dimension(0, 0));
         courseRow.setBorder(BorderFactory.createEmptyBorder(0, 16, 12, 12));
-        courseRow.add(courseLabel, BorderLayout.WEST);
-        courseRow.add(moveButton, BorderLayout.EAST);
+        courseRow.add(courseLabel, BorderLayout.CENTER);
+        courseRow.add(buttons, BorderLayout.EAST);
         courseRow.setVisible(false);
         return courseRow;
     }

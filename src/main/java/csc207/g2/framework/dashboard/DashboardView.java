@@ -32,6 +32,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private static final String SUMMARY = "summary";
     private static final String SETTINGS = "settings";
     private static final String HOME = "home";
+    private static final String NOTEPAD = "notepad";
 
     private static final int SIDEBAR_MIN = 160;
     private static final int SIDEBAR_MAX = 260;
@@ -58,11 +59,12 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
-                         Runnable onTasksChanged) {
+                         Runnable onTasksChanged,
+                         JComponent notepad) {
         this(viewModel, onFilter, onSync, onCourseSummary, taskList, taskDetail,
-                courseSummary, settings, home, weeklyCalendar, onTasksChanged, null);
+                courseSummary, settings, home, weeklyCalendar, onTasksChanged, notepad, null);
     }
 
     public DashboardView(DashboardViewModel viewModel,
@@ -73,9 +75,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
+                         JComponent notepad,
                          JComponent pomodoroBar) {
         super(new BorderLayout());
         this.onTasksChanged = onTasksChanged;
@@ -91,8 +94,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     showTaskPage(false);
-                    taskList.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
-                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
+                    String context = filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null;
+                    taskList.setCourseContext(context);
+                    taskList.setSummaryAvailable(context == null || !isArchived(context));
                     onFilter.accept(filter);
                 },
                 this::startSync,
@@ -102,20 +107,32 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 },
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
-                () -> showTaskPage(true));
+                () -> showTaskPage(true),
+                () -> pages.show(pageHost, NOTEPAD));
         taskList.setCourseMover((code, group) -> {
             sidebar.moveCourse(code, group);
             taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
             courseSummary.setGroupLookup(sidebar::groupOf);
+            home.setGroupLookup(sidebar::groupOf);
+            taskList.setSummaryAvailable(!isArchived(code));
             onTasksChanged.run();
         });
+
+        taskList.setSummaryOpener(code -> {
+            pages.show(pageHost, SUMMARY);
+            courseSummary.showCourse(code);
+        });
+
         taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
         courseSummary.setGroupLookup(sidebar::groupOf);
+        home.setGroupLookup(sidebar::groupOf);
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
+        pages.show(pageHost, HOME);
+        pageHost.add(notepad, NOTEPAD);
         pages.show(pageHost, TASKS);
 
         JPanel workspace = new JPanel(new BorderLayout());

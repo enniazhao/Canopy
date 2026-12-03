@@ -54,6 +54,8 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
                 .collect(Collectors.joining(", "));
         if (!failed.isEmpty()) {
             dashboardViewModel.setErrorMessage("Couldn't load assignments for " + failed);
+        } else {
+            dashboardViewModel.setLastSynced(LocalDateTime.now());
         }
     }
 

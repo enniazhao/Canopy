@@ -83,6 +83,9 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
 
+import csc207.g2.framework.dashboard.NotepadPanel;
+import csc207.g2.framework.storage.JsonNotepadDataAccess;
+
 /**
  * Composition root for Canopy.
  * Wires views, view models, controllers, and use case interactors together.
@@ -248,14 +251,27 @@ public class AppBuilder {
                 this::openTaskFromHome);
         dashboardViewModel.addPropertyChangeListener(evt -> {
             if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
-                SwingUtilities.invokeLater(homePanel::refresh);
+                SwingUtilities.invokeLater(() -> {
+                    homePanel.refresh();
+                    homePanel.setSyncing(dashboardViewModel.isSyncing());
+                });
             }
         });
+
+        homePanel.setOnOpenCourse(code -> dashboardView.selectCourse(code));
+        homePanel.setCourseCodes(dashboardViewModel::getCourses);
+        dashboardViewModel.addPropertyChangeListener(evt -> {
+            if (DashboardViewModel.SYNCED_CHANGED.equals(evt.getPropertyName())) {
+                SwingUtilities.invokeLater(() -> homePanel.setLastSynced(dashboardViewModel.getLastSynced()));
+            }
+        });
+
+        NotepadPanel notepadPanel = new NotepadPanel(new JsonNotepadDataAccess());
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
                 syncController::onSyncClicked,
-                () -> System.out.println("Course Summary opened"),
+                () -> { },
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,
@@ -263,6 +279,7 @@ public class AppBuilder {
                 homePanel,
                 weeklyCalendarPanel,
                 summaryController::execute,
+                notepadPanel,
                 pomodoroPanel
         );
 

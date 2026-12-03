@@ -9,7 +9,8 @@ import lombok.RequiredArgsConstructor;
 public enum SortKey {
     DUE_DATE(new SortByDueDate()),
     WEIGHT(new SortByWeight()),
-    NAME(new SortByName());
+    NAME(new SortByName()),
+    PRIORITY(new SortByPriority());
 
     private final SortStrategy strategy;
 }
