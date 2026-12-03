@@ -59,7 +59,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
                          JComponent notepad) {
@@ -75,7 +75,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                          JComponent taskDetail,
                          CourseSummaryPanel courseSummary,
                          JComponent settings,
-                         JComponent home,
+                         HomePanel home,
                          WeeklyCalendarPanel weeklyCalendar,
                          Runnable onTasksChanged,
                          JComponent notepad,
@@ -94,8 +94,10 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         sidebar = new SidebarPanel(
                 filter -> {
                     showTaskPage(false);
-                    taskList.setCourseContext(filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
-                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null);
+                    String context = filter.kind() == TaskFilter.Kind.COURSE ? filter.courseCode()
+                            : filter.kind() == TaskFilter.Kind.PERSONAL ? SidebarPanel.PERSONAL : null;
+                    taskList.setCourseContext(context);
+                    taskList.setSummaryAvailable(context == null || !isArchived(context));
                     onFilter.accept(filter);
                 },
                 this::startSync,
@@ -111,15 +113,25 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             sidebar.moveCourse(code, group);
             taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
             courseSummary.setGroupLookup(sidebar::groupOf);
+            home.setGroupLookup(sidebar::groupOf);
+            taskList.setSummaryAvailable(!isArchived(code));
             onTasksChanged.run();
         });
+
+        taskList.setSummaryOpener(code -> {
+            pages.show(pageHost, SUMMARY);
+            courseSummary.showCourse(code);
+        });
+
         taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
         courseSummary.setGroupLookup(sidebar::groupOf);
+        home.setGroupLookup(sidebar::groupOf);
 
         pageHost.add(taskSplit, TASKS);
         pageHost.add(courseSummary, SUMMARY);
         pageHost.add(settings, SETTINGS);
         pageHost.add(home, HOME);
+        pages.show(pageHost, HOME);
         pageHost.add(notepad, NOTEPAD);
         pages.show(pageHost, TASKS);
 

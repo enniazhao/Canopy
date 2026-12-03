@@ -11,12 +11,14 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
 
 public class DashboardViewModel {
 
     public static final String STATE_CHANGED = "state";
     public static final String ERROR_CHANGED = "error";
     public static final String SUMMARY_CHANGED = "summary";
+    public static final String SYNCED_CHANGED = "synced";
 
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
@@ -38,6 +40,8 @@ public class DashboardViewModel {
     private String errorMessage;
     @Getter
     private OverdueCutoffOption overdueCutoff = OverdueCutoffOption.DEFAULT;
+    @Getter
+    private LocalDateTime lastSynced;
 
     public void setOverdueCutoff(OverdueCutoffOption overdueCutoff) {
         this.overdueCutoff = overdueCutoff != null ? overdueCutoff : OverdueCutoffOption.DEFAULT;
@@ -53,6 +57,11 @@ public class DashboardViewModel {
         boolean old = this.syncing;
         this.syncing = syncing;
         support.firePropertyChange(STATE_CHANGED, old, syncing);
+    }
+
+    public void setLastSynced(LocalDateTime lastSynced) {
+        this.lastSynced = lastSynced;
+        support.firePropertyChange(SYNCED_CHANGED, null, lastSynced);
     }
 
     /** @param courseIds the same courses, from course code to id */
