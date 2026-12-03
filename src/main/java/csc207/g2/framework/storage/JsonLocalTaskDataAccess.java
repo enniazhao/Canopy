@@ -15,10 +15,19 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Objects;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializer;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 
 public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
+            .registerTypeAdapter(LocalDateTime.class,
+                    (JsonSerializer<LocalDateTime>) (value, type, context) -> new JsonPrimitive(value.toString()))
+            .registerTypeAdapter(LocalDateTime.class,
+                    (JsonDeserializer<LocalDateTime>) (json, type, context) -> LocalDateTime.parse(json.getAsString()))
             .create();
 
     private final Path tasksFile;
@@ -53,6 +62,9 @@ public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
         }
         if (data.getCustomTasks() == null) {
             data.setCustomTasks(new ArrayList<>());
+        }
+        if (data.getCustomDueDates() == null) {
+            data.setCustomDueDates(new HashMap<>());
         }
         return data;
     }

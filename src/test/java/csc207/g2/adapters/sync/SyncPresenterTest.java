@@ -88,4 +88,37 @@ class SyncPresenterTest {
         assertTrue(viewModel.isSyncing());
         assertEquals(null, viewModel.getErrorMessage());
     }
+
+    @Test
+    void aCustomDueDateReplacesTheCanvasDateButTheCanvasDateIsKept() {
+        SyncedAssignment assignment = new SyncedAssignment(10, "Lab 1", "2026-12-04T23:59:00Z", null, 25,
+                null, false, false, false, java.time.LocalDateTime.of(2026, 12, 2, 9, 30));
+        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true,
+                List.of(new SyncedGroup("Labs", 10, List.of(assignment))));
+        DashboardViewModel viewModel = new DashboardViewModel();
+
+        new SyncPresenter(viewModel, java.time.ZoneOffset.UTC)
+                .prepareSuccessView(new SyncCoursesOutputData(List.of(course), List.of()));
+
+        TaskRowData row = viewModel.getTaskRows().get(0);
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 2, 9, 30), row.dueAt());
+        assertTrue(row.customDate());
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 4, 23, 59), row.originalDueAt());
+    }
+
+    @Test
+    void anAssignmentWithoutACustomDateUsesTheCanvasDate() {
+        SyncedAssignment assignment = new SyncedAssignment(10, "Lab 1", "2026-12-04T23:59:00Z", null, 25,
+                null, false, false, false);
+        SyncedCourse course = new SyncedCourse(1, "CSC207", "Software Design", true,
+                List.of(new SyncedGroup("Labs", 10, List.of(assignment))));
+        DashboardViewModel viewModel = new DashboardViewModel();
+
+        new SyncPresenter(viewModel, java.time.ZoneOffset.UTC)
+                .prepareSuccessView(new SyncCoursesOutputData(List.of(course), List.of()));
+
+        TaskRowData row = viewModel.getTaskRows().get(0);
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 4, 23, 59), row.dueAt());
+        assertFalse(row.customDate());
+    }
 }
