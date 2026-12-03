@@ -59,6 +59,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable onOpenSettings;
     private final Runnable onOpenHome;
     private final Runnable onOpenCalendar;
+    private final Runnable onOpenNotepad;
 
     private final ButtonGroup navGroup = new ButtonGroup();
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
@@ -78,7 +79,8 @@ public class SidebarPanel extends JPanel {
                         Runnable onOpenSummary,
                         Runnable onOpenSettings,
                         Runnable onOpenHome,
-                        Runnable onOpenCalendar) {
+                        Runnable onOpenCalendar,
+                        Runnable onOpenNotepad) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
@@ -86,6 +88,7 @@ public class SidebarPanel extends JPanel {
         this.onOpenSettings = onOpenSettings;
         this.onOpenHome = onOpenHome;
         this.onOpenCalendar = onOpenCalendar;
+        this.onOpenNotepad = onOpenNotepad;
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -234,6 +237,7 @@ public class SidebarPanel extends JPanel {
         ScrollableStackPanel nav = new ScrollableStackPanel(12, HORIZONTAL_MARGIN, 4, HORIZONTAL_MARGIN);
 
         nav.add(navButton("Home", onOpenHome));
+        nav.add(navButton("Notepad", onOpenNotepad));
         nav.add(Box.createVerticalStrut(12));
 
         nav.add(buildSectionHeader("TASKS"));
