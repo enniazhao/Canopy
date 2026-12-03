@@ -9,7 +9,8 @@ import lombok.RequiredArgsConstructor;
 public enum SortOption {
     DUE_DATE("Due Date", SortKey.DUE_DATE),
     WEIGHT("Weight", SortKey.WEIGHT),
-    NAME("Name", SortKey.NAME);
+    NAME("Name", SortKey.NAME),
+    PRIORITY("Priority (Recommended)", SortKey.PRIORITY);
 
     private final String label;
     @Getter
@@ -19,4 +20,5 @@ public enum SortOption {
     public String toString() {
         return label;
     }
+
 }
