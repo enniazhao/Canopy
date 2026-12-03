@@ -47,6 +47,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
     private final CardLayout taskPages = new CardLayout();
     private final JPanel taskPageHost = new JPanel(taskPages);
     private final WeeklyCalendarPanel weeklyCalendar;
+    private final JComponent weeklyProgress;
     private final SplitPane taskSplit;
     private int listDivider = 460;
     private int calendarDivider = -1;
@@ -85,10 +86,16 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
         this.onSync = onSync;
         this.viewModel = viewModel;
         this.weeklyCalendar = weeklyCalendar;
+        weeklyProgress = weeklyCalendar.progressComponent();
+        weeklyProgress.setVisible(false);
+
+        JPanel detailColumn = new JPanel(new BorderLayout());
+        detailColumn.add(weeklyProgress, BorderLayout.NORTH);
+        detailColumn.add(taskDetail, BorderLayout.CENTER);
 
         taskPageHost.add(taskList, TASKS);
         taskPageHost.add(weeklyCalendar, CALENDAR);
-        taskSplit = buildTasksCard(taskPageHost, taskDetail);
+        taskSplit = buildTasksCard(taskPageHost, detailColumn);
         this.viewModel.addPropertyChangeListener(this);
 
         sidebar = new SidebarPanel(
@@ -215,6 +222,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
             }
         }
         taskPages.show(taskPageHost, calendar ? CALENDAR : TASKS);
+        weeklyProgress.setVisible(calendar);
         if (calendar) {
             weeklyCalendar.refresh();
         }
