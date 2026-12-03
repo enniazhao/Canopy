@@ -31,6 +31,13 @@ import java.net.URI;
 import java.time.format.DateTimeFormatter;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerDateModel;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Calendar;
+import java.util.Date;
+import java.awt.FlowLayout;
 
 /**
  * Right-hand detail pane displaying either a Canvas assignment or a custom task.
@@ -45,6 +52,12 @@ public class TaskDetailPanel extends JPanel {
 
     private final BiConsumer<TaskDetailData, Boolean> onToggleComplete;
     private final Consumer<TaskDetailData> onDeleteTask;
+    private BiConsumer<TaskDetailData, LocalDateTime> onSetDueDate;
+
+    /** Called with the new date, or null to go back to the original, when the student changes a due date. */
+    public void setDueDateHandler(BiConsumer<TaskDetailData, LocalDateTime> handler) {
+        this.onSetDueDate = handler;
+    }
     private final PomodoroViewModel pomodoroViewModel;
     private final Consumer<TaskDetailData> onFocusTask;
 
@@ -146,8 +159,47 @@ public class TaskDetailPanel extends JPanel {
 
         page.add(buildHeader(task), BorderLayout.NORTH);
         page.add(buildBodyCard(task), BorderLayout.CENTER);
-        page.add(buildActionBar(task), BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout(0, 8));
+        south.setOpaque(false);
+        south.add(buildDueDateEditor(task), BorderLayout.NORTH);
+        south.add(buildActionBar(task), BorderLayout.SOUTH);
+        page.add(south, BorderLayout.SOUTH);
         return page;
+    }
+
+    private JPanel buildDueDateEditor(TaskDetailData task) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row.setOpaque(false);
+
+        LocalDateTime start = task.dueAt() != null ? task.dueAt() : LocalDateTime.now().withHour(23).withMinute(59);
+        SpinnerDateModel model = new SpinnerDateModel(
+                Date.from(start.atZone(ZoneId.systemDefault()).toInstant()), null, null, Calendar.MINUTE);
+        JSpinner spinner = new JSpinner(model);
+        spinner.setEditor(new JSpinner.DateEditor(spinner, task.isCanvasAssignment() ? "MMM d, yyyy h:mm a" : "MMM d, yyyy"));
+
+        JButton set = new JButton("Set my due date");
+        set.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        set.addActionListener(e -> {
+            if (onSetDueDate != null && currentTask != null) {
+                LocalDateTime chosen = ((Date) spinner.getValue()).toInstant()
+                        .atZone(ZoneId.systemDefault()).toLocalDateTime();
+                onSetDueDate.accept(currentTask, chosen);
+            }
+        });
+
+        JButton reset = new JButton(task.isCanvasAssignment() ? "Reset to Canvas date" : "Clear due date");
+        reset.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        reset.setEnabled(task.isCanvasAssignment() ? task.customDate() : task.dueAt() != null);
+        reset.addActionListener(e -> {
+            if (onSetDueDate != null && currentTask != null) {
+                onSetDueDate.accept(currentTask, null);
+            }
+        });
+
+        row.add(spinner);
+        row.add(set);
+        row.add(reset);
+        return row;
     }
 
     private JPanel buildHeader(TaskDetailData task) {
@@ -251,6 +303,10 @@ public class TaskDetailPanel extends JPanel {
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         String dueStr = task.dueAt() != null ? task.dueAt().format(COMPACT_DUE) : "No due date";
+        if (task.customDate()) {
+            String canvas = task.originalDueAt() != null ? task.originalDueAt().format(COMPACT_DUE) : "none";
+            dueStr = dueStr + "  (Canvas: " + canvas + ")";
+        }
         String pointsStr = task.pointsPossible() != null
                 ? UiBadge.formatNumber(task.pointsPossible()) + " pts"
                 : "Ungraded";
@@ -261,7 +317,7 @@ public class TaskDetailPanel extends JPanel {
                 : task.graded() ? "Graded"
                 : "Not submitted";
 
-        grid.add(metaItem("Due Date", dueStr, null));
+        grid.add(metaItem(task.customDate() ? "My Due Date" : "Due Date", dueStr, null));
         grid.add(metaItem("Submission", statusStr,
                 (task.submitted() || task.graded()) ? "Component.success.focusedBorderColor" : MUTED));
         grid.add(metaItem("Points Possible", pointsStr, null));

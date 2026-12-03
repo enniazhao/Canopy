@@ -84,11 +84,13 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
                 for (SyncedAssignment assignment : group.assignments()) {
                     String id = String.valueOf(assignment.id());
                     taskIds.add(id);
+                    LocalDateTime canvasDue = toLocalDueDate(assignment.dueAt());
+                    LocalDateTime custom = assignment.customDueAt();
                     taskRows.add(new TaskRowData(
                             id,
                             assignment.title(),
                             course.code(),
-                            toLocalDueDate(assignment.dueAt()),
+                            custom != null ? custom : canvasDue,
                             group.weightPercent(),
                             assignment.completed(),
                             assignment.submitted(),
@@ -96,7 +98,9 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
                             true,
                             assignment.description(),
                             assignment.pointsPossible(),
-                            assignment.htmlUrl()));
+                            assignment.htmlUrl(),
+                            custom != null,
+                            canvasDue));
                 }
                 outlineGroups.add(new CourseOutline.Group(group.name(), group.weightPercent(), taskIds));
             }
