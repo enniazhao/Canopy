@@ -3,8 +3,8 @@ package csc207.g2.framework.dashboard;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.storage.JsonNotepadDataAccess;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
+import csc207.g2.entities.Note;
+import csc207.g2.entities.NotepadRun;
 import csc207.g2.framework.storage.PdfNoteExporter;
 
 import javax.swing.Action;
@@ -136,7 +136,7 @@ public class NotepadPanel extends JPanel {
     public NotepadPanel(JsonNotepadDataAccess storage) {
         super(new BorderLayout());
         this.storage = storage;
-        this.notes = storage.load();
+        this.notes = storage.loadNotes();
         autosaveTimer.setRepeats(false);
         statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         statusLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
@@ -755,7 +755,7 @@ public class NotepadPanel extends JPanel {
             if (note != null) {
                 if (note.runs != null && !note.runs.isEmpty()) {
                     int pos = 0;
-                    for (Run run : note.runs) {
+                    for (NotepadRun run: note.runs) {
                         String text = run.text == null ? "" : run.text;
                         AttributeSet look;
                         if (run.table != null) {
@@ -774,7 +774,7 @@ public class NotepadPanel extends JPanel {
                         pos += text.length();
                     }
                 } else if (note.body != null && !note.body.isEmpty()) {
-                    doc.insertString(0, note.body, attributesOf(new Run()));
+                    doc.insertString(0, note.body, attributesOf(new NotepadRun()));
                 }
             }
         } catch (BadLocationException e) {
@@ -824,9 +824,9 @@ public class NotepadPanel extends JPanel {
         current.runs = extractRuns();
     }
 
-    private List<Run> extractRuns() {
+    private List<NotepadRun> extractRuns() {
         StyledDocument doc = bodyPane.getStyledDocument();
-        List<Run> runs = new ArrayList<>();
+        List<NotepadRun> runs = new ArrayList<>();
         int length = doc.getLength();
         int pos = 0;
         try {
@@ -834,7 +834,7 @@ public class NotepadPanel extends JPanel {
                 Element element = doc.getCharacterElement(pos);
                 int end = Math.min(element.getEndOffset(), length);
                 AttributeSet a = element.getAttributes();
-                Run run = new Run();
+                NotepadRun run = new NotepadRun();
                 run.text = doc.getText(pos, end - pos);
                 Component embedded = StyleConstants.getComponent(a);
                 if (embedded instanceof TableBlock block) {
@@ -860,7 +860,7 @@ public class NotepadPanel extends JPanel {
         return runs;
     }
 
-    private static AttributeSet attributesOf(Run run) {
+    private static AttributeSet attributesOf(NotepadRun run) {
         SimpleAttributeSet a = new SimpleAttributeSet();
         StyleConstants.setBold(a, run.bold);
         StyleConstants.setItalic(a, run.italic);
@@ -880,7 +880,7 @@ public class NotepadPanel extends JPanel {
 
     private boolean save(String successMessage) {
         try {
-            storage.save(notes);
+            storage.saveNotes(notes);
             Toast.success(successMessage);
             autosaveTimer.stop();
             statusLabel.setText(savedText());
@@ -902,7 +902,7 @@ public class NotepadPanel extends JPanel {
 
     private void autosave() {
         try {
-            storage.save(notes);
+            storage.saveNotes(notes);
             statusLabel.setText(savedText());
         } catch (RuntimeException e) {
             statusLabel.setText("Couldn't save");
