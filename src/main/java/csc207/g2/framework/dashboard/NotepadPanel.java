@@ -72,6 +72,9 @@ import csc207.g2.adapters.notepad.SearchNotesController;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.awt.Font;
+import javax.swing.text.DefaultStyledDocument;
+import javax.swing.text.Document;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
@@ -98,10 +101,23 @@ public class NotepadPanel extends JPanel {
     private final NotepadViewModel viewModel;
     private final SaveNotesController saveController;
     private final DeleteNoteController deleteController;
+    private final SearchNotesController searchController;
+    private final JTextField searchField = new JTextField();
+    private Set<String> visibleIds;          // null = show every page
+    private boolean refreshingList;
+
+    private static final float[] ZOOM_STEPS = {0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f};
+    private int zoomIndex = 2;
+    private final ZoomStyleContext styles = new ZoomStyleContext();
+    private final JButton zoomOutButton = new JButton("\u2212");
+    private final JButton zoomResetButton = new JButton("100%");
+    private final JButton zoomInButton = new JButton("+");
     private final List<Note> notes = new ArrayList<>();
     private final DefaultListModel<Note> listModel = new DefaultListModel<>();
     private final JList<Note> list = new JList<>(listModel);
     private final JTextField titleField = new JTextField();
+    private float zoom = 1f;
+
     /** A text pane that is always exactly one page wide, however big the window is. */
     private final JTextPane bodyPane = new JTextPane() {
         @Override
@@ -111,13 +127,13 @@ public class NotepadPanel extends JPanel {
 
         @Override
         public void setBounds(int x, int y, int width, int height) {
-            super.setBounds(x, y, PAGE_WIDTH, height);
+            super.setBounds(x, y, (int) (PAGE_WIDTH * zoom), height);
         }
 
         @Override
         public Dimension getPreferredSize() {
             Dimension d = super.getPreferredSize();
-            return new Dimension(PAGE_WIDTH, Math.max(d.height, PAGE_HEIGHT));
+            return new Dimension((int) (PAGE_WIDTH * zoom), Math.max(d.height, (int) (PAGE_HEIGHT * zoom)));
         }
     };
     private final JButton deleteButton = new JButton("Delete");
@@ -143,16 +159,23 @@ public class NotepadPanel extends JPanel {
     private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
 
     public NotepadPanel(NotepadViewModel viewModel, LoadNotesController loadController,
-                        SaveNotesController saveController, DeleteNoteController deleteController) {
+                        SaveNotesController saveController, DeleteNoteController deleteController,
+                        SearchNotesController searchController) {
         super(new BorderLayout());
         this.viewModel = viewModel;
         this.saveController = saveController;
         this.deleteController = deleteController;
+        this.searchController = searchController;
         viewModel.addPropertyChangeListener(this::onViewModelChange);
         autosaveTimer.setRepeats(false);
         statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         statusLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
-
+        bodyPane.setEditorKit(new StyledEditorKit() {
+            @Override
+            public Document createDefaultDocument() {
+                return new DefaultStyledDocument(styles);
+            }
+        });
         Style base = bodyPane.getStyle(StyleContext.DEFAULT_STYLE);
         StyleConstants.setFontFamily(base, FAMILIES[0]);
         StyleConstants.setFontSize(base, DEFAULT_SIZE);
@@ -161,7 +184,7 @@ public class NotepadPanel extends JPanel {
         newPage.addActionListener(e -> addPage());
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !refreshingList) {
                 show(list.getSelectedValue());
             }
         });
@@ -173,7 +196,12 @@ public class NotepadPanel extends JPanel {
         JPanel pageButtons = new JPanel(new GridLayout(1, 2, 8, 0));
         pageButtons.add(newPage);
         pageButtons.add(deleteButton);
-        left.add(pageButtons, BorderLayout.NORTH);
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search pages");
+        onChange(searchField, () -> runSearch(searchField.getText()));
+        JPanel leftTop = new JPanel(new BorderLayout(0, 6));
+        leftTop.add(pageButtons, BorderLayout.NORTH);
+        leftTop.add(searchField, BorderLayout.CENTER);
+        left.add(leftTop, BorderLayout.NORTH);
         left.add(new JScrollPane(list), BorderLayout.CENTER);
 
         titleField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Page title");
@@ -214,7 +242,12 @@ public class NotepadPanel extends JPanel {
         JScrollPane bodyScroll = new JScrollPane(desk);
         bodyScroll.setBorder(BorderFactory.createEmptyBorder());
         bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
-        bodyScroll.getHorizontalScrollBar().setUnitIncrement(16);
+        bodyScroll.addMouseWheelListener(e -> {
+            if (e.isControlDown()) {
+                setZoom(zoomIndex - (int) Math.signum(e.getPreciseWheelRotation()));
+                e.consume();
+            }
+        });
         right.add(bodyScroll, BorderLayout.CENTER);
 
         add(left, BorderLayout.WEST);
@@ -301,8 +334,7 @@ public class NotepadPanel extends JPanel {
             case NotepadViewModel.NOTES_LOADED -> {
                 notes.clear();
                 notes.addAll(viewModel.getNotes());
-                listModel.clear();
-                notes.forEach(listModel::addElement);
+                refreshList();
                 if (listModel.isEmpty()) {
                     show(null);
                 } else {
@@ -313,8 +345,7 @@ public class NotepadPanel extends JPanel {
             case NotepadViewModel.DELETED -> {
                 int index = Math.max(0, list.getSelectedIndex());
                 notes.removeIf(n -> n.id.equals(viewModel.getDeletedNoteId()));
-                listModel.clear();
-                notes.forEach(listModel::addElement);
+                refreshList();
                 if (listModel.isEmpty()) {
                     show(null);
                 } else {
@@ -329,6 +360,10 @@ public class NotepadPanel extends JPanel {
                         Toast.success(viewModel.getMessage());
                     }
                 }
+            }
+            case NotepadViewModel.SEARCH_RESULT -> {
+                visibleIds = new HashSet<>(viewModel.getMatchingNoteIds());
+                refreshList();
             }
             default -> { }
         }
@@ -402,6 +437,16 @@ public class NotepadPanel extends JPanel {
         tableButton.setToolTipText("Insert a table at the caret");
         tableButton.addActionListener(e -> insertTable());
 
+        for (JButton b : new JButton[] {zoomOutButton, zoomResetButton, zoomInButton}) {
+            b.setFocusable(false);
+        }
+        zoomOutButton.setToolTipText("Zoom out (or Ctrl+scroll)");
+        zoomInButton.setToolTipText("Zoom in (or Ctrl+scroll)");
+        zoomResetButton.setToolTipText("Reset zoom");
+        zoomOutButton.addActionListener(e -> setZoom(zoomIndex - 1));
+        zoomInButton.addActionListener(e -> setZoom(zoomIndex + 1));
+        zoomResetButton.addActionListener(e -> setZoom(2));
+
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row1.setOpaque(false);
         row1.add(boldButton);
@@ -419,6 +464,9 @@ public class NotepadPanel extends JPanel {
         row2.add(spacingBox);
         row2.add(bulletButton);
         row2.add(tableButton);
+        row2.add(zoomOutButton);
+        row2.add(zoomResetButton);
+        row2.add(zoomInButton);
 
         JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
         bar.setOpaque(false);
@@ -741,9 +789,82 @@ public class NotepadPanel extends JPanel {
         }
     }
 
+    // ---- search ----
+
+    private void runSearch(String query) {
+        searchController.execute(new ArrayList<>(notes), query, null);
+    }
+
+    private boolean matchesFilter(Note note) {
+        return visibleIds == null || visibleIds.contains(note.id);
+    }
+
+    /** Rebuilds the page list from the notes that match the search, keeping the open page if it still matches. */
+    private void refreshList() {
+        Note keep = current;
+        refreshingList = true;
+        try {
+            listModel.clear();
+            for (Note n : notes) {
+                if (matchesFilter(n)) {
+                    listModel.addElement(n);
+                }
+            }
+            if (keep != null && listModel.contains(keep)) {
+                list.setSelectedValue(keep, true);
+            }
+        } finally {
+            refreshingList = false;
+        }
+        if (keep != null && !listModel.contains(keep)) {
+            show(null);
+        }
+    }
+
+// ---- zoom ----
+
+    private void setZoom(int index) {
+        zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
+        zoom = ZOOM_STEPS[zoomIndex];
+        styles.setZoom(zoom);
+        zoomResetButton.setText(Math.round(zoom * 100) + "%");
+        zoomOutButton.setEnabled(zoomIndex > 0);
+        zoomInButton.setEnabled(zoomIndex < ZOOM_STEPS.length - 1);
+
+        StyledDocument doc = bodyPane.getStyledDocument();
+        boolean wasLoading = loading;
+        loading = true;   // so this refresh isn't treated as an edit (no sync, no autosave)
+        try {
+            if (doc.getLength() > 0) {
+                // An empty attribute change makes every text view re-read its font.
+                doc.setCharacterAttributes(0, doc.getLength(), new SimpleAttributeSet(), false);
+            }
+        } finally {
+            loading = wasLoading;
+        }
+        bodyPane.revalidate();
+        bodyPane.repaint();
+    }
+
+    /** Scales every font the text pane draws, without touching the saved sizes. */
+    private static final class ZoomStyleContext extends StyleContext {
+        private float zoom = 1f;
+
+        void setZoom(float zoom) {
+            this.zoom = zoom;
+        }
+
+        @Override
+        public Font getFont(AttributeSet attr) {
+            Font font = super.getFont(attr);
+            return zoom == 1f ? font : font.deriveFont(font.getSize2D() * zoom);
+        }
+    }
+
     // ---- pages ----
 
     private void addPage() {
+        searchField.setText("");
         Note note = new Note();
         notes.add(note);
         listModel.addElement(note);
@@ -773,6 +894,7 @@ public class NotepadPanel extends JPanel {
             autosave();
         }
         current = note;
+        lastFormat = null;   // don't carry the previous page's formatting into this one
         loading = true;
         try {
             titleField.setText(note == null || note.title == null ? "" : note.title);

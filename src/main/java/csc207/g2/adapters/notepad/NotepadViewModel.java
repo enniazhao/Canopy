@@ -23,8 +23,7 @@ public class NotepadViewModel {
         return matchingNoteIds;
     }
 
-    public void setMatchingNoteIds(List<Stringmvn test
-                                   > ids) {
+    public void setMatchingNoteIds(List<String> ids) {
         this.matchingNoteIds = List.copyOf(ids);
         support.firePropertyChange(SEARCH_RESULT, null, this.matchingNoteIds);
     }
