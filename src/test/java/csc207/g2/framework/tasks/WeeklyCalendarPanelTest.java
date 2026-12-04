@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import csc207.g2.adapters.tasks.TaskRowData;
 import javax.swing.JButton;
 import javax.swing.JToggleButton;
+import javax.swing.JProgressBar;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,6 +82,25 @@ class WeeklyCalendarPanelTest {
 
             clickButton(calendar, "Today");
             assertEquals(List.of("This week's task"), taskTitles(calendar));
+        });
+    }
+
+    @Test
+    void reopenedCanvasAssignmentAppearsAndDoesNotCountAsDone() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            TaskRowData task = new TaskRowData("42", "Submitted report", "WRR300",
+                    LocalDateTime.parse("2025-01-03T10:00"), 10,
+                    false, true, false, true, "", null, null);
+            WeeklyCalendarPanel calendar = new WeeklyCalendarPanel(CLOCK,
+                    () -> List.of(task.withCompletion(false, true)), selected -> { });
+
+            assertEquals(List.of("Submitted report"), taskTitles(calendar));
+            JProgressBar progress = componentsIn(calendar.progressComponent())
+                    .filter(JProgressBar.class::isInstance)
+                    .map(JProgressBar.class::cast)
+                    .findFirst().orElseThrow();
+            assertEquals(1, progress.getMaximum());
+            assertEquals(0, progress.getValue());
         });
     }
 

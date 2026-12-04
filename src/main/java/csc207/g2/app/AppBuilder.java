@@ -238,6 +238,7 @@ public class AppBuilder {
                 this::onTaskSelected,
                 (task, completed) -> {
                     if (!completed && task.canvasAssignment() && (task.submitted() || task.graded())) {
+                        // Undoing a checkmark needs an override only when Canvas still reports the task as done.
                         toggleController.reopenCanvasAssignment(task.id());
                     } else {
                         toggleController.execute(task.id(), task.canvasAssignment());
