@@ -36,7 +36,32 @@ class ToggleCompletionInteractorTest {
 
         interactor.execute(new ToggleCompletionInputData("42", true));
         assertTrue(storage.loadLocalData().getCompletedAssignmentIds().isEmpty());
+        assertTrue(storage.loadLocalData().getReopenedAssignmentIds().isEmpty());
         assertEquals(List.of(true, false), results);
+    }
+
+    @Test
+    void explicitReopenRemovesLocalCompletionAndSavesOverride() {
+        interactor.execute(new ToggleCompletionInputData("42", true));
+        interactor.execute(new ToggleCompletionInputData("42", true, true));
+
+        LocalTaskData saved = storage.loadLocalData();
+        assertTrue(saved.getCompletedAssignmentIds().isEmpty());
+        assertEquals(Set.of(42), saved.getReopenedAssignmentIds());
+        assertEquals(List.of(true, false), results);
+    }
+
+    @Test
+    void completingAReopenedAssignmentClearsTheOverride() {
+        interactor.execute(new ToggleCompletionInputData("42", true, true));
+        assertEquals(Set.of(42), storage.loadLocalData().getReopenedAssignmentIds());
+
+        interactor.execute(new ToggleCompletionInputData("42", true));
+
+        LocalTaskData saved = storage.loadLocalData();
+        assertTrue(saved.getReopenedAssignmentIds().isEmpty());
+        assertEquals(Set.of(42), saved.getCompletedAssignmentIds());
+        assertEquals(List.of(false, true), results);
     }
 
     @Test

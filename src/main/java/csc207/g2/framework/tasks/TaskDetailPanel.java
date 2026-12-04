@@ -393,6 +393,7 @@ public class TaskDetailPanel extends JPanel {
             bar.add(deleteBtn, BorderLayout.WEST);
         }
 
+        // The explicit Move to To Do action keeps even older assignments visible past the overdue cutoff.
         boolean canReopen = onReopen != null && task.isCanvasAssignment() && !task.reopened()
                 && (task.completed() || task.submitted() || task.graded());
         String buttonText = canReopen ? "Move to To Do" : task.completed() ? "Mark Incomplete" : "Mark Complete";
