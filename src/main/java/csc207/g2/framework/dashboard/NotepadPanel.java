@@ -68,6 +68,10 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import csc207.g2.adapters.notepad.SearchNotesController;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.

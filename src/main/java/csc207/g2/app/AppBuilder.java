@@ -84,6 +84,9 @@ import csc207.g2.adapters.notepad.SaveNotesPresenter;
 import csc207.g2.usecase.notepad.DeleteNoteInteractor;
 import csc207.g2.usecase.notepad.LoadNotesInteractor;
 import csc207.g2.usecase.notepad.SaveNotesInteractor;
+import csc207.g2.adapters.notepad.SearchNotesController;
+import csc207.g2.adapters.notepad.SearchNotesPresenter;
+import csc207.g2.usecase.notepad.SearchNotesInteractor;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -92,6 +95,7 @@ import javax.swing.WindowConstants;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
+
 
 import csc207.g2.framework.dashboard.NotepadPanel;
 import csc207.g2.framework.storage.JsonNotepadDataAccess;
