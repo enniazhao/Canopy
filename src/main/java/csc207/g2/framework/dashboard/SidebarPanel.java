@@ -7,6 +7,7 @@ import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.ThemeToggle;
+import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.design.Theme;
 
 import javax.swing.BorderFactory;
@@ -14,6 +15,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -25,8 +27,10 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -60,6 +64,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable onOpenHome;
     private final Runnable onOpenCalendar;
     private final Runnable onOpenNotepad;
+    private final Runnable onCourseGroupsChanged;
 
     private final ButtonGroup navGroup = new ButtonGroup();
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
@@ -70,6 +75,7 @@ public class SidebarPanel extends JPanel {
     private final Set<CourseGroup> collapsed = EnumSet.of(CourseGroup.ARCHIVED);
     private List<String> allCourses = List.of();
     private final JButton syncButton = new JButton("Sync Courses");
+    private final JButton manageCoursesButton = new JButton("Manage Courses");
 
     private JToggleButton todoButton;
     private JToggleButton personalButton;
@@ -81,7 +87,8 @@ public class SidebarPanel extends JPanel {
                         Runnable onOpenSettings,
                         Runnable onOpenHome,
                         Runnable onOpenCalendar,
-                        Runnable onOpenNotepad) {
+                        Runnable onOpenNotepad,
+                        Runnable onCourseGroupsChanged) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
@@ -90,6 +97,7 @@ public class SidebarPanel extends JPanel {
         this.onOpenHome = onOpenHome;
         this.onOpenCalendar = onOpenCalendar;
         this.onOpenNotepad = onOpenNotepad;
+        this.onCourseGroupsChanged = onCourseGroupsChanged;
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -125,6 +133,7 @@ public class SidebarPanel extends JPanel {
         }
 
         allCourses = new ArrayList<>(codes);
+        manageCoursesButton.setEnabled(!allCourses.isEmpty());
         for (JToggleButton b : courseButtons) {
             navGroup.remove(b);
         }
@@ -196,16 +205,37 @@ public class SidebarPanel extends JPanel {
         }
     }
 
-    /** Moves a course to another section and keeps it highlighted. */
     /** Moves a course to another section, saves the choice, and keeps it highlighted. */
     public void moveCourse(String code, CourseGroup group) {
-        groups.put(code, group);
+        moveCourses(List.of(code), group);
+    }
+
+    void moveCourses(List<String> codes, CourseGroup group) {
+        Map<String, CourseGroup> updatedGroups = new HashMap<>(groups);
+        for (String code : codes) {
+            if (groupOf(code) != group) {
+                updatedGroups.put(code, group);
+            }
+        }
+        if (updatedGroups.equals(groups)) {
+            return;
+        }
         try {
-            groupStorage.save(groups);
-        } catch (RuntimeException e) {
-            // The move still applies for this session; it just won't be remembered.
+            groupStorage.save(updatedGroups);
+        } catch (UncheckedIOException e) {
+            Toast.error("Couldn't save course groups. Try again.");
+            return;
+        }
+
+        groups.clear();
+        groups.putAll(updatedGroups);
+        boolean selectedCourseMoved = courseButtons.stream()
+                .anyMatch(button -> button.isSelected() && codes.contains(button.getText()));
+        if (selectedCourseMoved || (personalButton.isSelected() && codes.contains(PERSONAL))) {
+            collapsed.remove(group);
         }
         setCourses(allCourses);
+        onCourseGroupsChanged.run();
     }
 
     /** The section a course is in (Active when it has never been moved). */
@@ -256,6 +286,11 @@ public class SidebarPanel extends JPanel {
         nav.add(buildSectionHeader("COURSES"));
         nav.add(Box.createVerticalStrut(4));
 
+        manageCoursesButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+        PreferredHeight.cap(manageCoursesButton);
+        manageCoursesButton.addActionListener(event -> openCourseManager());
+        nav.add(manageCoursesButton);
+
         courseList.setLayout(new BoxLayout(courseList, BoxLayout.Y_AXIS));
         courseList.setOpaque(false);
         courseList.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -270,6 +305,34 @@ public class SidebarPanel extends JPanel {
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         return scroll;
+    }
+
+    private void openCourseManager() {
+        ScrollableStackPanel choices = new ScrollableStackPanel(4, 4, 4, 4);
+        List<String> codes = allCourses.stream().distinct().toList();
+        Map<String, JCheckBox> checkboxes = new LinkedHashMap<>();
+        for (String code : codes) {
+            JCheckBox checkbox = new JCheckBox();
+            checkbox.putClientProperty("html.disable", Boolean.TRUE);
+            checkbox.setText(code + " (" + groupOf(code) + ")");
+            checkbox.setAlignmentX(Component.LEFT_ALIGNMENT);
+            choices.add(checkbox);
+            checkboxes.put(code, checkbox);
+        }
+
+        JScrollPane scroll = new JScrollPane(choices);
+        scroll.setPreferredSize(new Dimension(380, 260));
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.add(new JLabel("Select the courses you want to move."), BorderLayout.NORTH);
+        content.add(scroll, BorderLayout.CENTER);
+
+        String[] actions = {"Move to Archived", "Move to Active", "Cancel"};
+        int choice = JOptionPane.showOptionDialog(this, content, "Manage Courses",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[2]);
+        if (choice == 0 || choice == 1) {
+            List<String> selected = codes.stream().filter(code -> checkboxes.get(code).isSelected()).toList();
+            moveCourses(selected, choice == 0 ? CourseGroup.ARCHIVED : CourseGroup.ACTIVE);
+        }
     }
 
     private JPanel buildSectionHeader(String text) {

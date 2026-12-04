@@ -161,6 +161,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     /** Courses whose tasks are hidden everywhere except when that course itself is selected. */
     public void setHiddenCourse(java.util.function.Predicate<String> hiddenCourse) {
         this.hiddenCourse = hiddenCourse;
+        setSummaryAvailable(courseContext == null || !hiddenCourse.test(courseContext));
         search();
     }
 
