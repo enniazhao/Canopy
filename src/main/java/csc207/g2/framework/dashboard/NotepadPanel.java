@@ -2,7 +2,10 @@ package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.framework.components.Toast;
-import csc207.g2.framework.storage.JsonNotepadDataAccess;
+import csc207.g2.adapters.notepad.DeleteNoteController;
+import csc207.g2.adapters.notepad.LoadNotesController;
+import csc207.g2.adapters.notepad.NotepadViewModel;
+import csc207.g2.adapters.notepad.SaveNotesController;
 import csc207.g2.entities.Note;
 import csc207.g2.entities.NotepadRun;
 import csc207.g2.framework.storage.PdfNoteExporter;
@@ -88,8 +91,10 @@ public class NotepadPanel extends JPanel {
     private static final int[] ALIGN_VALUES = {
             StyleConstants.ALIGN_LEFT, StyleConstants.ALIGN_CENTER, StyleConstants.ALIGN_RIGHT};
 
-    private final JsonNotepadDataAccess storage;
-    private final List<Note> notes;
+    private final NotepadViewModel viewModel;
+    private final SaveNotesController saveController;
+    private final DeleteNoteController deleteController;
+    private final List<Note> notes = new ArrayList<>();
     private final DefaultListModel<Note> listModel = new DefaultListModel<>();
     private final JList<Note> list = new JList<>(listModel);
     private final JTextField titleField = new JTextField();
@@ -133,14 +138,16 @@ public class NotepadPanel extends JPanel {
     private final JLabel statusLabel = new JLabel(" ");
     private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
 
-    public NotepadPanel(JsonNotepadDataAccess storage) {
+    public NotepadPanel(NotepadViewModel viewModel, LoadNotesController loadController,
+                        SaveNotesController saveController, DeleteNoteController deleteController) {
         super(new BorderLayout());
-        this.storage = storage;
-        this.notes = storage.loadNotes();
+        this.viewModel = viewModel;
+        this.saveController = saveController;
+        this.deleteController = deleteController;
+        viewModel.addPropertyChangeListener(this::onViewModelChange);
         autosaveTimer.setRepeats(false);
         statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         statusLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
-        notes.forEach(listModel::addElement);
 
         Style base = bodyPane.getStyle(StyleContext.DEFAULT_STYLE);
         StyleConstants.setFontFamily(base, FAMILIES[0]);
@@ -168,7 +175,7 @@ public class NotepadPanel extends JPanel {
         titleField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Page title");
         JButton save = new JButton("Save");
         save.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
-        save.addActionListener(e -> save("Notepad saved."));
+        save.addActionListener(e -> save());
         JButton exportPdf = new JButton("Export PDF");
         exportPdf.addActionListener(e -> exportPdf());
         JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
@@ -276,10 +283,50 @@ public class NotepadPanel extends JPanel {
             }
         });
 
-        if (listModel.isEmpty()) {
-            show(null);
-        } else {
-            list.setSelectedIndex(0);
+        show(null);
+        loadController.execute();
+    }
+
+
+    private void onViewModelChange(java.beans.PropertyChangeEvent evt) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> onViewModelChange(evt));
+            return;
+        }
+        switch (evt.getPropertyName()) {
+            case NotepadViewModel.NOTES_LOADED -> {
+                notes.clear();
+                notes.addAll(viewModel.getNotes());
+                listModel.clear();
+                notes.forEach(listModel::addElement);
+                if (listModel.isEmpty()) {
+                    show(null);
+                } else {
+                    list.setSelectedIndex(0);
+                }
+            }
+            case NotepadViewModel.SAVED -> statusLabel.setText(viewModel.getStatus());
+            case NotepadViewModel.DELETED -> {
+                int index = Math.max(0, list.getSelectedIndex());
+                notes.removeIf(n -> n.id.equals(viewModel.getDeletedNoteId()));
+                listModel.clear();
+                notes.forEach(listModel::addElement);
+                if (listModel.isEmpty()) {
+                    show(null);
+                } else {
+                    list.setSelectedIndex(Math.min(index, listModel.size() - 1));
+                }
+            }
+            case NotepadViewModel.MESSAGE -> {
+                if (viewModel.getMessage() != null) {
+                    if (viewModel.isMessageIsError()) {
+                        Toast.error(viewModel.getMessage());
+                    } else {
+                        Toast.success(viewModel.getMessage());
+                    }
+                }
+            }
+            default -> { }
         }
     }
 
@@ -712,19 +759,8 @@ public class NotepadPanel extends JPanel {
         if (choice != JOptionPane.OK_OPTION) {
             return;
         }
-        int index = list.getSelectedIndex();
-        notes.remove(note);
-        if (!save("Page deleted.")) {
-            // The file still has this page, so keep it visible and in the data.
-            notes.add(index, note);
-            return;
-        }
-        listModel.removeElement(note);
-        if (listModel.isEmpty()) {
-            show(null);
-        } else {
-            list.setSelectedIndex(Math.min(index, listModel.size() - 1));
-        }
+        autosaveTimer.stop();
+        deleteController.execute(new ArrayList<>(notes), note.id);
     }
 
     private void show(Note note) {
@@ -878,17 +914,13 @@ public class NotepadPanel extends JPanel {
 
     // ---- save and export ----
 
-    private boolean save(String successMessage) {
-        try {
-            storage.saveNotes(notes);
-            Toast.success(successMessage);
-            autosaveTimer.stop();
-            statusLabel.setText(savedText());
-            return true;
-        } catch (RuntimeException e) {
-            Toast.error("Couldn't save the notepad: " + e.getMessage());
-            return false;
-        }
+    private void save() {
+        autosaveTimer.stop();
+        saveController.execute(new ArrayList<>(notes), false);
+    }
+
+    private void autosave() {
+        saveController.execute(new ArrayList<>(notes), true);
     }
 
     /** Called after every edit; saves once typing has paused. */
@@ -900,19 +932,6 @@ public class NotepadPanel extends JPanel {
         autosaveTimer.restart();
     }
 
-    private void autosave() {
-        try {
-            storage.saveNotes(notes);
-            statusLabel.setText(savedText());
-        } catch (RuntimeException e) {
-            statusLabel.setText("Couldn't save");
-            Toast.error("Couldn't autosave the notepad: " + e.getMessage());
-        }
-    }
-
-    private static String savedText() {
-        return "Saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm:ss a"));
-    }
 
     private void exportPdf() {
         if (current == null) {
