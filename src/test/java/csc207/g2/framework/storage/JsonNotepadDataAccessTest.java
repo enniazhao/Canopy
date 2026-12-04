@@ -1,7 +1,7 @@
 package csc207.g2.framework.storage;
 
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
+import csc207.g2.entities.Note;
+import csc207.g2.entities.NotepadRun;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,14 +20,14 @@ class JsonNotepadDataAccessTest {
         JsonNotepadDataAccess storage = new JsonNotepadDataAccess(dir.resolve("notepad.json"));
         Note note = new Note();
         note.title = "Formatted";
-        Run run = new Run();
+        NotepadRun run = new NotepadRun();
         run.text = "Hello";
         run.bold = true;
         run.size = 24;
         note.runs = List.of(run);
 
-        storage.save(List.of(note));
-        List<Note> loaded = storage.load();
+        storage.saveNotes(List.of(note));
+        List<Note> loaded = storage.loadNotes();
 
         assertEquals(1, loaded.size());
         assertEquals("Formatted", loaded.get(0).title);
@@ -40,7 +40,7 @@ class JsonNotepadDataAccessTest {
         Path file = dir.resolve("notepad.json");
         Files.writeString(file, "{\"notes\":[{\"id\":\"1\",\"title\":\"Old\",\"body\":\"hi\"}]}");
 
-        List<Note> loaded = new JsonNotepadDataAccess(file).load();
+        List<Note> loaded = new JsonNotepadDataAccess(file).loadNotes();
 
         assertEquals("hi", loaded.get(0).body);
         assertNull(loaded.get(0).runs);
@@ -50,16 +50,16 @@ class JsonNotepadDataAccessTest {
     void savesAndReloadsFontHighlightAlignmentAndSpacing(@TempDir Path dir) {
         JsonNotepadDataAccess storage = new JsonNotepadDataAccess(dir.resolve("notepad.json"));
         Note note = new Note();
-        Run run = new Run();
+        NotepadRun run = new NotepadRun();
         run.text = "Centered";
         run.family = "Monospaced";
         run.highlight = "YELLOW";
         run.align = "CENTER";
-        note.runs = List.of(run);
         run.lineSpacing = 0.5f;
+        note.runs = List.of(run);
 
-        storage.save(List.of(note));
-        Note loaded = storage.load().get(0);
+        storage.saveNotes(List.of(note));
+        Note loaded = storage.loadNotes().get(0);
 
         assertEquals("Monospaced", loaded.runs.get(0).family);
         assertEquals("YELLOW", loaded.runs.get(0).highlight);
@@ -71,13 +71,13 @@ class JsonNotepadDataAccessTest {
     void savesAndReloadsATable(@TempDir Path dir) {
         JsonNotepadDataAccess storage = new JsonNotepadDataAccess(dir.resolve("notepad.json"));
         Note note = new Note();
-        Run table = new Run();
+        NotepadRun table = new NotepadRun();
         table.text = " ";
         table.table = List.of(List.of("Name", "Mark"), List.of("Lab 1", "9/10"));
         note.runs = List.of(table);
 
-        storage.save(List.of(note));
-        Run loaded = storage.load().get(0).runs.get(0);
+        storage.saveNotes(List.of(note));
+        NotepadRun loaded = storage.loadNotes().get(0).runs.get(0);
 
         assertEquals(2, loaded.table.size());
         assertEquals("9/10", loaded.table.get(1).get(1));

@@ -3,6 +3,8 @@ package csc207.g2.framework.storage;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import csc207.g2.entities.Note;
+import csc207.g2.usecase.notepad.NotepadDataAccessInterface;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -12,38 +14,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /** Saves the notepad pages to one JSON file so they can be continued later. */
-public class JsonNotepadDataAccess {
-
-    /** One notepad page. */
-    public static class Note {
-        public String id = UUID.randomUUID().toString();
-        public String title = "Untitled";
-        public String body = "";
-        public List<Run> runs;
-        public float lineSpacing;
-
-        @Override
-        public String toString() {
-            return title == null || title.isBlank() ? "Untitled" : title;
-        }
-    }
-
-    /** One stretch of text with the same formatting. */
-    public static class Run {
-        public String text = "";
-        public boolean bold;
-        public boolean italic;
-        public boolean underline;
-        public int size = 14;
-        public String family = "SansSerif";
-        public String highlight = "";
-        public String align = "LEFT";
-        public float lineSpacing;
-        public List<List<String>> table;
-    }
+public class JsonNotepadDataAccess implements NotepadDataAccessInterface {
 
     static class Data {
         List<Note> notes = new ArrayList<>();
@@ -61,7 +34,8 @@ public class JsonNotepadDataAccess {
         this.file = file.toAbsolutePath();
     }
 
-    public synchronized List<Note> load() {
+    @Override
+    public synchronized List<Note> loadNotes() {
         try {
             Data data = GSON.fromJson(Files.readString(file), Data.class);
             if (data != null && data.notes != null) {
@@ -83,7 +57,8 @@ public class JsonNotepadDataAccess {
         return new ArrayList<>();
     }
 
-    public synchronized void save(List<Note> notes) {
+    @Override
+    public synchronized void saveNotes(List<Note> notes) {
         Data data = new Data();
         data.notes = new ArrayList<>(notes);
         try {
@@ -99,6 +74,4 @@ public class JsonNotepadDataAccess {
             throw new UncheckedIOException("Could not write " + file, e);
         }
     }
-
-
 }

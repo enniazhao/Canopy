@@ -74,6 +74,16 @@ import csc207.g2.framework.dashboard.HomePanel;
 import csc207.g2.adapters.tasks.SetCustomDueDateController;
 import csc207.g2.adapters.tasks.SetCustomDueDatePresenter;
 import csc207.g2.usecase.tasks.SetCustomDueDateInteractor;
+import csc207.g2.adapters.notepad.DeleteNoteController;
+import csc207.g2.adapters.notepad.DeleteNotePresenter;
+import csc207.g2.adapters.notepad.LoadNotesController;
+import csc207.g2.adapters.notepad.LoadNotesPresenter;
+import csc207.g2.adapters.notepad.NotepadViewModel;
+import csc207.g2.adapters.notepad.SaveNotesController;
+import csc207.g2.adapters.notepad.SaveNotesPresenter;
+import csc207.g2.usecase.notepad.DeleteNoteInteractor;
+import csc207.g2.usecase.notepad.LoadNotesInteractor;
+import csc207.g2.usecase.notepad.SaveNotesInteractor;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -266,7 +276,15 @@ public class AppBuilder {
             }
         });
 
-        NotepadPanel notepadPanel = new NotepadPanel(new JsonNotepadDataAccess());
+        NotepadViewModel notepadViewModel = new NotepadViewModel();
+        JsonNotepadDataAccess notepadStorage = new JsonNotepadDataAccess();
+        NotepadPanel notepadPanel = new NotepadPanel(
+                notepadViewModel,
+                new LoadNotesController(new LoadNotesInteractor(new LoadNotesPresenter(notepadViewModel), notepadStorage)),
+                new SaveNotesController(new SaveNotesInteractor(
+                        new SaveNotesPresenter(notepadViewModel), notepadStorage, Clock.systemDefaultZone())),
+                new DeleteNoteController(new DeleteNoteInteractor(
+                        new DeleteNotePresenter(notepadViewModel), notepadStorage)));
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
