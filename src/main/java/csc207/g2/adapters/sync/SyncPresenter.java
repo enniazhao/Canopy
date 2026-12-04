@@ -100,7 +100,8 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
                             assignment.pointsPossible(),
                             assignment.htmlUrl(),
                             custom != null,
-                            canvasDue));
+                            canvasDue,
+                            assignment.reopened()));
                 }
                 outlineGroups.add(new CourseOutline.Group(group.name(), group.weightPercent(), taskIds));
             }

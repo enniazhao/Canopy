@@ -8,4 +8,14 @@ public record TaskSnapshot(String id,
                            boolean completed,
                            boolean submitted,
                            boolean graded,
-                           LocalDateTime dueAt) { }
+                           LocalDateTime dueAt,
+                           boolean reopened) {
+    public TaskSnapshot(String id, boolean canvasAssignment, boolean completed, boolean submitted, boolean graded,
+                        LocalDateTime dueAt) {
+        this(id, canvasAssignment, completed, submitted, graded, dueAt, false);
+    }
+
+    public boolean isDone() {
+        return !reopened && (completed || submitted || graded);
+    }
+}
