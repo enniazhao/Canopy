@@ -52,8 +52,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.JLabel;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
 import javax.swing.text.DefaultEditorKit;
@@ -69,6 +67,9 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import csc207.g2.adapters.notepad.SearchNotesController;
+import java.util.function.Supplier;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -105,6 +106,12 @@ public class NotepadPanel extends JPanel {
     private final JTextField searchField = new JTextField();
     private Set<String> visibleIds;          // null = show every page
     private boolean refreshingList;
+    private static final String ALL_COURSES = "All courses";
+    private static final String NO_COURSE = "No course";
+    private final Supplier<List<String>> courseSupplier;
+    private final JComboBox<String> courseFilterBox = new JComboBox<>();
+    private final JComboBox<String> noteCourseBox = new JComboBox<>();
+    private boolean fillingCourses;
 
     private static final float[] ZOOM_STEPS = {0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f};
     private int zoomIndex = 2;
@@ -160,12 +167,13 @@ public class NotepadPanel extends JPanel {
 
     public NotepadPanel(NotepadViewModel viewModel, LoadNotesController loadController,
                         SaveNotesController saveController, DeleteNoteController deleteController,
-                        SearchNotesController searchController) {
+                        SearchNotesController searchController, Supplier<List<String>> courseSupplier) {
         super(new BorderLayout());
         this.viewModel = viewModel;
         this.saveController = saveController;
         this.deleteController = deleteController;
         this.searchController = searchController;
+        this.courseSupplier = courseSupplier;
         viewModel.addPropertyChangeListener(this::onViewModelChange);
         autosaveTimer.setRepeats(false);
         statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
@@ -198,9 +206,30 @@ public class NotepadPanel extends JPanel {
         pageButtons.add(deleteButton);
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search pages");
         onChange(searchField, () -> runSearch(searchField.getText()));
+        courseFilterBox.setToolTipText("Show pages from one course");
+        noteCourseBox.setToolTipText("The course this page belongs to");
+        fillCourses(courseFilterBox, ALL_COURSES, null);
+        fillCourses(noteCourseBox, NO_COURSE, null);
+        courseFilterBox.addActionListener(e -> {
+            if (!fillingCourses) {
+                runSearch(searchField.getText());
+            }
+        });
+        noteCourseBox.addActionListener(e -> {
+            if (!fillingCourses && !loading && current != null) {
+                Object item = noteCourseBox.getSelectedItem();
+                current.courseId = item == null || NO_COURSE.equals(item) ? null : (String) item;
+                markDirty();
+            }
+        });
+        courseFilterBox.addPopupMenuListener(courseRefresher(courseFilterBox, ALL_COURSES));
+        noteCourseBox.addPopupMenuListener(courseRefresher(noteCourseBox, NO_COURSE));
+        JPanel searchBox = new JPanel(new GridLayout(2, 1, 0, 6));
+        searchBox.add(searchField);
+        searchBox.add(courseFilterBox);
         JPanel leftTop = new JPanel(new BorderLayout(0, 6));
         leftTop.add(pageButtons, BorderLayout.NORTH);
-        leftTop.add(searchField, BorderLayout.CENTER);
+        leftTop.add(searchBox, BorderLayout.CENTER);
         left.add(leftTop, BorderLayout.NORTH);
         left.add(new JScrollPane(list), BorderLayout.CENTER);
 
@@ -215,6 +244,8 @@ public class NotepadPanel extends JPanel {
         actions.add(exportPdf);
         actions.add(save);
         JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.add(noteCourseBox, BorderLayout.WEST);
+        top.add(titleField, BorderLayout.CENTER);
         top.add(titleField, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
 
@@ -791,8 +822,55 @@ public class NotepadPanel extends JPanel {
 
     // ---- search ----
 
+    private String selectedFilterCourse() {
+        Object item = courseFilterBox.getSelectedItem();
+        return item == null || ALL_COURSES.equals(item) ? null : (String) item;
+    }
+
+    /** Reloads a course dropdown from the app's current courses, keeping the selection (even if the course is gone). */
+    private void fillCourses(JComboBox<String> box, String firstItem, String selected) {
+        fillingCourses = true;
+        try {
+            box.removeAllItems();
+            box.addItem(firstItem);
+            List<String> codes = new ArrayList<>();
+            List<String> known = courseSupplier.get();
+            if (known != null) {
+                codes.addAll(known);
+            }
+            if (selected != null && !codes.contains(selected)) {
+                codes.add(selected);
+            }
+            codes.forEach(box::addItem);
+            box.setSelectedItem(selected == null ? firstItem : selected);
+        } finally {
+            fillingCourses = false;
+        }
+    }
+
+    /** Courses load after the panel is built, so refresh the list each time the dropdown opens. */
+    private PopupMenuListener courseRefresher(JComboBox<String> box, String firstItem) {
+        return new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                Object item = box.getSelectedItem();
+                fillCourses(box, firstItem, item == null || firstItem.equals(item) ? null : (String) item);
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                // nothing to do
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                // nothing to do
+            }
+        };
+    }
+
     private void runSearch(String query) {
-        searchController.execute(new ArrayList<>(notes), query, null);
+        searchController.execute(new ArrayList<>(notes), query, selectedFilterCourse());
     }
 
     private boolean matchesFilter(Note note) {
@@ -864,9 +942,13 @@ public class NotepadPanel extends JPanel {
     // ---- pages ----
 
     private void addPage() {
+        courseFilterBox.setSelectedIndex(0);
         searchField.setText("");
         Note note = new Note();
         notes.add(note);
+        if (visibleIds != null) {
+            visibleIds.add(note.id);
+        }
         listModel.addElement(note);
         list.setSelectedValue(note, true);
         titleField.requestFocusInWindow();
@@ -906,6 +988,8 @@ public class NotepadPanel extends JPanel {
         bodyPane.setEnabled(note != null);
         deleteButton.setEnabled(note != null);
         setFormatEnabled(note != null);
+        fillCourses(noteCourseBox, NO_COURSE, note == null ? null : note.courseId);
+        noteCourseBox.setEnabled(note != null);
         refreshToolbar();
 
     }

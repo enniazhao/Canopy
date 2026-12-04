@@ -287,7 +287,8 @@ public class AppBuilder {
                         new SaveNotesPresenter(notepadViewModel), notepadStorage, Clock.systemDefaultZone())),
                 new DeleteNoteController(new DeleteNoteInteractor(
                         new DeleteNotePresenter(notepadViewModel), notepadStorage)),
-                searchNotesController);
+                searchNotesController,
+                dashboardViewModel::getCourses);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
