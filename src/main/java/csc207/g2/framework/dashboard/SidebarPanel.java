@@ -71,8 +71,8 @@ public class SidebarPanel extends JPanel {
     private final Map<Kind, JLabel> counts = new EnumMap<>(Kind.class);
     private final JPanel courseList = new JPanel();
     private final List<JToggleButton> courseButtons = new ArrayList<>();
-    private final JsonCourseGroupDataAccess groupStorage = new JsonCourseGroupDataAccess();
-    private final Map<String, CourseGroup> groups = new HashMap<>(groupStorage.load());
+    private final JsonCourseGroupDataAccess groupStorage;
+    private final Map<String, CourseGroup> groups;
     private final Set<CourseGroup> collapsed = EnumSet.of(CourseGroup.ARCHIVED);
     private List<String> allCourses = List.of();
     private final JButton syncButton = new JButton("Sync Courses");
@@ -90,6 +90,19 @@ public class SidebarPanel extends JPanel {
                         Runnable onOpenCalendar,
                         Runnable onOpenNotepad,
                         Runnable onCourseGroupsChanged) {
+        this(onFilter, onSync, onOpenSummary, onOpenSettings, onOpenHome, onOpenCalendar, onOpenNotepad,
+                onCourseGroupsChanged, new JsonCourseGroupDataAccess());
+    }
+
+    SidebarPanel(Consumer<TaskFilter> onFilter,
+                 Runnable onSync,
+                 Runnable onOpenSummary,
+                 Runnable onOpenSettings,
+                 Runnable onOpenHome,
+                 Runnable onOpenCalendar,
+                 Runnable onOpenNotepad,
+                 Runnable onCourseGroupsChanged,
+                 JsonCourseGroupDataAccess groupStorage) {
         super(new BorderLayout());
         this.onFilter = onFilter;
         this.onSync = onSync;
@@ -99,6 +112,8 @@ public class SidebarPanel extends JPanel {
         this.onOpenCalendar = onOpenCalendar;
         this.onOpenNotepad = onOpenNotepad;
         this.onCourseGroupsChanged = onCourseGroupsChanged;
+        this.groupStorage = groupStorage;
+        this.groups = new HashMap<>(groupStorage.load());
 
         putClientProperty(FlatClientProperties.STYLE,
                 "background: darken($Panel.background, 4%);"
@@ -206,7 +221,7 @@ public class SidebarPanel extends JPanel {
         }
     }
 
-    /** Moves a course to another section, saves the choice, and keeps it highlighted. */
+    /** Saves a course's new section and returns to To Do if the open course is archived. */
     public void moveCourse(String code, CourseGroup group) {
         moveCourses(List.of(code), group);
     }
@@ -228,11 +243,14 @@ public class SidebarPanel extends JPanel {
             return false;
         }
 
+        boolean selectedCourseMoved = courseButtons.stream()
+                .anyMatch(button -> button.isSelected()
+                        && codes.contains(button.getText()) && groupOf(button.getText()) != group);
         groups.clear();
         groups.putAll(updatedGroups);
-        boolean selectedCourseMoved = courseButtons.stream()
-                .anyMatch(button -> button.isSelected() && codes.contains(button.getText()));
-        if (selectedCourseMoved || (personalButton.isSelected() && codes.contains(PERSONAL))) {
+        if (selectedCourseMoved && group == CourseGroup.ARCHIVED) {
+            selectTodo();
+        } else if (selectedCourseMoved || (personalButton.isSelected() && codes.contains(PERSONAL))) {
             collapsed.remove(group);
         }
         setCourses(allCourses);
