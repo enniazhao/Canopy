@@ -12,8 +12,8 @@ import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
+import csc207.g2.entities.Note;
+import csc207.g2.entities.NotepadRun;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -54,9 +54,9 @@ public class PdfNoteExporter {
         }
     }
 
-    private static void writeRuns(Document document, List<Run> runs) throws DocumentException {
+    private static void writeRuns(Document document, List<NotepadRun> runs) throws DocumentException {
         Builder builder = new Builder(document);
-        for (Run run : runs) {
+        for (NotepadRun run : runs) {
             if (run.table != null) {
                 builder.finish();
                 PdfPTable table = tableOf(run.table);
@@ -90,7 +90,7 @@ public class PdfNoteExporter {
             this.document = document;
         }
 
-        void add(Run run, String text) {
+        void add(NotepadRun run, String text) {
             if (paragraph == null) {
                 // The first text of a paragraph decides its alignment and spacing.
                 paragraph = new Paragraph();
@@ -103,7 +103,7 @@ public class PdfNoteExporter {
         }
 
         /** A line break: ends the paragraph being built, or writes a blank line if nothing was typed on it. */
-        void newline(Run run) throws DocumentException {
+        void newline(NotepadRun run) throws DocumentException {
             if (paragraph == null) {
                 Paragraph blank = new Paragraph(
                         new Chunk(" ", FontFactory.getFont(FontFactory.HELVETICA, DEFAULT_SIZE)));
@@ -130,7 +130,7 @@ public class PdfNoteExporter {
         }
     }
 
-    private static Chunk chunkOf(String text, Run run) {
+    private static Chunk chunkOf(String text, NotepadRun run) {
         Chunk chunk = new Chunk(text, fontOf(run));
         Color highlight = highlightOf(run.highlight);
         if (highlight != null) {
@@ -139,7 +139,7 @@ public class PdfNoteExporter {
         return chunk;
     }
 
-    private static Font fontOf(Run run) {
+    private static Font fontOf(NotepadRun run) {
         int style = Font.NORMAL;
         if (run.bold) {
             style |= Font.BOLD;

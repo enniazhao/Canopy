@@ -2,8 +2,8 @@ package csc207.g2.framework.storage;
 
 import com.lowagie.text.Element;
 import com.lowagie.text.FontFactory;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Note;
-import csc207.g2.framework.storage.JsonNotepadDataAccess.Run;
+import csc207.g2.entities.Note;
+import csc207.g2.entities.NotepadRun;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,12 +22,12 @@ class PdfNoteExporterTest {
     void writesAFormattedNoteToAValidPdf(@TempDir Path dir) throws Exception {
         Note note = new Note();
         note.title = "Lecture 5";
-        Run heading = new Run();
+        NotepadRun heading = new NotepadRun();
         heading.text = "Key idea\n";
         heading.bold = true;
         heading.underline = true;
         heading.size = 20;
-        Run body = new Run();
+        NotepadRun body = new NotepadRun();
         body.text = "Some italic text";
         body.italic = true;
         note.runs = List.of(heading, body);
@@ -69,9 +69,9 @@ class PdfNoteExporterTest {
 
     @Test
     void exportsParagraphsWithTheirOwnAlignmentHighlightAndSpacing(@TempDir Path dir) throws Exception {
-        Run first = new Run();
+        NotepadRun first = new NotepadRun();
         first.text = "Left line\n";
-        Run second = new Run();
+        NotepadRun second = new NotepadRun();
         second.text = "Right line highlighted";
         second.align = "RIGHT";
         second.highlight = "YELLOW";
@@ -88,12 +88,12 @@ class PdfNoteExporterTest {
 
     @Test
     void exportsATableBetweenParagraphsAndPadsShortRows(@TempDir Path dir) throws Exception {
-        Run before = new Run();
+        NotepadRun before = new NotepadRun();
         before.text = "Marks:\n";
-        Run table = new Run();
+        NotepadRun table = new NotepadRun();
         table.text = " ";
         table.table = List.of(List.of("Lab", "Mark"), List.of("1", "9"), List.of("2"));
-        Run after = new Run();
+        NotepadRun after = new NotepadRun();
         after.text = "\nDone";
         Note note = new Note();
         note.runs = List.of(before, table, after);
