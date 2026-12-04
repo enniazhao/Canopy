@@ -1,0 +1,88 @@
+package csc207.g2.framework.dashboard;
+
+import csc207.g2.adapters.dashboard.CourseGroup;
+import csc207.g2.adapters.dashboard.TaskFilter;
+import csc207.g2.framework.storage.JsonCourseGroupDataAccess;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.swing.SwingUtilities;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SidebarPanelTest {
+    private static final String CSC207 = "CSC207";
+    private static final String STA302 = "STA302";
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void unchangedGroupsReturnFalseWithoutSaving() throws Exception {
+        Path file = tempDir.resolve("course-groups.json");
+        AtomicInteger refreshes = new AtomicInteger();
+
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filter -> { }, refreshes::incrementAndGet);
+            assertFalse(sidebar.moveCourses(List.of(CSC207, STA302), CourseGroup.ACTIVE));
+            assertFalse(Files.exists(file));
+            assertEquals(0, refreshes.get());
+        });
+    }
+
+    @Test
+    void failedSaveKeepsCourseGroupsAndCurrentFilter() throws Exception {
+        Path file = tempDir.resolve("missing-directory").resolve("course-groups.json");
+        List<TaskFilter> filters = new ArrayList<>();
+        AtomicInteger refreshes = new AtomicInteger();
+
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filters::add, refreshes::incrementAndGet);
+            sidebar.selectCourse(CSC207);
+
+            assertFalse(sidebar.moveCourses(List.of(CSC207, STA302), CourseGroup.ARCHIVED));
+            assertEquals(CourseGroup.ACTIVE, sidebar.groupOf(CSC207));
+            assertEquals(CourseGroup.ACTIVE, sidebar.groupOf(STA302));
+            assertEquals(List.of(new TaskFilter(TaskFilter.Kind.COURSE, CSC207)), filters);
+            assertEquals(0, refreshes.get());
+        });
+    }
+
+    @Test
+    void archivingOpenCourseReturnsToTodoAfterSaving() throws Exception {
+        Path file = tempDir.resolve("course-groups.json");
+        List<TaskFilter> filters = new ArrayList<>();
+        JsonCourseGroupDataAccess storage = new JsonCourseGroupDataAccess(file);
+
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filter -> {
+                if (filter.kind() == TaskFilter.Kind.TODO) {
+                    assertEquals(Map.of(CSC207, CourseGroup.ARCHIVED), storage.load());
+                }
+                filters.add(filter);
+            }, () -> { });
+            sidebar.selectCourse(CSC207);
+
+            assertTrue(sidebar.moveCourses(List.of(CSC207), CourseGroup.ARCHIVED));
+            assertEquals(CourseGroup.ARCHIVED, sidebar.groupOf(CSC207));
+            assertEquals(List.of(new TaskFilter(TaskFilter.Kind.COURSE, CSC207),
+                    TaskFilter.of(TaskFilter.Kind.TODO)), filters);
+        });
+    }
+
+    private static SidebarPanel sidebar(Path file, Consumer<TaskFilter> onFilter, Runnable onGroupsChanged) {
+        SidebarPanel sidebar = new SidebarPanel(onFilter, () -> { }, () -> { }, () -> { }, () -> { },
+                () -> { }, () -> { }, onGroupsChanged, new JsonCourseGroupDataAccess(file));
+        sidebar.setCourses(List.of(CSC207, STA302));
+        return sidebar;
+    }
+}

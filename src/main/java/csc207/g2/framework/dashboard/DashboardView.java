@@ -115,15 +115,9 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 () -> pages.show(pageHost, SETTINGS),
                 () -> pages.show(pageHost, HOME),
                 () -> showTaskPage(true),
-                () -> pages.show(pageHost, NOTEPAD));
-        taskList.setCourseMover((code, group) -> {
-            sidebar.moveCourse(code, group);
-            taskList.setHiddenCourse(c -> sidebar.groupOf(c) == CourseGroup.ARCHIVED);
-            courseSummary.setGroupLookup(sidebar::groupOf);
-            home.setGroupLookup(sidebar::groupOf);
-            taskList.setSummaryAvailable(!isArchived(code));
-            onTasksChanged.run();
-        });
+                () -> pages.show(pageHost, NOTEPAD),
+                () -> refreshCourseGroups(taskList, courseSummary, home));
+        taskList.setCourseMover(sidebar::moveCourse);
 
         taskList.setSummaryOpener(code -> {
             pages.show(pageHost, SUMMARY);
@@ -203,6 +197,13 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
 
     public boolean isArchived(String code) {
         return sidebar.groupOf(code) == CourseGroup.ARCHIVED;
+    }
+
+    private void refreshCourseGroups(TaskListPanel taskList, CourseSummaryPanel courseSummary, HomePanel home) {
+        taskList.setHiddenCourse(this::isArchived);
+        courseSummary.setGroupLookup(sidebar::groupOf);
+        home.setGroupLookup(sidebar::groupOf);
+        onTasksChanged.run();
     }
 
     private void showTaskPage(boolean calendar) {
