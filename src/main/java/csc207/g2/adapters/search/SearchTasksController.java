@@ -28,7 +28,7 @@ public class SearchTasksController {
                 dashboardViewModel.getTaskRows().stream()
                         .map(row -> new SearchableTask(row.id(), row.title(), row.courseCode(), row.dueAt(),
                                 row.weightPercent(), row.completed(), row.submitted(), row.graded(),
-                                row.courseCode() == null ? null : courseTitles.get(row.courseCode())))
+                                row.courseCode() == null ? null : courseTitles.get(row.courseCode()), row.reopened()))
                         .toList(),
                 dashboardViewModel.getOverdueCutoff().getLimit()));
     }

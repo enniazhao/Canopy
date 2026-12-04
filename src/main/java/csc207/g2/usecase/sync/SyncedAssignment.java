@@ -15,11 +15,18 @@ public record SyncedAssignment(int id,
                                boolean submitted,
                                boolean graded,
                                boolean completed,
-                               LocalDateTime customDueAt) {
+                               LocalDateTime customDueAt,
+                               boolean reopened) {
 
     /** An assignment the student hasn't given their own due date. */
     public SyncedAssignment(int id, String title, String dueAt, String description, double pointsPossible,
                             String htmlUrl, boolean submitted, boolean graded, boolean completed) {
-        this(id, title, dueAt, description, pointsPossible, htmlUrl, submitted, graded, completed, null);
+        this(id, title, dueAt, description, pointsPossible, htmlUrl, submitted, graded, completed, null, false);
+    }
+
+    public SyncedAssignment(int id, String title, String dueAt, String description, double pointsPossible,
+                            String htmlUrl, boolean submitted, boolean graded, boolean completed,
+                            LocalDateTime customDueAt) {
+        this(id, title, dueAt, description, pointsPossible, htmlUrl, submitted, graded, completed, customDueAt, false);
     }
 }

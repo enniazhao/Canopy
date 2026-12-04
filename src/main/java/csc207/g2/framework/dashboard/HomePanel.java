@@ -134,7 +134,8 @@ public class HomePanel extends JPanel {
                 : OverdueCutoffOption.DEFAULT;
         List<TaskRowData> open = tasks.get().stream()
                 .filter(t -> !t.isDone())
-                .filter(t -> t.dueAt() == null || !t.dueAt().isBefore(now) || !cutoff.isHidden(t.dueAt(), now))
+                .filter(t -> t.reopened() || t.dueAt() == null || !t.dueAt().isBefore(now)
+                        || !cutoff.isHidden(t.dueAt(), now))
                 .toList();
 
         overdueValue.setText(String.valueOf(open.stream()

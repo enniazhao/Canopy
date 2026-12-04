@@ -12,4 +12,8 @@ public class ToggleCompletionController {
     public void execute(String taskId, boolean canvasAssignment) {
         interactor.execute(new ToggleCompletionInputData(taskId, canvasAssignment));
     }
+
+    public void reopenCanvasAssignment(String taskId) {
+        interactor.execute(new ToggleCompletionInputData(taskId, true, true));
+    }
 }

@@ -66,6 +66,9 @@ public class JsonLocalTaskDataAccess implements LocalTaskDataAccessInterface {
         if (data.getCustomDueDates() == null) {
             data.setCustomDueDates(new HashMap<>());
         }
+        if (data.getReopenedAssignmentIds() == null) {
+            data.setReopenedAssignmentIds(new HashSet<>());
+        }
         return data;
     }
 
