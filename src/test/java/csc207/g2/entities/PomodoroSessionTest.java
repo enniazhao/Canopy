@@ -1,16 +1,67 @@
 package csc207.g2.entities;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PomodoroSessionTest {
+
+    @ParameterizedTest
+    @EnumSource(PomodoroMode.class)
+    void completingLastSecondLoadsNextDurationBeforeRestart(PomodoroMode mode) {
+        PomodoroSession session = new PomodoroSession(1, 1);
+        session.switchMode(mode);
+        session.start();
+
+        assertEquals(Optional.of(mode), session.tick());
+        assertEquals(mode.next(), session.getMode());
+        assertEquals(1, session.getRemainingSeconds());
+        assertTrue(session.isAtFullDuration());
+        assertFalse(session.isRunning());
+        assertEquals(mode == PomodoroMode.WORK ? 1 : 0, session.getCompletedWorkSessions());
+
+        assertEquals(Optional.empty(), session.tick());
+        assertEquals(1, session.getRemainingSeconds());
+        session.start();
+        assertTrue(session.isRunning());
+        assertEquals(1, session.getRemainingSeconds());
+        assertEquals(Optional.of(mode.next()), session.tick());
+        assertEquals(mode, session.getMode());
+        assertEquals(1, session.getRemainingSeconds());
+        assertEquals(1, session.getCompletedWorkSessions());
+    }
+
+    @Test
+    void nullFocusRequestLeavesSessionUnboundOrPreservesExistingFocus() {
+        PomodoroSession session = new PomodoroSession();
+        assertFalse(session.focusTaskIfUnboundOrIdle(null));
+        assertNull(session.getFocusedTask());
+
+        PomodoroTaskFocus task = new PomodoroTaskFocus("1", "Read Chapter 3", null);
+        session.focusTask(task);
+        assertFalse(session.focusTaskIfUnboundOrIdle(null));
+        assertSame(task, session.getFocusedTask());
+    }
+
+    @Test
+    void equalFocusRequestPreservesExistingFocusWhileIdle() {
+        PomodoroSession session = new PomodoroSession();
+        PomodoroTaskFocus task = new PomodoroTaskFocus("1", "Read Chapter 3", null);
+        session.focusTask(task);
+
+        assertFalse(session.focusTaskIfUnboundOrIdle(
+                new PomodoroTaskFocus("1", "Read Chapter 3", null)));
+        assertSame(task, session.getFocusedTask());
+    }
 
     @Test
     void initializesWithStandard25MinuteWorkAnd5MinuteBreak() {
@@ -114,6 +165,19 @@ class PomodoroSessionTest {
         session.switchMode(PomodoroMode.WORK);
         assertEquals(PomodoroMode.WORK, session.getMode());
         assertEquals(1500, session.getRemainingSeconds());
+    }
+
+    @Test
+    void nullModeSwitchPreservesRunningCountdown() {
+        PomodoroSession session = new PomodoroSession(10, 5);
+        session.start();
+        session.tick();
+
+        session.switchMode(null);
+
+        assertEquals(PomodoroMode.WORK, session.getMode());
+        assertEquals(9, session.getRemainingSeconds());
+        assertTrue(session.isRunning());
     }
 
     @Test
