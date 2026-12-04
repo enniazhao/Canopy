@@ -27,6 +27,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -210,7 +211,7 @@ public class SidebarPanel extends JPanel {
         moveCourses(List.of(code), group);
     }
 
-    void moveCourses(List<String> codes, CourseGroup group) {
+    boolean moveCourses(List<String> codes, CourseGroup group) {
         Map<String, CourseGroup> updatedGroups = new HashMap<>(groups);
         for (String code : codes) {
             if (groupOf(code) != group) {
@@ -218,13 +219,13 @@ public class SidebarPanel extends JPanel {
             }
         }
         if (updatedGroups.equals(groups)) {
-            return;
+            return false;
         }
         try {
             groupStorage.save(updatedGroups);
         } catch (UncheckedIOException e) {
             Toast.error("Couldn't save course groups. Try again.");
-            return;
+            return false;
         }
 
         groups.clear();
@@ -236,6 +237,7 @@ public class SidebarPanel extends JPanel {
         }
         setCourses(allCourses);
         onCourseGroupsChanged.run();
+        return true;
     }
 
     /** The section a course is in (Active when it has never been moved). */
@@ -308,30 +310,82 @@ public class SidebarPanel extends JPanel {
     }
 
     private void openCourseManager() {
-        ScrollableStackPanel choices = new ScrollableStackPanel(4, 4, 4, 4);
-        List<String> codes = allCourses.stream().distinct().toList();
-        Map<String, JCheckBox> checkboxes = new LinkedHashMap<>();
-        for (String code : codes) {
-            JCheckBox checkbox = new JCheckBox();
-            checkbox.putClientProperty("html.disable", Boolean.TRUE);
-            checkbox.setText(code + " (" + groupOf(code) + ")");
-            checkbox.setAlignmentX(Component.LEFT_ALIGNMENT);
-            choices.add(checkbox);
-            checkboxes.put(code, checkbox);
+        JOptionPane.showOptionDialog(this, buildCourseManager(), "Manage Courses",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new String[]{"Done"}, "Done");
+    }
+
+    private JPanel buildCourseManager() {
+        CourseSection active = new CourseSection("Active courses", "No active courses", "Archive selected");
+        CourseSection archived = new CourseSection("Archived courses", "No archived courses", "Move selected to Active");
+        Runnable refresh = () -> {
+            List<String> codes = allCourses.stream().distinct().toList();
+            active.setCourses(codes.stream().filter(code -> groupOf(code) != CourseGroup.ARCHIVED).toList());
+            archived.setCourses(codes.stream().filter(code -> groupOf(code) == CourseGroup.ARCHIVED).toList());
+        };
+        active.moveButton.addActionListener(event -> {
+            if (moveCourses(active.selectedCourses(), CourseGroup.ARCHIVED)) {
+                refresh.run();
+            }
+        });
+        archived.moveButton.addActionListener(event -> {
+            if (moveCourses(archived.selectedCourses(), CourseGroup.ACTIVE)) {
+                refresh.run();
+            }
+        });
+
+        JPanel sections = new JPanel(new GridLayout(1, 2, 12, 0));
+        sections.add(active);
+        sections.add(archived);
+        refresh.run();
+        return sections;
+    }
+
+    private final class CourseSection extends JPanel {
+        private final String emptyMessage;
+        private final ScrollableStackPanel choices = new ScrollableStackPanel(4, 4, 4, 4);
+        private final Map<String, JCheckBox> checkboxes = new LinkedHashMap<>();
+        private final JButton moveButton;
+
+        CourseSection(String title, String emptyMessage, String action) {
+            super(new BorderLayout(0, 8));
+            this.emptyMessage = emptyMessage;
+            moveButton = new JButton(action);
+            JLabel heading = new JLabel(title);
+            heading.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+            JScrollPane scroll = new JScrollPane(choices);
+            scroll.setPreferredSize(new Dimension(260, 260));
+
+            add(heading, BorderLayout.NORTH);
+            add(scroll, BorderLayout.CENTER);
+            add(moveButton, BorderLayout.SOUTH);
         }
 
-        JScrollPane scroll = new JScrollPane(choices);
-        scroll.setPreferredSize(new Dimension(380, 260));
-        JPanel content = new JPanel(new BorderLayout(0, 8));
-        content.add(new JLabel("Select the courses you want to move."), BorderLayout.NORTH);
-        content.add(scroll, BorderLayout.CENTER);
+        void setCourses(List<String> codes) {
+            List<String> previouslySelected = selectedCourses();
+            checkboxes.clear();
+            choices.removeAll();
+            for (String code : codes) {
+                JCheckBox checkbox = new JCheckBox();
+                checkbox.putClientProperty("html.disable", Boolean.TRUE);
+                checkbox.setText(groupOf(code) == CourseGroup.MISC ? code + " (Miscellaneous)" : code);
+                checkbox.setAlignmentX(Component.LEFT_ALIGNMENT);
+                checkbox.setSelected(previouslySelected.contains(code));
+                checkbox.addItemListener(event -> moveButton.setEnabled(!selectedCourses().isEmpty()));
+                checkboxes.put(code, checkbox);
+                choices.add(checkbox);
+            }
+            if (codes.isEmpty()) {
+                choices.add(new JLabel(emptyMessage));
+            }
+            moveButton.setEnabled(!selectedCourses().isEmpty());
+            choices.revalidate();
+            choices.repaint();
+        }
 
-        String[] actions = {"Move to Archived", "Move to Active", "Cancel"};
-        int choice = JOptionPane.showOptionDialog(this, content, "Manage Courses",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[2]);
-        if (choice == 0 || choice == 1) {
-            List<String> selected = codes.stream().filter(code -> checkboxes.get(code).isSelected()).toList();
-            moveCourses(selected, choice == 0 ? CourseGroup.ARCHIVED : CourseGroup.ACTIVE);
+        List<String> selectedCourses() {
+            return checkboxes.entrySet().stream().filter(entry -> entry.getValue().isSelected())
+                    .map(Map.Entry::getKey)
+                    .toList();
         }
     }
 
