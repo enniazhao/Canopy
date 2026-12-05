@@ -15,13 +15,11 @@ public class SettingsPresenter implements LoginOutputBoundary {
 
     @Override
     public void prepareSuccessView(LoginOutputData data) {
-        settingsViewModel.update(new SettingsState(
+        settingsViewModel.update(settingsViewModel.getState().withCanvasCredentials(
                 data.canvasDomain(),
                 data.canvasToken(),
                 OverdueCutoffOption.fromLimit(data.overdueLimit()),
-                settingsViewModel.getState().effectiveTextSize(),
-                "Saved Canvas credentials.",
-                null));
+                "Saved Canvas credentials."));
     }
 
     @Override

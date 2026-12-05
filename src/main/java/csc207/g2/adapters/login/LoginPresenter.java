@@ -3,7 +3,6 @@ package csc207.g2.adapters.login;
 import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.settings.OverdueCutoffOption;
-import csc207.g2.adapters.settings.SettingsState;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.usecase.login.LoginOutputBoundary;
 import csc207.g2.usecase.login.LoginOutputData;
@@ -36,9 +35,11 @@ public class LoginPresenter implements LoginOutputBoundary {
         if (dashboardViewModel != null) {
             dashboardViewModel.setOverdueCutoff(cutoff);
         }
-        settingsViewModel.update(new SettingsState(outputData.canvasDomain(), outputData.canvasToken(),
-                cutoff, settingsViewModel.getState().effectiveTextSize(),
-                "Connected to " + outputData.canvasDomain(), null));
+        settingsViewModel.update(settingsViewModel.getState().withCanvasCredentials(
+                outputData.canvasDomain(),
+                outputData.canvasToken(),
+                cutoff,
+                "Connected to " + outputData.canvasDomain()));
 
         // go to the dashboard page
         viewManagerModel.setState("dashboard");
