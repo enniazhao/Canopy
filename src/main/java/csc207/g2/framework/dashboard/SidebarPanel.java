@@ -16,6 +16,7 @@ import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -30,8 +31,10 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -332,28 +335,25 @@ public class SidebarPanel extends JPanel {
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, new String[]{"Done"}, "Done");
     }
 
-    private JPanel buildCourseManager() {
-        CourseSection active = new CourseSection("Active courses", "No active courses", "Archive selected");
-        CourseSection archived = new CourseSection("Archived courses", "No archived courses", "Move selected to Active");
+    JPanel buildCourseManager() {
+        JPanel sections = new JPanel(new GridLayout(1, CourseGroup.values().length, 12, 0));
+        Map<CourseGroup, CourseSection> byGroup = new EnumMap<>(CourseGroup.class);
+        for (CourseGroup group : CourseGroup.values()) {
+            CourseSection section = new CourseSection(group);
+            byGroup.put(group, section);
+            sections.add(section);
+        }
         Runnable refresh = () -> {
             List<String> codes = allCourses.stream().distinct().toList();
-            active.setCourses(codes.stream().filter(code -> groupOf(code) != CourseGroup.ARCHIVED).toList());
-            archived.setCourses(codes.stream().filter(code -> groupOf(code) == CourseGroup.ARCHIVED).toList());
+            byGroup.forEach((group, section) ->
+                    section.setCourses(codes.stream().filter(code -> groupOf(code) == group).toList()));
         };
-        active.moveButton.addActionListener(event -> {
-            if (moveCourses(active.selectedCourses(), CourseGroup.ARCHIVED)) {
+        byGroup.values().forEach(section -> section.moveButton.addActionListener(event -> {
+            CourseGroup target = (CourseGroup) section.destination.getSelectedItem();
+            if (moveCourses(section.selectedCourses(), target)) {
                 refresh.run();
             }
-        });
-        archived.moveButton.addActionListener(event -> {
-            if (moveCourses(archived.selectedCourses(), CourseGroup.ACTIVE)) {
-                refresh.run();
-            }
-        });
-
-        JPanel sections = new JPanel(new GridLayout(1, 2, 12, 0));
-        sections.add(active);
-        sections.add(archived);
+        }));
         refresh.run();
         return sections;
     }
@@ -362,20 +362,30 @@ public class SidebarPanel extends JPanel {
         private final String emptyMessage;
         private final ScrollableStackPanel choices = new ScrollableStackPanel(4, 4, 4, 4);
         private final Map<String, JCheckBox> checkboxes = new LinkedHashMap<>();
-        private final JButton moveButton;
+        private final JButton moveButton = new JButton("Move selected");
+        private final JComboBox<CourseGroup> destination;
 
-        CourseSection(String title, String emptyMessage, String action) {
+        CourseSection(CourseGroup group) {
             super(new BorderLayout(0, 8));
-            this.emptyMessage = emptyMessage;
-            moveButton = new JButton(action);
-            JLabel heading = new JLabel(title);
+            emptyMessage = "No " + group.toString().toLowerCase(Locale.ROOT) + " courses";
+            JLabel heading = new JLabel(group + " courses");
             heading.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
             JScrollPane scroll = new JScrollPane(choices);
-            scroll.setPreferredSize(new Dimension(260, 260));
+            scroll.setPreferredSize(new Dimension(230, 260));
+
+            destination = new JComboBox<>(Arrays.stream(CourseGroup.values())
+                    .filter(target -> target != group).toArray(CourseGroup[]::new));
+            destination.setSelectedItem(group == CourseGroup.ARCHIVED ? CourseGroup.ACTIVE : CourseGroup.ARCHIVED);
+            JLabel moveTo = new JLabel("Move to");
+            moveTo.setLabelFor(destination);
+            JPanel actions = new JPanel(new BorderLayout(6, 6));
+            actions.add(moveTo, BorderLayout.WEST);
+            actions.add(destination, BorderLayout.CENTER);
+            actions.add(moveButton, BorderLayout.SOUTH);
 
             add(heading, BorderLayout.NORTH);
             add(scroll, BorderLayout.CENTER);
-            add(moveButton, BorderLayout.SOUTH);
+            add(actions, BorderLayout.SOUTH);
         }
 
         void setCourses(List<String> codes) {
@@ -385,7 +395,7 @@ public class SidebarPanel extends JPanel {
             for (String code : codes) {
                 JCheckBox checkbox = new JCheckBox();
                 checkbox.putClientProperty("html.disable", Boolean.TRUE);
-                checkbox.setText(groupOf(code) == CourseGroup.MISC ? code + " (Miscellaneous)" : code);
+                checkbox.setText(code);
                 checkbox.setAlignmentX(Component.LEFT_ALIGNMENT);
                 checkbox.setSelected(previouslySelected.contains(code));
                 checkbox.addItemListener(event -> moveButton.setEnabled(!selectedCourses().isEmpty()));
