@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -103,6 +104,54 @@ class AiBreakdownDialogTest {
             JButton addButton = findButton(dialogRef.get().getContentPane(), "Add as Custom Tasks");
             assertNotNull(addButton);
             assertFalse(addButton.isEnabled());
+        } finally {
+            if (dialogRef.get() != null) {
+                onUiThread(() -> dialogRef.get().dispose());
+            }
+        }
+    }
+
+    @Test
+    void failedSaveKeepsResultsAndSelectionsAndShowsInlineError() throws Exception {
+        AiBreakdownViewModel viewModel = new AiBreakdownViewModel();
+        DashboardViewModel dashboard = new DashboardViewModel();
+        AtomicReference<AiBreakdownDialog> dialogRef = new AtomicReference<>();
+
+        try {
+            onUiThread(() -> dialogRef.set(new AiBreakdownDialog(
+                    null, null, viewModel,
+                    new GenerateBreakdownController(input -> { }),
+                    new AddBreakdownTasksController(input -> { }, dashboard),
+                    false)));
+            AiBreakdownDialog dialog = dialogRef.get();
+
+            onUiThread(() -> viewModel.update(AiBreakdownState.loaded(
+                    "Project Milestone", "CSC207", "2026-12-07", "Plan first.", 90,
+                    List.of(
+                            new SubtaskSuggestionView("Define interfaces", "", 30),
+                            new SubtaskSuggestionView("Build Swing dialog", "", 60)))));
+
+            List<JCheckBox> before = new ArrayList<>();
+            onUiThread(() -> collectComponents(dialog.getContentPane(), JCheckBox.class, before));
+            onUiThread(() -> before.get(1).doClick());
+
+            onUiThread(() -> viewModel.update(viewModel.getState().withSaveError("Couldn't save subtasks: disk full")));
+
+            List<JCheckBox> after = new ArrayList<>();
+            onUiThread(() -> collectComponents(dialog.getContentPane(), JCheckBox.class, after));
+            assertEquals(before, after, "the checklist should not be rebuilt after a failed save");
+            assertTrue(after.get(0).isSelected());
+            assertFalse(after.get(1).isSelected());
+
+            JButton addButton = findButton(dialog.getContentPane(), "Add as Custom Tasks");
+            assertNotNull(addButton);
+            assertTrue(addButton.isEnabled());
+            assertEquals("Add as Custom Tasks (1)", addButton.getText());
+
+            List<JLabel> labels = new ArrayList<>();
+            onUiThread(() -> collectComponents(dialog.getContentPane(), JLabel.class, labels));
+            assertTrue(labels.stream().anyMatch(label -> label.isVisible()
+                    && label.getText() != null && label.getText().contains("disk full")));
         } finally {
             if (dialogRef.get() != null) {
                 onUiThread(() -> dialogRef.get().dispose());

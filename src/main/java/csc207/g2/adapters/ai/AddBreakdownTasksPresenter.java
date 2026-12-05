@@ -35,6 +35,7 @@ public class AddBreakdownTasksPresenter implements AddBreakdownTasksOutputBounda
 
     @Override
     public void prepareFailView(String errorMessage) {
-        breakdownViewModel.update(breakdownViewModel.getState().failed(errorMessage));
+        // Keep the generated breakdown on screen so the student can retry the save without a new AI call.
+        breakdownViewModel.update(breakdownViewModel.getState().withSaveError(errorMessage));
     }
 }

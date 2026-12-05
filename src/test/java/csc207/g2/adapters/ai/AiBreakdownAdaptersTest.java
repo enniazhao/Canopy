@@ -90,6 +90,40 @@ class AiBreakdownAdaptersTest {
     }
 
     @Test
+    void failedSaveKeepsBreakdownAndReportsSaveError() {
+        DashboardViewModel dashboard = new DashboardViewModel();
+        AiBreakdownViewModel breakdownViewModel = new AiBreakdownViewModel();
+        List<SubtaskSuggestionView> subtasks = List.of(new SubtaskSuggestionView("Draft UML", "Focus on DIP.", 30));
+        breakdownViewModel.update(AiBreakdownState.loaded(
+                "Project", "CSC207", "2026-12-07", "Plan first.", 30, subtasks));
+
+        LocalTaskDataAccessInterface failingDao = new LocalTaskDataAccessInterface() {
+            @Override
+            public LocalTaskData loadLocalData() {
+                return new LocalTaskData();
+            }
+
+            @Override
+            public void saveLocalData(LocalTaskData data) {
+                throw new IllegalStateException("disk full");
+            }
+        };
+
+        AddBreakdownTasksController controller = new AddBreakdownTasksController(
+                new AddBreakdownTasksInteractor(
+                        new AddBreakdownTasksPresenter(breakdownViewModel, dashboard), failingDao),
+                dashboard);
+        controller.execute(subtasks, "CSC207", "2026-12-07");
+
+        AiBreakdownState state = breakdownViewModel.getState();
+        assertEquals("Couldn't save subtasks: disk full", state.saveError());
+        assertNull(state.errorMessage());
+        assertNull(state.savedNotice());
+        assertEquals(subtasks, state.subtasks());
+        assertEquals("Plan first.", state.summary());
+    }
+
+    @Test
     void formatsEffortMinutesCleanly() {
         assertEquals("", SubtaskSuggestionView.formatMinutes(0));
         assertEquals("45 min", SubtaskSuggestionView.formatMinutes(45));

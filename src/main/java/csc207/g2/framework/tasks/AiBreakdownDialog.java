@@ -58,6 +58,7 @@ public class AiBreakdownDialog extends JDialog {
     private final CardLayout bodyCards = new CardLayout();
     private final JPanel bodyPanel = new JPanel(bodyCards);
     private final JLabel errorMessageLabel = new JLabel("", SwingConstants.CENTER);
+    private final JLabel saveErrorLabel = new JLabel();
     private final JPanel resultsContainer = new JPanel(new BorderLayout(0, 12));
     private final JButton regenerateButton = new JButton("Regenerate");
     private final JButton addTasksButton = new JButton("Add as Custom Tasks");
@@ -211,8 +212,17 @@ public class AiBreakdownDialog extends JDialog {
     }
 
     private JPanel buildFooter() {
+        JPanel wrapper = new JPanel(new BorderLayout(0, 8));
+        wrapper.setOpaque(false);
+
+        saveErrorLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        saveErrorLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Component.error.focusedBorderColor");
+        saveErrorLabel.setVisible(false);
+        wrapper.add(saveErrorLabel, BorderLayout.NORTH);
+
         JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setOpaque(false);
+        wrapper.add(footer, BorderLayout.CENTER);
 
         regenerateButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         regenerateButton.addActionListener(e -> requestBreakdown());
@@ -233,7 +243,7 @@ public class AiBreakdownDialog extends JDialog {
         right.add(cancelBtn);
         right.add(addTasksButton);
         footer.add(right, BorderLayout.EAST);
-        return footer;
+        return wrapper;
     }
 
     private void requestBreakdown() {
@@ -257,6 +267,14 @@ public class AiBreakdownDialog extends JDialog {
             dispose();
             return;
         }
+        if (state.saveError() != null) {
+            // Saving failed: keep the current results and checkbox selections so the student can retry.
+            showSaveError(state.saveError());
+            regenerateButton.setEnabled(true);
+            updateAddButtonState();
+            return;
+        }
+        showSaveError(null);
         if (state.loading()) {
             regenerateButton.setEnabled(false);
             addTasksButton.setEnabled(false);
@@ -356,6 +374,12 @@ public class AiBreakdownDialog extends JDialog {
         updateAddButtonState();
         resultsContainer.revalidate();
         resultsContainer.repaint();
+    }
+
+    private void showSaveError(String message) {
+        boolean visible = message != null && !message.isBlank();
+        saveErrorLabel.setText(visible ? "<html>" + UiBadge.escapeHtml(message) + "</html>" : "");
+        saveErrorLabel.setVisible(visible);
     }
 
     private void updateAddButtonState() {

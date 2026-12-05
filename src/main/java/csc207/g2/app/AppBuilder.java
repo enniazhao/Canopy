@@ -252,18 +252,8 @@ public class AppBuilder {
         taskDetailPanel.setReopenHandler(task -> toggleController.reopenCanvasAssignment(task.id()));
         taskDetailPanel.setDueDateHandler((task, date) ->
                 dueDateController.execute(task.id(), task.isCanvasAssignment(), date));
-        AiBreakdownViewModel aiBreakdownViewModel = new AiBreakdownViewModel();
         LlmServiceInterface llmService = OpenRouterLlmAdapter.withDefaultStrategies(configDataAccess);
-        GenerateBreakdownController generateBreakdownController = new GenerateBreakdownController(
-                new GenerateBreakdownInteractor(
-                        new GenerateBreakdownPresenter(aiBreakdownViewModel), llmService, configDataAccess));
-        AddBreakdownTasksController addBreakdownTasksController = new AddBreakdownTasksController(
-                new AddBreakdownTasksInteractor(
-                        new AddBreakdownTasksPresenter(aiBreakdownViewModel, dashboardViewModel), localTaskDataAccess),
-                dashboardViewModel);
-        taskDetailPanel.setAiBreakdownHandler(task -> new AiBreakdownDialog(
-                taskDetailPanel, task, aiBreakdownViewModel,
-                generateBreakdownController, addBreakdownTasksController).setVisible(true));
+        taskDetailPanel.setAiBreakdownHandler(task -> openAiBreakdownDialog(task, llmService));
         TaskListViewModel taskListViewModel = new TaskListViewModel();
         SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
                 new SearchTasksPresenter(taskListViewModel, dashboardViewModel), Clock.systemDefaultZone()),
@@ -349,6 +339,23 @@ public class AppBuilder {
                 new LoadCustomTasksPresenter(dashboardViewModel), localTaskDataAccess)).execute();
         pages.add(dashboardView, Page.DASHBOARD.name());
         return this;
+    }
+
+    /**
+     * Opens the AI breakdown dialog with its own view model, presenters and controllers. Each dialog gets
+     * fresh ones so a slow reply from a dialog that was already closed can't show up in a later dialog.
+     */
+    private void openAiBreakdownDialog(TaskDetailData task, LlmServiceInterface llmService) {
+        AiBreakdownViewModel aiBreakdownViewModel = new AiBreakdownViewModel();
+        GenerateBreakdownController generateBreakdownController = new GenerateBreakdownController(
+                new GenerateBreakdownInteractor(
+                        new GenerateBreakdownPresenter(aiBreakdownViewModel), llmService, configDataAccess));
+        AddBreakdownTasksController addBreakdownTasksController = new AddBreakdownTasksController(
+                new AddBreakdownTasksInteractor(
+                        new AddBreakdownTasksPresenter(aiBreakdownViewModel, dashboardViewModel), localTaskDataAccess),
+                dashboardViewModel);
+        new AiBreakdownDialog(taskDetailPanel, task, aiBreakdownViewModel,
+                generateBreakdownController, addBreakdownTasksController).setVisible(true);
     }
 
     private void openTaskFromHome(TaskRowData task) {
