@@ -3,7 +3,7 @@ package csc207.g2.adapters.settings;
 import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.logout.LogoutPresenter;
-import csc207.g2.entities.AiProvider;
+import csc207.g2.entities.AiModel;
 import csc207.g2.entities.OverdueCutoff;
 import csc207.g2.entities.TextSize;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
@@ -16,6 +16,7 @@ import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -132,11 +133,11 @@ class SettingsSaveTest {
         UpdateAiSettingsController aiController = new UpdateAiSettingsController(
                 new UpdateAiSettingsInteractor(new UpdateAiSettingsPresenter(settings), config));
 
-        aiController.execute(AiProviderOption.CLAUDE, "sk-or-v1-test");
+        aiController.execute(AiModelOption.CLAUDE_OPUS_5_5, "sk-or-v1-test");
 
-        assertEquals(AiProviderOption.CLAUDE, settings.getState().effectiveAiProvider());
+        assertEquals(AiModelOption.CLAUDE_OPUS_5_5, settings.getState().effectiveAiModel());
         assertEquals("sk-or-v1-test", settings.getState().safeOpenRouterApiKey());
-        assertEquals(AiProvider.CLAUDE, config.loadConfig().effectiveAiProvider());
+        assertEquals(AiModel.CLAUDE_OPUS_5_5, config.loadConfig().effectiveAiModel());
         assertEquals("sk-or-v1-test", config.loadConfig().getOpenRouterApiKey());
 
         // Saving overdue limit or Canvas credentials must preserve AI settings.
@@ -145,7 +146,7 @@ class SettingsSaveTest {
         new LoginInteractor(new SettingsPresenter(settings), config, candidate -> true)
                 .execute(new LoginInputData("q.utoronto.ca", "new-token"));
 
-        assertEquals(AiProviderOption.CLAUDE, settings.getState().effectiveAiProvider());
+        assertEquals(AiModelOption.CLAUDE_OPUS_5_5, settings.getState().effectiveAiModel());
         assertEquals("sk-or-v1-test", settings.getState().safeOpenRouterApiKey());
         assertEquals("sk-or-v1-test", config.loadConfig().getOpenRouterApiKey());
 
@@ -154,6 +155,24 @@ class SettingsSaveTest {
                 .execute();
         assertEquals("", settings.getState().safeOpenRouterApiKey());
         assertNull(config.loadConfig().getOpenRouterApiKey());
+    }
+
+    @Test
+    void configSavedWithOldProviderFieldOrUnknownModelFallsBackToDefaultModel() throws Exception {
+        Path file = directory.resolve("config.json");
+        Files.writeString(file, """
+                {"canvasDomain": "https://q.utoronto.ca", "openRouterApiKey": "sk-or-v1-old", "aiProvider": "OPENAI"}
+                """);
+        JsonConfigDataAccess oldConfig = new JsonConfigDataAccess(file);
+        assertEquals(AiModel.DEFAULT, oldConfig.loadConfig().effectiveAiModel());
+        assertEquals("sk-or-v1-old", oldConfig.loadConfig().getOpenRouterApiKey());
+
+        Files.writeString(file, """
+                {"openRouterApiKey": "sk-or-v1-old", "aiModel": "GPT_4O_MINI"}
+                """);
+        JsonConfigDataAccess unknownModel = new JsonConfigDataAccess(file);
+        assertEquals(AiModel.DEFAULT, unknownModel.loadConfig().effectiveAiModel());
+        assertEquals("sk-or-v1-old", unknownModel.loadConfig().getOpenRouterApiKey());
     }
 
     private JsonConfigDataAccess save(boolean accepted) {

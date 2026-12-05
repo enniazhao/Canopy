@@ -10,7 +10,7 @@ import lombok.Data;
     private OverdueCutoff overdueCutoff = OverdueCutoff.DEFAULT;
     private TextSize textSize = TextSize.DEFAULT;
     private String openRouterApiKey;
-    private AiProvider aiProvider = AiProvider.DEFAULT;
+    private AiModel aiModel = AiModel.DEFAULT;
 
     /** Returns the saved overdue cutoff, defaulting to one month when unset. */
     public OverdueCutoff effectiveOverdueCutoff() {
@@ -22,9 +22,9 @@ import lombok.Data;
         return textSize != null ? textSize : TextSize.DEFAULT;
     }
 
-    /** Returns the saved AI provider, defaulting to OpenAI when unset. */
-    public AiProvider effectiveAiProvider() {
-        return aiProvider != null ? aiProvider : AiProvider.DEFAULT;
+    /** Returns the saved AI model, defaulting to {@link AiModel#DEFAULT} when unset or no longer supported. */
+    public AiModel effectiveAiModel() {
+        return aiModel != null ? aiModel : AiModel.DEFAULT;
     }
 
     /** Returns a separate configuration with the same credentials and preferences, for saving a change. */
@@ -35,7 +35,7 @@ import lombok.Data;
         copy.setOverdueCutoff(overdueCutoff);
         copy.setTextSize(textSize);
         copy.setOpenRouterApiKey(openRouterApiKey);
-        copy.setAiProvider(aiProvider);
+        copy.setAiModel(aiModel);
         return copy;
     }
 

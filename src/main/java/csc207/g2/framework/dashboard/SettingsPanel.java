@@ -3,7 +3,7 @@ package csc207.g2.framework.dashboard;
 import com.formdev.flatlaf.FlatClientProperties;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.logout.LogoutController;
-import csc207.g2.adapters.settings.AiProviderOption;
+import csc207.g2.adapters.settings.AiModelOption;
 import csc207.g2.adapters.settings.OverdueCutoffOption;
 import csc207.g2.adapters.settings.SettingsState;
 import csc207.g2.adapters.settings.SettingsViewModel;
@@ -51,7 +51,7 @@ public class SettingsPanel extends JPanel {
     private final JPasswordField apiKeyField = new JPasswordField(26);
     private final JButton saveButton = new JButton("Save Changes");
     private final JLabel currentAiStatusLabel = new JLabel();
-    private final JComboBox<AiProviderOption> aiProviderBox = new JComboBox<>(AiProviderOption.values());
+    private final JComboBox<AiModelOption> aiModelBox = new JComboBox<>(AiModelOption.values());
     private final JPasswordField openRouterKeyField = new JPasswordField(26);
     private final JButton saveAiButton = new JButton("Save AI Settings");
     private final JButton clearAiKeyButton = new JButton("Clear Key");
@@ -84,7 +84,7 @@ public class SettingsPanel extends JPanel {
      * @param saveController         checks and saves new credentials
      * @param overdueLimitController saves the overdue-hiding preference
      * @param textSizeController     saves the text size preference
-     * @param aiSettingsController   saves the AI Study Assistant provider and OpenRouter API key
+     * @param aiSettingsController   saves the AI Study Assistant model and OpenRouter API key
      * @param logout                 logs the user out
      */
     public SettingsPanel(SettingsViewModel viewModel,
@@ -100,9 +100,9 @@ public class SettingsPanel extends JPanel {
         ScrollableStackPanel page = new ScrollableStackPanel(4, 24, 24, 24);
         page.add(buildConnectionCard((domain, token) -> save(saveController, domain, token)));
         page.add(Box.createVerticalStrut(16));
-        page.add(buildAiAssistantCard((provider, key) -> {
+        page.add(buildAiAssistantCard((model, key) -> {
             if (aiSettingsController != null) {
-                aiSettingsController.execute(provider, key);
+                aiSettingsController.execute(model, key);
             }
         }));
         page.add(Box.createVerticalStrut(16));
@@ -128,7 +128,7 @@ public class SettingsPanel extends JPanel {
 
         SettingsState initial = viewModel.getState();
         setConnectionInfo(initial.canvasDomain(), initial.apiKey());
-        setAiSettings(initial.effectiveAiProvider(), initial.safeOpenRouterApiKey());
+        setAiSettings(initial.effectiveAiModel(), initial.safeOpenRouterApiKey());
         setOverdueCutoff(initial.effectiveOverdueCutoff());
         setTextSize(initial.effectiveTextSize());
         viewModel.addPropertyChangeListener(event -> {
@@ -150,7 +150,7 @@ public class SettingsPanel extends JPanel {
             return;
         }
         setConnectionInfo(state.canvasDomain(), state.apiKey());
-        setAiSettings(state.effectiveAiProvider(), state.safeOpenRouterApiKey());
+        setAiSettings(state.effectiveAiModel(), state.safeOpenRouterApiKey());
         setOverdueCutoff(state.effectiveOverdueCutoff());
         setTextSize(state.effectiveTextSize());
         if (state.notice() != null) {
@@ -158,16 +158,16 @@ public class SettingsPanel extends JPanel {
         }
     }
 
-    private void setAiSettings(AiProviderOption provider, String openRouterKey) {
-        AiProviderOption safeProvider = provider != null ? provider : AiProviderOption.DEFAULT;
+    private void setAiSettings(AiModelOption model, String openRouterKey) {
+        AiModelOption safeModel = model != null ? model : AiModelOption.DEFAULT;
         String safeKey = openRouterKey != null ? openRouterKey.strip() : "";
-        aiProviderBox.setSelectedItem(safeProvider);
+        aiModelBox.setSelectedItem(safeModel);
         openRouterKeyField.setText(safeKey);
         clearAiKeyButton.setEnabled(!safeKey.isEmpty());
         if (safeKey.isEmpty()) {
             currentAiStatusLabel.setText("Not configured — add an OpenRouter API key to use AI Break Down");
         } else {
-            currentAiStatusLabel.setText("OpenRouter ready  •  " + safeProvider + "  •  Key: " + maskToken(safeKey));
+            currentAiStatusLabel.setText("OpenRouter ready  •  " + safeModel + "  •  Key: " + maskToken(safeKey));
         }
     }
 
@@ -295,7 +295,7 @@ public class SettingsPanel extends JPanel {
         return card;
     }
 
-    private JPanel buildAiAssistantCard(BiConsumer<AiProviderOption, String> onSave) {
+    private JPanel buildAiAssistantCard(BiConsumer<AiModelOption, String> onSave) {
         Card card = new Card();
 
         JLabel heading = new JLabel("AI Study Assistant (OpenRouter)");
@@ -306,8 +306,8 @@ public class SettingsPanel extends JPanel {
         currentAiStatusLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
         currentAiStatusLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        aiProviderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        PreferredHeight.cap(aiProviderBox, 300);
+        aiModelBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        PreferredHeight.cap(aiModelBox, 300);
 
         openRouterKeyField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "sk-or-v1-...");
         openRouterKeyField.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
@@ -317,18 +317,18 @@ public class SettingsPanel extends JPanel {
         saveAiButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
         saveAiButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         saveAiButton.addActionListener(e -> {
-            AiProviderOption provider = (AiProviderOption) aiProviderBox.getSelectedItem();
+            AiModelOption model = (AiModelOption) aiModelBox.getSelectedItem();
             String key = new String(openRouterKeyField.getPassword()).strip();
             if (onSave != null) {
-                onSave.accept(provider, key);
+                onSave.accept(model, key);
             }
         });
 
         clearAiKeyButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         clearAiKeyButton.addActionListener(e -> {
-            AiProviderOption provider = (AiProviderOption) aiProviderBox.getSelectedItem();
+            AiModelOption model = (AiModelOption) aiModelBox.getSelectedItem();
             if (onSave != null) {
-                onSave.accept(provider, "");
+                onSave.accept(model, "");
             }
         });
 
@@ -343,9 +343,9 @@ public class SettingsPanel extends JPanel {
         card.add(Box.createVerticalStrut(4));
         card.add(currentAiStatusLabel);
         card.add(Box.createVerticalStrut(14));
-        card.add(fieldLabel("Model Provider"));
+        card.add(fieldLabel("Model"));
         card.add(Box.createVerticalStrut(6));
-        card.add(aiProviderBox);
+        card.add(aiModelBox);
         card.add(Box.createVerticalStrut(12));
         card.add(fieldLabel("OpenRouter API Key"));
         card.add(Box.createVerticalStrut(6));

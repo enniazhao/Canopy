@@ -1,6 +1,6 @@
 package csc207.g2.framework.llm;
 
-import csc207.g2.entities.AiProvider;
+import csc207.g2.entities.AiModel;
 import csc207.g2.entities.Assignment;
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.StudyBreakdown;
@@ -12,7 +12,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 
 import java.util.Collection;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -27,7 +26,7 @@ import java.util.Objects;
 public class OpenRouterLlmAdapter implements LlmServiceInterface {
 
     private final ConfigLoader configLoader;
-    private final Map<AiProvider, LlmProviderStrategy> strategies;
+    private final Map<AiModel, LlmProviderStrategy> strategies;
     private final StudyBreakdownPromptBuilder promptBuilder;
     private final StudyBreakdownJsonParser parser;
 
@@ -38,22 +37,18 @@ public class OpenRouterLlmAdapter implements LlmServiceInterface {
         this.configLoader = Objects.requireNonNull(configLoader, "configLoader");
         this.promptBuilder = Objects.requireNonNull(promptBuilder, "promptBuilder");
         this.parser = Objects.requireNonNull(parser, "parser");
-        this.strategies = new EnumMap<>(AiProvider.class);
+        this.strategies = new EnumMap<>(AiModel.class);
         for (LlmProviderStrategy strategy : Objects.requireNonNull(strategies, "strategies")) {
-            this.strategies.put(strategy.provider(), strategy);
+            this.strategies.put(strategy.model(), strategy);
         }
     }
 
-    /** Creates an adapter pre-wired with the default OpenAI, Claude, and Gemini OpenRouter strategies. */
+    /** Creates an adapter with an OpenRouter strategy for every supported model. */
     public static OpenRouterLlmAdapter withDefaultStrategies(ConfigLoader configLoader) {
         OpenRouterChatModelFactory factory = new OpenRouterChatModelFactory();
         return new OpenRouterLlmAdapter(
                 configLoader,
-                List.of(
-                        new OpenAiOpenRouterStrategy(factory),
-                        new ClaudeOpenRouterStrategy(factory),
-                        new GeminiOpenRouterStrategy(factory)
-                ),
+                OpenRouterModelStrategy.forAllModels(factory),
                 new StudyBreakdownPromptBuilder(),
                 new StudyBreakdownJsonParser()
         );
@@ -70,19 +65,19 @@ public class OpenRouterLlmAdapter implements LlmServiceInterface {
                     "No OpenRouter API key is configured. Add one in Settings → AI Study Assistant.");
         }
 
-        AiProvider selectedProvider = config.effectiveAiProvider();
-        LlmProviderStrategy strategy = strategies.get(selectedProvider);
+        AiModel selectedModel = config.effectiveAiModel();
+        LlmProviderStrategy strategy = strategies.get(selectedModel);
         if (strategy == null) {
-            throw new LlmServiceException("No LLM strategy is registered for " + selectedProvider.displayName() + ".");
+            throw new LlmServiceException("No LLM strategy is registered for " + selectedModel.displayName() + ".");
         }
 
         ChatModel model = strategy.createChatModel(apiKey.strip());
-        ChatResponse response = executeWithFallback(model, assignment, selectedProvider);
+        ChatResponse response = executeWithFallback(model, assignment, selectedModel);
         String text = response != null && response.aiMessage() != null ? response.aiMessage().text() : null;
         return parser.parse(text);
     }
 
-    private ChatResponse executeWithFallback(ChatModel model, Assignment assignment, AiProvider provider) {
+    private ChatResponse executeWithFallback(ChatModel model, Assignment assignment, AiModel aiModel) {
         try {
             return model.chat(promptBuilder.buildStructuredRequest(assignment));
         } catch (RuntimeException primaryFailure) {
@@ -90,10 +85,10 @@ public class OpenRouterLlmAdapter implements LlmServiceInterface {
                 try {
                     return model.chat(promptBuilder.buildJsonPromptRequest(assignment));
                 } catch (RuntimeException fallbackFailure) {
-                    throw translateError(fallbackFailure, provider);
+                    throw translateError(fallbackFailure, aiModel);
                 }
             }
-            throw translateError(primaryFailure, provider);
+            throw translateError(primaryFailure, aiModel);
         }
     }
 
@@ -102,7 +97,7 @@ public class OpenRouterLlmAdapter implements LlmServiceInterface {
         return msg.contains("response_format") || msg.contains("json_schema") || msg.contains("structured output");
     }
 
-    private static LlmServiceException translateError(RuntimeException failure, AiProvider provider) {
+    private static LlmServiceException translateError(RuntimeException failure, AiModel aiModel) {
         if (failure instanceof LlmServiceException alreadyTranslated) {
             return alreadyTranslated;
         }
@@ -115,19 +110,19 @@ public class OpenRouterLlmAdapter implements LlmServiceInterface {
         }
         if (lower.contains("402") || lower.contains("insufficient credits") || lower.contains("payment required")) {
             return new LlmServiceException(
-                    "Your OpenRouter account has insufficient credits for " + provider.displayName() + ".", failure);
+                    "Your OpenRouter account has insufficient credits for " + aiModel.displayName() + ".", failure);
         }
         if (lower.contains("429") || lower.contains("rate limit") || lower.contains("too many requests")) {
             return new LlmServiceException(
-                    "OpenRouter rate limit reached for " + provider.displayName() + ". Please wait a moment and retry.",
+                    "OpenRouter rate limit reached for " + aiModel.displayName() + ". Please wait a moment and retry.",
                     failure);
         }
         if (lower.contains("timeout") || lower.contains("timed out")) {
             return new LlmServiceException(
-                    "Timed out waiting for " + provider.displayName() + " via OpenRouter. Please try again.", failure);
+                    "Timed out waiting for " + aiModel.displayName() + " via OpenRouter. Please try again.", failure);
         }
         return new LlmServiceException(
-                "Couldn't reach " + provider.displayName() + " via OpenRouter: " + conciseMessage(failure), failure);
+                "Couldn't reach " + aiModel.displayName() + " via OpenRouter: " + conciseMessage(failure), failure);
     }
 
     private static String fullMessage(Throwable throwable) {

@@ -1,6 +1,6 @@
 package csc207.g2.framework.llm;
 
-import csc207.g2.entities.AiProvider;
+import csc207.g2.entities.AiModel;
 import csc207.g2.entities.Assignment;
 import csc207.g2.entities.Configuration;
 import csc207.g2.entities.StudyBreakdown;
@@ -12,7 +12,9 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,55 +39,55 @@ class OpenRouterLlmAdapterTest {
             """;
 
     @Test
-    void dispatchesToConfiguredProviderStrategy() {
+    void dispatchesToConfiguredModelStrategy() {
         Configuration config = new Configuration();
         config.setOpenRouterApiKey("  sk-or-v1-demo  ");
-        config.setAiProvider(AiProvider.CLAUDE);
+        config.setAiModel(AiModel.CLAUDE_OPUS_5_5);
 
-        AtomicReference<AiProvider> usedProvider = new AtomicReference<>();
+        AtomicReference<AiModel> usedModel = new AtomicReference<>();
         AtomicReference<String> receivedKey = new AtomicReference<>();
 
-        LlmProviderStrategy openAi = fakeStrategy(AiProvider.OPENAI, key -> request -> {
-            usedProvider.set(AiProvider.OPENAI);
+        LlmProviderStrategy gpt = fakeStrategy(AiModel.GPT_6_1_TERRA, key -> request -> {
+            usedModel.set(AiModel.GPT_6_1_TERRA);
             return responseOf(VALID_JSON);
         });
-        LlmProviderStrategy claude = fakeStrategy(AiProvider.CLAUDE, key -> request -> {
-            usedProvider.set(AiProvider.CLAUDE);
+        LlmProviderStrategy claude = fakeStrategy(AiModel.CLAUDE_OPUS_5_5, key -> request -> {
+            usedModel.set(AiModel.CLAUDE_OPUS_5_5);
             receivedKey.set(key);
             return responseOf(VALID_JSON);
         });
-        LlmProviderStrategy gemini = fakeStrategy(AiProvider.GEMINI, key -> request -> {
-            usedProvider.set(AiProvider.GEMINI);
+        LlmProviderStrategy gemini = fakeStrategy(AiModel.GEMINI_4_NEON, key -> request -> {
+            usedModel.set(AiModel.GEMINI_4_NEON);
             return responseOf(VALID_JSON);
         });
 
         OpenRouterLlmAdapter adapter = new OpenRouterLlmAdapter(
                 () -> config,
-                List.of(openAi, claude, gemini),
+                List.of(gpt, claude, gemini),
                 new StudyBreakdownPromptBuilder(),
                 new StudyBreakdownJsonParser());
 
         StudyBreakdown breakdown = adapter.suggestSubtasks(sampleAssignment());
 
-        assertEquals(AiProvider.CLAUDE, usedProvider.get());
+        assertEquals(AiModel.CLAUDE_OPUS_5_5, usedModel.get());
         assertEquals("sk-or-v1-demo", receivedKey.get());
         assertEquals(3, breakdown.subtasks().size());
         assertEquals(90, breakdown.totalEstimatedMinutes());
 
-        // Swapping provider requires zero changes to usecase/ or adapter logic.
-        config.setAiProvider(AiProvider.GEMINI);
+        // Swapping models requires zero changes to usecase/ or adapter logic.
+        config.setAiModel(AiModel.GEMINI_4_NEON);
         adapter.suggestSubtasks(sampleAssignment());
-        assertEquals(AiProvider.GEMINI, usedProvider.get());
+        assertEquals(AiModel.GEMINI_4_NEON, usedModel.get());
     }
 
     @Test
     void fallsBackToPlainJsonPromptWhenProviderRejectsStructuredResponseFormat() {
         Configuration config = new Configuration();
         config.setOpenRouterApiKey("sk-or-v1-key");
-        config.setAiProvider(AiProvider.OPENAI);
+        config.setAiModel(AiModel.GPT_6_1_TERRA);
 
         List<ChatRequest> receivedRequests = new ArrayList<>();
-        LlmProviderStrategy strategy = fakeStrategy(AiProvider.OPENAI, key -> request -> {
+        LlmProviderStrategy strategy = fakeStrategy(AiModel.GPT_6_1_TERRA, key -> request -> {
             receivedRequests.add(request);
             if (request.responseFormat() != null) {
                 throw new RuntimeException("400 Bad Request: response_format json_schema is not supported");
@@ -111,11 +113,11 @@ class OpenRouterLlmAdapterTest {
     void translatesUnauthorizedAndRateLimitErrorsToFriendlyMessages() {
         Configuration config = new Configuration();
         config.setOpenRouterApiKey("sk-or-v1-bad");
-        config.setAiProvider(AiProvider.OPENAI);
+        config.setAiModel(AiModel.GPT_6_1_TERRA);
 
         OpenRouterLlmAdapter unauthorizedAdapter = new OpenRouterLlmAdapter(
                 () -> config,
-                List.of(fakeStrategy(AiProvider.OPENAI, key -> request -> {
+                List.of(fakeStrategy(AiModel.GPT_6_1_TERRA, key -> request -> {
                     throw new RuntimeException("HTTP 401 Unauthorized: User not found");
                 })),
                 new StudyBreakdownPromptBuilder(),
@@ -127,7 +129,7 @@ class OpenRouterLlmAdapterTest {
 
         OpenRouterLlmAdapter rateLimitAdapter = new OpenRouterLlmAdapter(
                 () -> config,
-                List.of(fakeStrategy(AiProvider.OPENAI, key -> request -> {
+                List.of(fakeStrategy(AiModel.GPT_6_1_TERRA, key -> request -> {
                     throw new RuntimeException("HTTP 429 Too Many Requests");
                 })),
                 new StudyBreakdownPromptBuilder(),
@@ -166,11 +168,27 @@ class OpenRouterLlmAdapterTest {
     }
 
     @Test
-    void defaultStrategiesRegisterAllThreeProvidersWithExpectedModelSlugs() {
+    void defaultStrategiesCoverEveryModelWithExpectedOpenRouterIds() {
         OpenRouterChatModelFactory factory = new OpenRouterChatModelFactory();
-        assertEquals("openai/gpt-4o-mini", new OpenAiOpenRouterStrategy(factory).modelName());
-        assertEquals("anthropic/claude-sonnet-4.5", new ClaudeOpenRouterStrategy(factory).modelName());
-        assertEquals("google/gemini-2.5-flash", new GeminiOpenRouterStrategy(factory).modelName());
+        List<LlmProviderStrategy> strategies = OpenRouterModelStrategy.forAllModels(factory);
+
+        assertEquals(AiModel.values().length, strategies.size());
+        Map<AiModel, String> ids = new EnumMap<>(AiModel.class);
+        for (LlmProviderStrategy strategy : strategies) {
+            ids.put(strategy.model(), strategy.modelName());
+        }
+        assertEquals(Map.of(
+                AiModel.GPT_6_SOL, "openai/gpt-6-sol",
+                AiModel.GPT_6_ASTRA, "openai/gpt-6-astra",
+                AiModel.GPT_6_1_TERRA, "openai/gpt-6.1-terra",
+                AiModel.GPT_6_1_SOL, "openai/gpt-6.1-sol",
+                AiModel.GPT_6_2_SOL, "openai/gpt-6.2-sol",
+                AiModel.GPT_6_2_ASTRA, "openai/gpt-6.2-astra",
+                AiModel.GEMINI_4_CARBON, "google/gemini-4-carbon",
+                AiModel.GEMINI_4_NEON, "google/gemini-4-neon",
+                AiModel.CLAUDE_SONNET_5, "anthropic/claude-sonnet-5",
+                AiModel.CLAUDE_OPUS_5_5, "anthropic/claude-opus-5.5"), ids);
+        assertEquals(AiModel.GPT_6_1_TERRA, AiModel.DEFAULT);
     }
 
     private static Assignment sampleAssignment() {
@@ -188,17 +206,17 @@ class OpenRouterLlmAdapterTest {
     }
 
     private static LlmProviderStrategy fakeStrategy(
-            AiProvider provider,
+            AiModel model,
             java.util.function.Function<String, java.util.function.Function<ChatRequest, ChatResponse>> handlerFactory) {
         return new LlmProviderStrategy() {
             @Override
-            public AiProvider provider() {
-                return provider;
+            public AiModel model() {
+                return model;
             }
 
             @Override
             public String modelName() {
-                return provider.defaultModelId();
+                return OpenRouterModelStrategy.openRouterModelId(model);
             }
 
             @Override
