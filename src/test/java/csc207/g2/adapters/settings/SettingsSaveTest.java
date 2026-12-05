@@ -3,12 +3,14 @@ package csc207.g2.adapters.settings;
 import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.logout.LogoutPresenter;
+import csc207.g2.entities.AiProvider;
 import csc207.g2.entities.OverdueCutoff;
 import csc207.g2.entities.TextSize;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.usecase.login.LoginInputData;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.logout.LogoutInteractor;
+import csc207.g2.usecase.settings.UpdateAiSettingsInteractor;
 import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
 import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import org.junit.jupiter.api.Test;
@@ -122,6 +124,36 @@ class SettingsSaveTest {
         assertEquals(TextSizeOption.SMALL, settings.getState().textSize());
         assertNull(config.loadConfig().getApiKey());
         assertEquals(TextSize.SMALL, config.loadConfig().effectiveTextSize());
+    }
+
+    @Test
+    void aiSettingsPersistAndSurviveOtherSettingsChangesAndClearOnLogout() {
+        JsonConfigDataAccess config = save(true);
+        UpdateAiSettingsController aiController = new UpdateAiSettingsController(
+                new UpdateAiSettingsInteractor(new UpdateAiSettingsPresenter(settings), config));
+
+        aiController.execute(AiProviderOption.CLAUDE, "sk-or-v1-test");
+
+        assertEquals(AiProviderOption.CLAUDE, settings.getState().effectiveAiProvider());
+        assertEquals("sk-or-v1-test", settings.getState().safeOpenRouterApiKey());
+        assertEquals(AiProvider.CLAUDE, config.loadConfig().effectiveAiProvider());
+        assertEquals("sk-or-v1-test", config.loadConfig().getOpenRouterApiKey());
+
+        // Saving overdue limit or Canvas credentials must preserve AI settings.
+        new UpdateOverdueLimitController(new UpdateOverdueLimitInteractor(
+                new UpdateOverdueLimitPresenter(settings, dashboard), config)).execute(OverdueCutoffOption.NEVER);
+        new LoginInteractor(new SettingsPresenter(settings), config, candidate -> true)
+                .execute(new LoginInputData("q.utoronto.ca", "new-token"));
+
+        assertEquals(AiProviderOption.CLAUDE, settings.getState().effectiveAiProvider());
+        assertEquals("sk-or-v1-test", settings.getState().safeOpenRouterApiKey());
+        assertEquals("sk-or-v1-test", config.loadConfig().getOpenRouterApiKey());
+
+        // Logging out clears account credentials including OpenRouter key.
+        new LogoutInteractor(new LogoutPresenter(settings, new ViewManagerModel(), dashboard), config, () -> true)
+                .execute();
+        assertEquals("", settings.getState().safeOpenRouterApiKey());
+        assertNull(config.loadConfig().getOpenRouterApiKey());
     }
 
     private JsonConfigDataAccess save(boolean accepted) {

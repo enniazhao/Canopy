@@ -4,7 +4,6 @@ import csc207.g2.adapters.ViewManagerModel;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginViewModel;
 import csc207.g2.adapters.settings.OverdueCutoffOption;
-import csc207.g2.adapters.settings.SettingsState;
 import csc207.g2.adapters.settings.SettingsViewModel;
 import csc207.g2.usecase.logout.LogoutOutputBoundary;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +25,7 @@ public class LogoutPresenter implements LogoutOutputBoundary {
             dashboardViewModel.setOverdueCutoff(OverdueCutoffOption.DEFAULT);
         }
         // Text size is kept on logout, so the login screen stays readable.
-        settingsViewModel.update(new SettingsState("", "", OverdueCutoffOption.DEFAULT,
-                settingsViewModel.getState().effectiveTextSize(), "Logged out.", null));
+        settingsViewModel.update(settingsViewModel.getState().clearedForLogout("Logged out."));
         viewManagerModel.setState(LoginViewModel.VIEW_NAME);
         viewManagerModel.firePropertyChange();
     }
