@@ -167,6 +167,7 @@ public class DashboardView extends JPanel implements PropertyChangeListener {
                 Toast.error(msg);
             }
         } else if (DashboardViewModel.STATE_CHANGED.equals(evt.getPropertyName())) {
+            sidebar.setDefaultGroups(viewModel.getDefaultGroups());
             sidebar.setCourses(viewModel.getCourses());
             sidebar.setSyncing(viewModel.isSyncing());
             onTasksChanged.run();

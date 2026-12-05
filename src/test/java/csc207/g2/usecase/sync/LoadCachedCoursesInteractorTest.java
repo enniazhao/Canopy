@@ -46,6 +46,27 @@ class LoadCachedCoursesInteractorTest {
     }
 
     @Test
+    void marksFinishedCoursesAndGivesARetakenCourseItsTermWhenFinished() {
+        Course.Term summer = new Course.Term("2026 Summer", "2026-01-01T05:00:00Z", "2026-10-01T04:00:00Z");
+        Course.Term fall = new Course.Term("2026 Fall", "2026-05-04T04:00:00Z", "2027-01-31T05:00:00Z");
+        cache.saved = new CanvasSnapshot(List.of(
+                new Course(1, "MAT136H1 F 20269", "Calculus II", false, fall),
+                new Course(2, "MAT136H1 F LEC0101", "Calculus II", true, summer),
+                new Course(3, "CSC148H1F 20259", "Intro to CS", true, summer),
+                new Course(4, "Artsci_MAT_Math_Learning_Centre", "Math Learning Centre", false,
+                        new Course.Term("Default Term", null, null))),
+                Map.of());
+
+        interactor.execute();
+
+        List<SyncedCourse> courses = shown.get(0).courses();
+        assertEquals(List.of("MAT136", "MAT136 (2026 Summer)", "CSC148", "Artsci_MAT_Math_Learning_Centre"),
+                courses.stream().map(SyncedCourse::code).toList());
+        assertEquals(List.of(CourseStatus.CURRENT, CourseStatus.CONCLUDED, CourseStatus.CONCLUDED,
+                CourseStatus.OUTSIDE_TERMS), courses.stream().map(SyncedCourse::status).toList());
+    }
+
+    @Test
     void showsNothingWithoutACache() {
         interactor.execute();
 

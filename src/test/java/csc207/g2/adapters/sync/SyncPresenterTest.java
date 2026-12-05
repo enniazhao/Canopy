@@ -2,6 +2,7 @@ package csc207.g2.adapters.sync;
 
 import csc207.g2.adapters.coursesummary.CourseCardData;
 import csc207.g2.adapters.coursesummary.GroupRow;
+import csc207.g2.adapters.dashboard.CourseGroup;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.dashboard.TaskFilter.Kind;
 import csc207.g2.adapters.summary.SummarizeTasksController;
@@ -9,6 +10,7 @@ import csc207.g2.adapters.summary.SummarizeTasksPresenter;
 import csc207.g2.adapters.tasks.TaskDetailData;
 import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
+import csc207.g2.usecase.sync.CourseStatus;
 import csc207.g2.usecase.sync.SyncCoursesOutputData;
 import csc207.g2.usecase.sync.SyncedAssignment;
 import csc207.g2.usecase.sync.SyncedCourse;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -57,6 +60,24 @@ class SyncPresenterTest {
         assertEquals(1, viewModel.getCounts().get(Kind.COMPLETED));
         assertEquals(2, viewModel.getCounts().get(Kind.ALL));
         assertEquals("Couldn't load assignments for Course 2", viewModel.getErrorMessage());
+    }
+
+    @Test
+    void finishedCoursesStartArchivedAndResourceHubsStartInMiscellaneous() {
+        DashboardViewModel viewModel = new DashboardViewModel();
+
+        new SyncPresenter(viewModel).prepareCachedView(new SyncCoursesOutputData(List.of(
+                new SyncedCourse(1, "CSC207", "Software Design", true, List.of(), CourseStatus.CURRENT),
+                new SyncedCourse(2, "CSC148", "Intro to CS", true, List.of(), CourseStatus.CONCLUDED),
+                new SyncedCourse(3, "Math Learning Centre", null, true, List.of(), CourseStatus.OUTSIDE_TERMS),
+                // Two shells of one course: the current one decides the section.
+                new SyncedCourse(4, "MAT224", "Linear Algebra II", true, List.of(), CourseStatus.CONCLUDED),
+                new SyncedCourse(5, "MAT224", "Linear Algebra II", true, List.of(), CourseStatus.CURRENT)),
+                List.of()));
+
+        assertEquals(Map.of("CSC207", CourseGroup.ACTIVE, "CSC148", CourseGroup.ARCHIVED,
+                "Math Learning Centre", CourseGroup.MISC, "MAT224", CourseGroup.ACTIVE),
+                viewModel.getDefaultGroups());
     }
 
     @Test
