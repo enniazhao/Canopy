@@ -82,7 +82,7 @@ class CanvasDataAccessTest {
         List<Course> courses = dataAccess.getCourses();
 
         assertEquals("GET", requestMethod.get());
-        assertEquals("/api/v1/courses?per_page=100", requestPath.get());
+        assertEquals("/api/v1/courses?per_page=100&include[]=term&include[]=concluded", requestPath.get());
         assertEquals("Bearer secret-token", authHeader.get());
         assertEquals(2, courses.size());
 

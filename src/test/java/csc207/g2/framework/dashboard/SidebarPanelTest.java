@@ -108,6 +108,35 @@ class SidebarPanelTest {
         });
     }
 
+    @Test
+    void coursesFollowTheirDefaultSectionUntilTheUserMovesThem() throws Exception {
+        Path file = tempDir.resolve("course-groups.json");
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filter -> { }, () -> { });
+            sidebar.setDefaultGroups(Map.of(STA302, CourseGroup.ARCHIVED));
+            sidebar.setCourses(List.of(CSC207, STA302));
+
+            assertEquals(CourseGroup.ACTIVE, sidebar.groupOf(CSC207));
+            assertEquals(CourseGroup.ARCHIVED, sidebar.groupOf(STA302));
+
+            assertTrue(sidebar.moveCourses(List.of(STA302), CourseGroup.ACTIVE));
+            sidebar.setDefaultGroups(Map.of(STA302, CourseGroup.ARCHIVED));
+            assertEquals(CourseGroup.ACTIVE, sidebar.groupOf(STA302));
+            assertEquals(Map.of(STA302, CourseGroup.ACTIVE), new JsonCourseGroupDataAccess(file).load());
+        });
+    }
+
+    @Test
+    void personalTasksAreNeverFiledUnderACourseSection() throws Exception {
+        Path file = tempDir.resolve("course-groups.json");
+        // An older version let "Personal Tasks" be archived like a course.
+        new JsonCourseGroupDataAccess(file).save(Map.of(SidebarPanel.PERSONAL, CourseGroup.ARCHIVED));
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filter -> { }, () -> { });
+            assertEquals(CourseGroup.ACTIVE, sidebar.groupOf(SidebarPanel.PERSONAL));
+        });
+    }
+
     private static void moveFromSection(JPanel section, CourseGroup destination, String... codes) {
         for (String code : codes) {
             components(section).filter(JCheckBox.class::isInstance).map(JCheckBox.class::cast)

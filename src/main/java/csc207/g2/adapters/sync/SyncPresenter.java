@@ -1,6 +1,7 @@
 package csc207.g2.adapters.sync;
 
 import csc207.g2.adapters.coursesummary.CourseOutline;
+import csc207.g2.adapters.dashboard.CourseGroup;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.tasks.CustomTaskRows;
 import csc207.g2.adapters.tasks.TaskRowData;
@@ -71,10 +72,14 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
 
     private void showCourses(SyncCoursesOutputData outputData) {
         Map<String, Integer> courseIds = new LinkedHashMap<>();
+        Map<String, CourseGroup> defaultGroups = new LinkedHashMap<>();
         for (SyncedCourse course : outputData.courses()) {
             courseIds.putIfAbsent(course.code(), course.id());
+            // Courses sharing a code are listed once, in the section of the most current of them.
+            defaultGroups.merge(course.code(), defaultGroup(course),
+                    (a, b) -> a.ordinal() <= b.ordinal() ? a : b);
         }
-        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds);
+        dashboardViewModel.setCourses(List.copyOf(courseIds.keySet()), courseIds, defaultGroups);
 
         List<TaskRowData> taskRows = new ArrayList<>();
         List<CourseOutline> outlines = new ArrayList<>();
@@ -116,6 +121,18 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
             taskRows.add(CustomTaskRows.toRow(task, courseIds));
         }
         dashboardViewModel.setTaskRows(taskRows);
+    }
+
+    /** Finished courses start out archived and resource hubs under Miscellaneous, until the user moves them. */
+    private static CourseGroup defaultGroup(SyncedCourse course) {
+        if (course.status() == null) {
+            return CourseGroup.ACTIVE;
+        }
+        return switch (course.status()) {
+            case CURRENT -> CourseGroup.ACTIVE;
+            case OUTSIDE_TERMS -> CourseGroup.MISC;
+            case CONCLUDED -> CourseGroup.ARCHIVED;
+        };
     }
 
     @Override
