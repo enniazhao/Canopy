@@ -54,6 +54,7 @@ public class TaskDetailPanel extends JPanel {
     private final Consumer<TaskDetailData> onDeleteTask;
     private Consumer<TaskDetailData> onReopen;
     private BiConsumer<TaskDetailData, LocalDateTime> onSetDueDate;
+    private Consumer<TaskDetailData> onAiBreakdown;
 
     public void setReopenHandler(Consumer<TaskDetailData> handler) {
         this.onReopen = handler;
@@ -62,6 +63,11 @@ public class TaskDetailPanel extends JPanel {
     /** Called with the new date, or null to go back to the original, when the student changes a due date. */
     public void setDueDateHandler(BiConsumer<TaskDetailData, LocalDateTime> handler) {
         this.onSetDueDate = handler;
+    }
+
+    /** Called when the student clicks "AI Break Down" for the displayed task. */
+    public void setAiBreakdownHandler(Consumer<TaskDetailData> handler) {
+        this.onAiBreakdown = handler;
     }
     private final PomodoroViewModel pomodoroViewModel;
     private final Consumer<TaskDetailData> onFocusTask;
@@ -376,11 +382,14 @@ public class TaskDetailPanel extends JPanel {
         JPanel bar = new JPanel(new BorderLayout(8, 0));
         bar.setOpaque(false);
 
+        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        leftActions.setOpaque(false);
+
         if (task.isCanvasAssignment()) {
             JButton openCanvasBtn = new JButton("Open in Canvas");
             openCanvasBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             openCanvasBtn.addActionListener(e -> openInBrowser(task.htmlUrl()));
-            bar.add(openCanvasBtn, BorderLayout.WEST);
+            leftActions.add(openCanvasBtn);
         } else {
             JButton deleteBtn = new JButton("Delete Task");
             deleteBtn.putClientProperty(FlatClientProperties.STYLE_CLASS, "danger");
@@ -390,8 +399,22 @@ public class TaskDetailPanel extends JPanel {
                     onDeleteTask.accept(task);
                 }
             });
-            bar.add(deleteBtn, BorderLayout.WEST);
+            leftActions.add(deleteBtn);
         }
+
+        if (onAiBreakdown != null) {
+            JButton aiBreakdownBtn = new JButton("AI Break Down");
+            aiBreakdownBtn.setToolTipText("Break this assignment into study subtasks with AI");
+            aiBreakdownBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            aiBreakdownBtn.addActionListener(e -> {
+                if (currentTask != null) {
+                    onAiBreakdown.accept(currentTask);
+                }
+            });
+            leftActions.add(aiBreakdownBtn);
+        }
+
+        bar.add(leftActions, BorderLayout.WEST);
 
         // The explicit Move to To Do action keeps even older assignments visible past the overdue cutoff.
         boolean canReopen = onReopen != null && task.isCanvasAssignment() && !task.reopened()

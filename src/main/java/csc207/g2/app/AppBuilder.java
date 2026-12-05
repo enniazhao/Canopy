@@ -1,6 +1,11 @@
 package csc207.g2.app;
 
 import csc207.g2.adapters.ViewManagerModel;
+import csc207.g2.adapters.ai.AddBreakdownTasksController;
+import csc207.g2.adapters.ai.AddBreakdownTasksPresenter;
+import csc207.g2.adapters.ai.AiBreakdownViewModel;
+import csc207.g2.adapters.ai.GenerateBreakdownController;
+import csc207.g2.adapters.ai.GenerateBreakdownPresenter;
 import csc207.g2.adapters.dashboard.DashboardViewModel;
 import csc207.g2.adapters.login.LoginController;
 import csc207.g2.adapters.login.LoginPresenter;
@@ -15,6 +20,8 @@ import csc207.g2.adapters.pomodoro.PomodoroPresenter;
 import csc207.g2.adapters.pomodoro.PomodoroViewModel;
 import csc207.g2.adapters.settings.SettingsPresenter;
 import csc207.g2.adapters.settings.SettingsViewModel;
+import csc207.g2.adapters.settings.UpdateAiSettingsController;
+import csc207.g2.adapters.settings.UpdateAiSettingsPresenter;
 import csc207.g2.adapters.settings.UpdateOverdueLimitController;
 import csc207.g2.adapters.settings.UpdateOverdueLimitPresenter;
 import csc207.g2.adapters.settings.UpdateTextSizeController;
@@ -44,6 +51,7 @@ import csc207.g2.framework.dashboard.NotepadPanel;
 import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.design.Theme;
+import csc207.g2.framework.llm.OpenRouterLlmAdapter;
 import csc207.g2.framework.login.LoginView;
 import csc207.g2.framework.pomodoro.PomodoroPanel;
 import csc207.g2.framework.pomodoro.SwingPomodoroTicker;
@@ -51,9 +59,13 @@ import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
 import csc207.g2.framework.storage.JsonLocalTaskDataAccess;
 import csc207.g2.framework.tasks.AddTaskDialog;
+import csc207.g2.framework.tasks.AiBreakdownDialog;
 import csc207.g2.framework.tasks.TaskDetailPanel;
 import csc207.g2.framework.tasks.TaskListPanel;
 import csc207.g2.framework.tasks.WeeklyCalendarPanel;
+import csc207.g2.usecase.ai.AddBreakdownTasksInteractor;
+import csc207.g2.usecase.ai.GenerateBreakdownInteractor;
+import csc207.g2.usecase.ai.LlmServiceInterface;
 import csc207.g2.usecase.login.LoginInputBoundary;
 import csc207.g2.usecase.login.LoginInteractor;
 import csc207.g2.usecase.login.LoginOutputBoundary;
@@ -61,6 +73,7 @@ import csc207.g2.usecase.logout.LogoutInteractor;
 import csc207.g2.usecase.pomodoro.PomodoroInputBoundary;
 import csc207.g2.usecase.pomodoro.PomodoroInteractor;
 import csc207.g2.usecase.search.SearchTasksInteractor;
+import csc207.g2.usecase.settings.UpdateAiSettingsInteractor;
 import csc207.g2.usecase.settings.UpdateOverdueLimitInteractor;
 import csc207.g2.usecase.settings.UpdateTextSizeInteractor;
 import csc207.g2.usecase.summary.SummarizeTasksInteractor;
@@ -125,6 +138,8 @@ public class AppBuilder {
     private final SettingsViewModel settingsViewModel = new SettingsViewModel();
     private final UpdateTextSizeController textSizeController = new UpdateTextSizeController(
             new UpdateTextSizeInteractor(new UpdateTextSizePresenter(settingsViewModel), configDataAccess));
+    private final UpdateAiSettingsController aiSettingsController = new UpdateAiSettingsController(
+            new UpdateAiSettingsInteractor(new UpdateAiSettingsPresenter(settingsViewModel), configDataAccess));
 
     private DashboardView dashboardView;
     private TaskListPanel taskListPanel;
@@ -147,6 +162,7 @@ public class AppBuilder {
         // Use the saved text size before any view is built, then follow changes made in Settings.
         settingsViewModel.addPropertyChangeListener(evt -> applyTextSize());
         textSizeController.loadSaved();
+        aiSettingsController.loadSaved();
 
         viewManagerModel.addPropertyChangeListener(evt -> {
             String viewName = (String) evt.getNewValue();
@@ -236,6 +252,18 @@ public class AppBuilder {
         taskDetailPanel.setReopenHandler(task -> toggleController.reopenCanvasAssignment(task.id()));
         taskDetailPanel.setDueDateHandler((task, date) ->
                 dueDateController.execute(task.id(), task.isCanvasAssignment(), date));
+        AiBreakdownViewModel aiBreakdownViewModel = new AiBreakdownViewModel();
+        LlmServiceInterface llmService = OpenRouterLlmAdapter.withDefaultStrategies(configDataAccess);
+        GenerateBreakdownController generateBreakdownController = new GenerateBreakdownController(
+                new GenerateBreakdownInteractor(
+                        new GenerateBreakdownPresenter(aiBreakdownViewModel), llmService, configDataAccess));
+        AddBreakdownTasksController addBreakdownTasksController = new AddBreakdownTasksController(
+                new AddBreakdownTasksInteractor(
+                        new AddBreakdownTasksPresenter(aiBreakdownViewModel, dashboardViewModel), localTaskDataAccess),
+                dashboardViewModel);
+        taskDetailPanel.setAiBreakdownHandler(task -> new AiBreakdownDialog(
+                taskDetailPanel, task, aiBreakdownViewModel,
+                generateBreakdownController, addBreakdownTasksController).setVisible(true));
         TaskListViewModel taskListViewModel = new TaskListViewModel();
         SearchTasksController searchController = new SearchTasksController(new SearchTasksInteractor(
                 new SearchTasksPresenter(taskListViewModel, dashboardViewModel), Clock.systemDefaultZone()),
@@ -366,7 +394,7 @@ public class AppBuilder {
                 new LogoutPresenter(settingsViewModel, viewManagerModel, dashboardViewModel),
                 configDataAccess, courseCacheDataAccess));
         return new SettingsPanel(settingsViewModel, saveController, overdueLimitController, textSizeController,
-                logoutController);
+                aiSettingsController, logoutController);
     }
 
     private void applyTextSize() {
