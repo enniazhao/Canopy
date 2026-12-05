@@ -39,6 +39,9 @@ public final class Theme {
             Map.entry("Button.default.foreground", "#FFFFFF"),
             Map.entry("ScrollBar.thumbArc", "999"),
             Map.entry("ScrollBar.thumbInsets", "2,2,2,2"),
+            // Highlight behind the selected sidebar item: a pale accent tint, stronger in dark mode to stay visible.
+            Map.entry("[light]Canopy.sidebar.selectedBackground", "fade(@accentColor,14%)"),
+            Map.entry("[dark]Canopy.sidebar.selectedBackground", "fade(#5FC296,20%)"),
             // Style class for the main action on a page: filled with the accent color.
             Map.entry("[style]Button.primary", "background: $Button.default.background;"
                     + " foreground: #FFFFFF;"

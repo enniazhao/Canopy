@@ -42,6 +42,25 @@ class CanvasJsonTest {
     }
 
     @Test
+    void deserializesCourseTermAndConclusion() {
+        String json = """
+                {
+                  "id": 1,
+                  "course_code": "CSC148H1F 20259",
+                  "concluded": true,
+                  "term": {"id": 9, "name": "2025 Fall", "start_at": "2025-05-04T04:00:00Z",
+                           "end_at": "2026-01-31T05:00:00Z"}
+                }
+                """;
+
+        Course course = gson.fromJson(json, Course.class);
+
+        assertTrue(course.isConcluded());
+        assertEquals(new Course.Term("2025 Fall", "2025-05-04T04:00:00Z", "2026-01-31T05:00:00Z"), course.getTerm());
+        assertFalse(course.isOutsideTerms());
+    }
+
+    @Test
     void deserializesAssignmentFromCanvasJson() {
         String json = """
                 {
