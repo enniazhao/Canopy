@@ -30,12 +30,13 @@ public enum OverdueLimit {
         if (cutoff == null) {
             return DEFAULT;
         }
-        for (OverdueLimit limit : values()) {
-            if (limit.cutoff == cutoff) {
-                return limit;
-            }
-        }
-        return DEFAULT;
+        return switch (cutoff) {
+            case ONE_WEEK -> ONE_WEEK;
+            case TWO_WEEKS -> TWO_WEEKS;
+            case ONE_MONTH -> ONE_MONTH;
+            case THREE_MONTHS -> THREE_MONTHS;
+            case NEVER -> NEVER;
+        };
     }
 
     public boolean isHidden(LocalDateTime dueAt, LocalDateTime now) {
