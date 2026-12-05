@@ -59,7 +59,7 @@ import java.util.Set;
 public class SidebarPanel extends JPanel {
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
-    private static final String OVERDUE = "foreground: #D64541; font: $semibold.font";
+    private static final String OVERDUE = "foreground: #D64541";
     /** Pale accent tint behind the selected item. */
     private static final String SELECTED = "toolbar.selectedBackground: $Canopy.sidebar.selectedBackground;";
     private static final int ICON_SIZE = 16;
@@ -195,7 +195,7 @@ public class SidebarPanel extends JPanel {
                     SwingConstants.LEFT);
             heading.setIconTextGap(ICON_GAP);
             heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
-            heading.putClientProperty(FlatClientProperties.STYLE, MUTED + "; font: $semibold.font");
+            heading.putClientProperty(FlatClientProperties.STYLE, MUTED);
             heading.setAlignmentX(Component.LEFT_ALIGNMENT);
             heading.setBorder(BorderFactory.createEmptyBorder(10, ITEM_PADDING, 4, 0));
             heading.setToolTipText(isCollapsed ? "Show " + group + " courses" : "Hide " + group + " courses");
@@ -466,7 +466,7 @@ public class SidebarPanel extends JPanel {
     private JPanel buildSectionHeader(String text, JButton action) {
         JLabel label = new JLabel(text);
         label.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
-        label.putClientProperty(FlatClientProperties.STYLE, MUTED + "; font: $semibold.font");
+        label.putClientProperty(FlatClientProperties.STYLE, MUTED);
         label.setBorder(BorderFactory.createEmptyBorder(0, ITEM_PADDING, 0, 0));
 
         JPanel title = new JPanel(new BorderLayout());

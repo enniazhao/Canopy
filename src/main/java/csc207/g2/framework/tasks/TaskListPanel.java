@@ -12,6 +12,7 @@ import csc207.g2.adapters.tasks.TaskRowData;
 import csc207.g2.framework.components.PreferredHeight;
 import csc207.g2.framework.components.ScrollableStackPanel;
 import csc207.g2.framework.components.UiBadge;
+import csc207.g2.framework.dashboard.SidebarPanel;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -157,7 +158,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
     public void setSummaryAvailable(boolean available) {
         this.summaryAvailable = available;
         summaryButton.setVisible(available && courseContext != null
-                && !csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(courseContext));
+                && !SidebarPanel.PERSONAL.equals(courseContext));
     }
 
     /** Courses whose tasks are hidden everywhere except when that course itself is selected. */
@@ -174,9 +175,9 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         courseLabel.setToolTipText(code);
         courseRow.setVisible(code != null);
         // Personal tasks are not a course, so they can't be moved between course sections.
-        moveButton.setVisible(!csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(code));
+        moveButton.setVisible(!SidebarPanel.PERSONAL.equals(code));
         summaryButton.setVisible(summaryAvailable && code != null
-                && !csc207.g2.framework.dashboard.SidebarPanel.PERSONAL.equals(code));
+                && !SidebarPanel.PERSONAL.equals(code));
         revalidate();
         repaint();
     }
