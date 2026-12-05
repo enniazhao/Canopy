@@ -27,11 +27,11 @@ public enum TextSizeLevel {
         if (size == null) {
             return DEFAULT;
         }
-        for (TextSizeLevel level : values()) {
-            if (level.size == size) {
-                return level;
-            }
-        }
-        return DEFAULT;
+        return switch (size) {
+            case SMALL -> SMALL;
+            case MEDIUM -> MEDIUM;
+            case LARGE -> LARGE;
+            case EXTRA_LARGE -> EXTRA_LARGE;
+        };
     }
 }
