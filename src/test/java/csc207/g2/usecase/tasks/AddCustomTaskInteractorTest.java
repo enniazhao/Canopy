@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AddCustomTaskInteractorTest {
 
@@ -52,6 +53,17 @@ class AddCustomTaskInteractorTest {
         interactor.execute(new AddCustomTaskInputData("Read", "tomorrow", null, ""));
 
         assertEquals(1, errors.size());
+        assertEquals(0, storage.saves);
+    }
+
+    @Test
+    void reportsSaveFailureWithoutCallingSuccess() {
+        storage.saveError = new IllegalStateException("disk full");
+
+        interactor.execute(new AddCustomTaskInputData("Read notes", "2026-12-01", 7, "Chapter 3"));
+
+        assertEquals(List.of("Couldn't save the task: disk full"), errors);
+        assertTrue(added.isEmpty());
         assertEquals(0, storage.saves);
     }
 }

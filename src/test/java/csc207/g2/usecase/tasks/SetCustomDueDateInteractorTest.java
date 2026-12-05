@@ -77,4 +77,15 @@ class SetCustomDueDateInteractorTest {
         assertEquals(0, storage.saves);
         assertTrue(results.isEmpty());
     }
+
+    @Test
+    void reportsSaveFailureWithoutCallingSuccess() {
+        storage.saveError = new IllegalStateException("disk full");
+
+        interactor.execute(new SetCustomDueDateInputData("42", true, DATE));
+
+        assertEquals(List.of("Couldn't change the due date: disk full"), errors);
+        assertTrue(results.isEmpty());
+        assertEquals(0, storage.saves);
+    }
 }
