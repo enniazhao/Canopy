@@ -14,6 +14,7 @@ class DeleteCustomTaskInteractorTest {
 
     private final InMemoryLocalTasks storage = new InMemoryLocalTasks();
     private final List<String> events = new ArrayList<>();
+    private final List<String> errors = new ArrayList<>();
     private final DeleteCustomTaskInteractor interactor = new DeleteCustomTaskInteractor(
             new DeleteCustomTaskOutputBoundary() {
                 @Override
@@ -24,6 +25,7 @@ class DeleteCustomTaskInteractorTest {
                 @Override
                 public void prepareFailView(String errorMessage) {
                     events.add("failed");
+                    errors.add(errorMessage);
                 }
             }, storage);
 
@@ -45,5 +47,18 @@ class DeleteCustomTaskInteractorTest {
 
         assertEquals(List.of("failed"), events);
         assertEquals(0, storage.saves);
+    }
+
+    @Test
+    void reportsSaveFailureWithoutCallingSuccess() {
+        LocalTaskData data = new LocalTaskData();
+        data.getCustomTasks().add(new CustomTask("a", "Read", "", null, null, false));
+        storage.saveLocalData(data);
+        storage.saveError = new IllegalStateException("disk full");
+
+        interactor.execute(new DeleteCustomTaskInputData("a"));
+
+        assertEquals(List.of("Couldn't delete the task: disk full"), errors);
+        assertEquals(List.of("failed"), events);
     }
 }

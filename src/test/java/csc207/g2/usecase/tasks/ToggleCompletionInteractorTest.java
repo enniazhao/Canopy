@@ -83,4 +83,15 @@ class ToggleCompletionInteractorTest {
         assertEquals(1, errors.size());
         assertEquals(0, storage.saves);
     }
+
+    @Test
+    void reportsSaveFailureWithoutCallingSuccess() {
+        storage.saveError = new IllegalStateException("disk full");
+
+        interactor.execute(new ToggleCompletionInputData("42", true));
+
+        assertEquals(List.of("Couldn't update the task: disk full"), errors);
+        assertTrue(results.isEmpty());
+        assertEquals(0, storage.saves);
+    }
 }

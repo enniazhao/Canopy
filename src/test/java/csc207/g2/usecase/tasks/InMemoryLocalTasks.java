@@ -12,14 +12,22 @@ public class InMemoryLocalTasks implements LocalTaskDataAccessInterface {
 
     private LocalTaskData saved = new LocalTaskData();
     public int saves;
+    public RuntimeException loadError;
+    public RuntimeException saveError;
 
     @Override
     public LocalTaskData loadLocalData() {
+        if (loadError != null) {
+            throw loadError;
+        }
         return copy(saved);
     }
 
     @Override
     public void saveLocalData(LocalTaskData data) {
+        if (saveError != null) {
+            throw saveError;
+        }
         saved = copy(data);
         saves++;
     }
