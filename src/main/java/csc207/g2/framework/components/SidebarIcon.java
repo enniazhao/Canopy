@@ -36,7 +36,7 @@ public final class SidebarIcon implements Icon {
     private static final float GRID = 24f;
     private static final float STROKE = 2f;
     private static final Color LIGHT_ACCENT = Color.decode(Theme.ACCENT_COLOR);
-    private static final Color DARK_ACCENT = new Color(0x5FC296);
+    private static final Color DARK_ACCENT = Color.decode(Theme.DARK_ACCENT_COLOR);
 
     private final Glyph glyph;
     private final int size;

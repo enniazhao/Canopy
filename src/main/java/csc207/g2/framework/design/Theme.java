@@ -27,6 +27,9 @@ public final class Theme {
     /** Canopy's brand color; FlatLaf derives focus rings, selections and primary buttons from it. */
     public static final String ACCENT_COLOR = "#2E7D5B";
 
+    /** The brand color lightened for dark mode, where {@link #ACCENT_COLOR} is too dark to read. */
+    public static final String DARK_ACCENT_COLOR = "#5FC296";
+
     /** FlatLaf settings shared by light and dark mode. */
     private static final Map<String, String> EXTRA_DEFAULTS = Map.ofEntries(
             Map.entry("@accentColor", ACCENT_COLOR),
@@ -41,7 +44,7 @@ public final class Theme {
             Map.entry("ScrollBar.thumbInsets", "2,2,2,2"),
             // Highlight behind the selected sidebar item: a pale accent tint, stronger in dark mode to stay visible.
             Map.entry("[light]Canopy.sidebar.selectedBackground", "fade(@accentColor,14%)"),
-            Map.entry("[dark]Canopy.sidebar.selectedBackground", "fade(#5FC296,20%)"),
+            Map.entry("[dark]Canopy.sidebar.selectedBackground", "fade(" + DARK_ACCENT_COLOR + ",20%)"),
             // Style class for the main action on a page: filled with the accent color.
             Map.entry("[style]Button.primary", "background: $Button.default.background;"
                     + " foreground: #FFFFFF;"
