@@ -14,13 +14,21 @@ public class ToggleCompletionInteractor implements ToggleCompletionInputBoundary
     @Override
     public void execute(ToggleCompletionInputData inputData) {
         boolean completed;
+        boolean reopened = false;
         try {
             LocalTaskData data = localTaskDataAccess.loadLocalData();
             if (inputData.canvasAssignment()) {
                 int assignmentId = Integer.parseInt(inputData.taskId());
-                completed = !data.getCompletedAssignmentIds().remove(assignmentId);
+                completed = !inputData.reopen() && !data.getCompletedAssignmentIds().contains(assignmentId);
                 if (completed) {
                     data.getCompletedAssignmentIds().add(assignmentId);
+                    data.getReopenedAssignmentIds().remove(assignmentId);
+                } else {
+                    data.getCompletedAssignmentIds().remove(assignmentId);
+                    if (inputData.reopen()) {
+                        data.getReopenedAssignmentIds().add(assignmentId);
+                    }
+                    reopened = data.getReopenedAssignmentIds().contains(assignmentId);
                 }
             } else {
                 CustomTask task = data.getCustomTasks().stream()
@@ -39,6 +47,6 @@ public class ToggleCompletionInteractor implements ToggleCompletionInputBoundary
             presenter.prepareFailView("Couldn't update the task: " + e.getMessage());
             return;
         }
-        presenter.prepareSuccessView(new ToggleCompletionOutputData(inputData.taskId(), completed));
+        presenter.prepareSuccessView(new ToggleCompletionOutputData(inputData.taskId(), completed, reopened));
     }
 }

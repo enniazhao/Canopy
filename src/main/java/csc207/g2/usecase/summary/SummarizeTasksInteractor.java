@@ -31,12 +31,12 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
         int completed = 0;
         int todo = 0;
         for (TaskSnapshot task : tasks) {
-            if (task.completed() || task.submitted() || task.graded()) {
+            if (task.isDone()) {
                 completed++;
                 continue;
             }
             if (task.dueAt() != null && task.dueAt().isBefore(now)) {
-                if (!limit.isHidden(task.dueAt(), now)) {
+                if (task.reopened() || !limit.isHidden(task.dueAt(), now)) {
                     overdue++;
                     todo++;
                 }

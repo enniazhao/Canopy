@@ -20,24 +20,25 @@ public record TaskRowData(String id,
                           Double pointsPossible,
                           String htmlUrl,
                           boolean customDate,
-                          LocalDateTime originalDueAt) {
+                          LocalDateTime originalDueAt,
+                          boolean reopened) {
 
     /** A task whose due date is the original one. */
     public TaskRowData(String id, String title, String courseCode, LocalDateTime dueAt, double weightPercent,
                        boolean completed, boolean submitted, boolean graded, boolean canvasAssignment,
                        String description, Double pointsPossible, String htmlUrl) {
         this(id, title, courseCode, dueAt, weightPercent, completed, submitted, graded, canvasAssignment,
-                description, pointsPossible, htmlUrl, false, null);
+                description, pointsPossible, htmlUrl, false, null, false);
     }
 
     /** Whether the task is already finished (checked off, submitted, or graded). */
     public boolean isDone() {
-        return completed || submitted || graded;
+        return !reopened && (completed || submitted || graded);
     }
 
-    public TaskRowData withCompleted(boolean newCompleted) {
+    public TaskRowData withCompletion(boolean newCompleted, boolean newReopened) {
         return new TaskRowData(id, title, courseCode, dueAt, weightPercent, newCompleted, submitted, graded,
-                canvasAssignment, description, pointsPossible, htmlUrl, customDate, originalDueAt);
+                canvasAssignment, description, pointsPossible, htmlUrl, customDate, originalDueAt, newReopened);
     }
 
     /**
@@ -47,12 +48,12 @@ public record TaskRowData(String id,
     public TaskRowData withCustomDueDate(LocalDateTime custom, LocalDateTime canvasDueAt) {
         return new TaskRowData(id, title, courseCode, custom != null ? custom : canvasDueAt, weightPercent,
                 completed, submitted, graded, canvasAssignment, description, pointsPossible, htmlUrl,
-                custom != null, canvasDueAt);
+                custom != null, canvasDueAt, reopened);
     }
 
     /** A personal task's own date changed. It has no separate original. */
     public TaskRowData withPersonalDueDate(LocalDateTime date) {
         return new TaskRowData(id, title, courseCode, date, weightPercent, completed, submitted, graded,
-                canvasAssignment, description, pointsPossible, htmlUrl, false, null);
+                canvasAssignment, description, pointsPossible, htmlUrl, false, null, reopened);
     }
 }

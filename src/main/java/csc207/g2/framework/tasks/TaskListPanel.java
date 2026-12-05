@@ -378,7 +378,8 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         metaRow.add(UiBadge.pill(tagText, null, 2, 7, "mini"));
 
         if (task.dueAt() != null) {
-            metaRow.add(buildDueLabel(task.dueAt(), task.isDone(), viewModel.getOverdueCutoff()));
+            metaRow.add(buildDueLabel(task.dueAt(), task.isDone(),
+                    task.reopened() ? null : viewModel.getOverdueCutoff()));
         }
         if (task.submitted()) {
             metaRow.add(UiBadge.pill("Submitted", "Component.success.focusedBorderColor", 2, 7, "mini"));
