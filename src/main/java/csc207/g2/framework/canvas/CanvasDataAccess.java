@@ -1,7 +1,16 @@
 package csc207.g2.framework.canvas;
 
-import com.google.gson.*;
-import csc207.g2.entities.*;
+import com.google.gson.Gson;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import csc207.g2.entities.Assignment;
+import csc207.g2.entities.AssignmentGroup;
+import csc207.g2.entities.Configuration;
+import csc207.g2.entities.Course;
+import csc207.g2.entities.SubmissionState;
 import csc207.g2.usecase.ConfigLoader;
 import csc207.g2.usecase.login.CredentialsValidatorInterface;
 import csc207.g2.usecase.sync.SyncCanvasDataAccessInterface;

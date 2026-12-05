@@ -73,13 +73,17 @@ public class Card extends JPanel {
 
         // Card surface background
         Color bg = UIManager.getColor("TextField.background");
-        if (bg == null) bg = getBackground();
+        if (bg == null) {
+            bg = getBackground();
+        }
         g2.setColor(bg);
         g2.fillRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
 
         // Consistent 1px outline border
         Color border = UIManager.getColor("Component.borderColor");
-        if (border == null) border = Color.GRAY;
+        if (border == null) {
+            border = Color.GRAY;
+        }
         g2.setColor(border);
         g2.drawRoundRect(0, 0, w - 1, h - 1, ARC, ARC);
 

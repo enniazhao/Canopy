@@ -88,10 +88,10 @@ public final class Theme {
                     }
 
                     @Override
-                    public void popupMenuWillBecomeInvisible(PopupMenuEvent e) { }
+                    public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {}
 
                     @Override
-                    public void popupMenuCanceled(PopupMenuEvent e) { }
+                    public void popupMenuCanceled(PopupMenuEvent e) {}
                 });
             }
         }, AWTEvent.CONTAINER_EVENT_MASK);

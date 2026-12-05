@@ -43,6 +43,8 @@ public class AddTaskDialog extends JDialog {
     private final JLabel errorLabel = new JLabel(" ");
 
     /**
+     * Creates the modal dialog for adding a custom task.
+     *
      * @param owner         parent component or window used to center the modal dialog
      * @param syncedCourses list of course codes (e.g., ["CSC207", "MAT223"]); "Personal" is always added first
      * @param controller    adds the task when "Add Task" is clicked

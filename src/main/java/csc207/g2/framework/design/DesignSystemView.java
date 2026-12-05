@@ -44,6 +44,8 @@ public class DesignSystemView extends JPanel {
     private static final String MUTED = "foreground: $Label.disabledForeground";
 
     /**
+     * Creates the design system preview page.
+     *
      * @param onBack called when the user leaves the page
      */
     public DesignSystemView(Runnable onBack) {
@@ -124,7 +126,7 @@ public class DesignSystemView extends JPanel {
         c.anchor = GridBagConstraints.LINE_START;
         c.insets = new Insets(4, 0, 4, 24);
         for (int row = 0; row < styles.length; row++) {
-            String styleClass = styles[row][1];
+            final String styleClass = styles[row][1];
             c.gridy = row;
 
             c.gridx = 0;
@@ -166,7 +168,7 @@ public class DesignSystemView extends JPanel {
         JTextField placeholder = new JTextField();
         placeholder.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Placeholder text");
 
-        JTextField filled = new JTextField("q.utoronto.ca");
+        final JTextField filled = new JTextField("q.utoronto.ca");
 
         JPasswordField password = new JPasswordField("secret-token");
         password.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
@@ -252,16 +254,16 @@ public class DesignSystemView extends JPanel {
      */
     private static final class Page extends JPanel implements Scrollable {
 
-        private final GridBagConstraints c = new GridBagConstraints();
+        private final GridBagConstraints constraints = new GridBagConstraints();
 
         Page() {
             super(new GridBagLayout());
             setBorder(BorderFactory.createEmptyBorder(24, 32, 48, 32));
-            c.gridx = 0;
-            c.gridy = 0;
-            c.weightx = 1;
-            c.fill = GridBagConstraints.HORIZONTAL;
-            c.anchor = GridBagConstraints.PAGE_START;
+            constraints.gridx = 0;
+            constraints.gridy = 0;
+            constraints.weightx = 1;
+            constraints.fill = GridBagConstraints.HORIZONTAL;
+            constraints.anchor = GridBagConstraints.PAGE_START;
         }
 
         void addSection(String title, String description, JComponent content) {
@@ -270,15 +272,15 @@ public class DesignSystemView extends JPanel {
             JLabel descriptionLabel = new JLabel(description);
             descriptionLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
-            c.insets = new Insets(c.gridy == 0 ? 0 : 40, 0, 4, 0);
-            add(titleLabel, c);
-            c.gridy++;
-            c.insets = new Insets(0, 0, 16, 0);
-            add(descriptionLabel, c);
-            c.gridy++;
-            c.insets = new Insets(0, 0, 0, 0);
-            add(content, c);
-            c.gridy++;
+            constraints.insets = new Insets(constraints.gridy == 0 ? 0 : 40, 0, 4, 0);
+            add(titleLabel, constraints);
+            constraints.gridy++;
+            constraints.insets = new Insets(0, 0, 16, 0);
+            add(descriptionLabel, constraints);
+            constraints.gridy++;
+            constraints.insets = new Insets(0, 0, 0, 0);
+            add(content, constraints);
+            constraints.gridy++;
         }
 
         @Override

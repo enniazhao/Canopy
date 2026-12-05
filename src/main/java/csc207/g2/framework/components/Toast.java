@@ -60,23 +60,33 @@ public final class Toast {
         }
 
         public void success(String message) {
-            if (card != null) card.transitionTo(Kind.SUCCESS, message);
+            if (card != null) {
+                card.transitionTo(Kind.SUCCESS, message);
+            }
         }
 
         public void error(String message) {
-            if (card != null) card.transitionTo(Kind.ERROR, message);
+            if (card != null) {
+                card.transitionTo(Kind.ERROR, message);
+            }
         }
 
         public void info(String message) {
-            if (card != null) card.transitionTo(Kind.INFO, message);
+            if (card != null) {
+                card.transitionTo(Kind.INFO, message);
+            }
         }
 
         public void warning(String message) {
-            if (card != null) card.transitionTo(Kind.WARNING, message);
+            if (card != null) {
+                card.transitionTo(Kind.WARNING, message);
+            }
         }
 
         public void dismiss() {
-            if (card != null) Toast.dismiss(card);
+            if (card != null) {
+                Toast.dismiss(card);
+            }
         }
     }
 
@@ -88,7 +98,9 @@ public final class Toast {
 
     /** Installs the toast overlay container onto the given root pane. */
     public static void install(JRootPane rootPane) {
-        if (rootPane == null) return;
+        if (rootPane == null) {
+            return;
+        }
         activeLayer = rootPane.getLayeredPane();
 
         stack = new JPanel();
@@ -143,7 +155,9 @@ public final class Toast {
     }
 
     private static void dismiss(ToastCard card) {
-        if (stack == null || card == null) return;
+        if (stack == null || card == null) {
+            return;
+        }
         card.stopTimers();
 
         int idx = -1;
@@ -166,7 +180,9 @@ public final class Toast {
     }
 
     private static void repositionStack() {
-        if (activeLayer == null || stack == null) return;
+        if (activeLayer == null || stack == null) {
+            return;
+        }
         stack.revalidate();
         Dimension pref = stack.getPreferredSize();
         int margin = 20;
@@ -219,7 +235,7 @@ public final class Toast {
             // Align the 18px icon center directly with the first-line cap-height midpoint
             FontMetrics fm = textLabel.getFontMetrics(textLabel.getFont());
             int capMidY = (int) Math.round(fm.getAscent() * 0.62);
-            int iconTop = Math.max(0, capMidY - (ICON_SIZE / 2));
+            final int iconTop = Math.max(0, capMidY - (ICON_SIZE / 2));
 
             GridBagConstraints gbc = new GridBagConstraints();
             gbc.gridy = 0;
@@ -300,12 +316,16 @@ public final class Toast {
             int arc = 12;
 
             Color bg = UIManager.getColor("TextField.background");
-            if (bg == null) bg = getBackground();
+            if (bg == null) {
+                bg = getBackground();
+            }
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
 
             Color border = UIManager.getColor("Component.borderColor");
-            if (border == null) border = Color.GRAY;
+            if (border == null) {
+                border = Color.GRAY;
+            }
             g2.setColor(border);
             g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
 
@@ -340,7 +360,9 @@ public final class Toast {
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 
             Color color = UIManager.getColor(kind.colorKey);
-            if (color == null) color = new Color(0x2E7D5B);
+            if (color == null) {
+                color = new Color(0x2E7D5B);
+            }
 
             if (kind == Kind.LOADING) {
                 g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 45));
@@ -376,7 +398,7 @@ public final class Toast {
                     g2.fillOval(x + 8, y + 5, 2, 2);
                     g2.drawLine(x + 9, y + 8, x + 9, y + 13);
                 }
-                default -> { }
+                default -> {}
             }
 
             g2.dispose();

@@ -215,16 +215,16 @@ public class AppBuilder {
 
         courseSummaryPanel = new CourseSummaryPanel(dashboardViewModel,
                 courseCode -> dashboardView.selectCourse(courseCode));
-        SettingsPanel settingsPanel = buildSettingsPanel();
+        final SettingsPanel settingsPanel = buildSettingsPanel();
 
         ToggleCompletionController toggleController = new ToggleCompletionController(new ToggleCompletionInteractor(
                 new ToggleCompletionPresenter(dashboardViewModel), localTaskDataAccess));
-        SetCustomDueDateController dueDateController = new SetCustomDueDateController(
+        final SetCustomDueDateController dueDateController = new SetCustomDueDateController(
                 new SetCustomDueDateInteractor(new SetCustomDueDatePresenter(dashboardViewModel), localTaskDataAccess));
         DeleteCustomTaskController deleteController = new DeleteCustomTaskController(new DeleteCustomTaskInteractor(
                 new DeleteCustomTaskPresenter(dashboardViewModel), localTaskDataAccess));
         AddTaskViewModel addTaskViewModel = new AddTaskViewModel();
-        AddCustomTaskController addController = new AddCustomTaskController(new AddCustomTaskInteractor(
+        final AddCustomTaskController addController = new AddCustomTaskController(new AddCustomTaskInteractor(
                 new AddCustomTaskPresenter(addTaskViewModel, dashboardViewModel), localTaskDataAccess),
                 dashboardViewModel);
 
@@ -233,7 +233,7 @@ public class AppBuilder {
                 new SwingPomodoroTicker(),
                 new PomodoroPresenter(pomodoroViewModel));
         pomodoroController = new PomodoroController(pomodoroInteractor);
-        PomodoroPanel pomodoroPanel = new PomodoroPanel(pomodoroViewModel, pomodoroController);
+        final PomodoroPanel pomodoroPanel = new PomodoroPanel(pomodoroViewModel, pomodoroController);
 
         taskDetailPanel = new TaskDetailPanel(
                 dashboardViewModel,
@@ -312,7 +312,8 @@ public class AppBuilder {
                 new SearchNotesInteractor(new SearchNotesPresenter(notepadViewModel)));
         NotepadPanel notepadPanel = new NotepadPanel(
                 notepadViewModel,
-                new LoadNotesController(new LoadNotesInteractor(new LoadNotesPresenter(notepadViewModel), notepadStorage)),
+                new LoadNotesController(new LoadNotesInteractor(
+                        new LoadNotesPresenter(notepadViewModel), notepadStorage)),
                 new SaveNotesController(new SaveNotesInteractor(
                         new SaveNotesPresenter(notepadViewModel), notepadStorage, Clock.systemDefaultZone())),
                 new DeleteNoteController(new DeleteNoteInteractor(
@@ -323,7 +324,7 @@ public class AppBuilder {
                 dashboardViewModel,
                 taskListPanel::setViewFilter,
                 syncController::onSyncClicked,
-                () -> { },
+                () -> {},
                 taskListPanel,
                 taskDetailPanel,
                 courseSummaryPanel,

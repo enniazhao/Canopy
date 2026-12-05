@@ -8,5 +8,5 @@ public record CourseProgressData(String code,
                                  int totalCount,
                                  List<Group> groups) {
 
-    public record Group(String name, double weightPercent, int taskCount) { }
+    public record Group(String name, double weightPercent, int taskCount) {}
 }

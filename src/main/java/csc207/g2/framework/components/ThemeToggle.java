@@ -79,12 +79,16 @@ public class ThemeToggle extends JToggleButton {
         float w = Math.min(getWidth(), TRACK_WIDTH) - 1f;
         float h = Math.min(getHeight(), TRACK_HEIGHT) - 1f;
         g2.translate((getWidth() - w) / 2.0, (getHeight() - h) / 2.0);
-        RoundRectangle2D track = new RoundRectangle2D.Float(0, 0, w, h, h, h);
+        final RoundRectangle2D track = new RoundRectangle2D.Float(0, 0, w, h, h, h);
 
         Color lightTrack = UIManager.getColor("TextField.background");
-        if (lightTrack == null) lightTrack = new Color(0xE9ECEF);
+        if (lightTrack == null) {
+            lightTrack = new Color(0xE9ECEF);
+        }
         Color darkTrack = UIManager.getColor("Component.accentColor");
-        if (darkTrack == null) darkTrack = Color.decode(Theme.ACCENT_COLOR);
+        if (darkTrack == null) {
+            darkTrack = Color.decode(Theme.ACCENT_COLOR);
+        }
 
         g2.setColor(blend(lightTrack, darkTrack, progress));
         g2.fill(track);
@@ -115,26 +119,28 @@ public class ThemeToggle extends JToggleButton {
             g2.setColor(new Color(255, 255, 255, Math.round(255 * alpha)));
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
-            float rCore = 3.2f;
-            g2.draw(new Ellipse2D.Float(cx - rCore, cy - rCore, rCore * 2, rCore * 2));
+            float coreRadius = 3.2f;
+            g2.draw(new Ellipse2D.Float(cx - coreRadius, cy - coreRadius, coreRadius * 2, coreRadius * 2));
 
-            float rInner = 5.4f;
-            float rOuter = 7.0f;
+            float innerRadius = 5.4f;
+            float outerRadius = 7.0f;
             for (int i = 0; i < 8; i++) {
                 double angle = i * Math.PI / 4.0;
-                float x1 = cx + (float) Math.cos(angle) * rInner;
-                float y1 = cy + (float) Math.sin(angle) * rInner;
-                float x2 = cx + (float) Math.cos(angle) * rOuter;
-                float y2 = cy + (float) Math.sin(angle) * rOuter;
+                float x1 = cx + (float) Math.cos(angle) * innerRadius;
+                float y1 = cy + (float) Math.sin(angle) * innerRadius;
+                float x2 = cx + (float) Math.cos(angle) * outerRadius;
+                float y2 = cy + (float) Math.sin(angle) * outerRadius;
                 g2.draw(new Line2D.Float(x1, y1, x2, y2));
             }
         } else {
             float alpha = (progress - 0.5f) * 2f;
             g2.setColor(new Color(255, 255, 255, Math.round(255 * alpha)));
 
-            float rMoon = 5.5f;
-            Area moon = new Area(new Ellipse2D.Float(cx - rMoon, cy - rMoon, rMoon * 2, rMoon * 2));
-            Area cutout = new Area(new Ellipse2D.Float(cx - rMoon + 3.4f, cy - rMoon - 2.2f, rMoon * 1.85f, rMoon * 1.85f));
+            float moonRadius = 5.5f;
+            Area moon = new Area(
+                    new Ellipse2D.Float(cx - moonRadius, cy - moonRadius, moonRadius * 2, moonRadius * 2));
+            Area cutout = new Area(new Ellipse2D.Float(
+                    cx - moonRadius + 3.4f, cy - moonRadius - 2.2f, moonRadius * 1.85f, moonRadius * 1.85f));
             moon.subtract(cutout);
             g2.fill(moon);
         }

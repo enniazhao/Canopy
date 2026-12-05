@@ -13,7 +13,11 @@ public final class CustomTaskRows {
     private CustomTaskRows() {
     }
 
-    /** @param courseIds the synced courses, from course code to id */
+    /**
+     * Converts a custom task into a display row.
+     *
+     * @param courseIds the synced courses, from course code to id
+     */
     public static TaskRowData toRow(CustomTaskData task, Map<String, Integer> courseIds) {
         String courseCode = courseIds.entrySet().stream()
                 .filter(entry -> entry.getValue().equals(task.courseId()))

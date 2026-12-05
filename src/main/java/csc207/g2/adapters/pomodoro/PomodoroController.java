@@ -38,6 +38,7 @@ public class PomodoroController {
     public void adjustDuration(PomodoroPhase phase, int deltaMinutes) {
         interactor.adjustDuration(phase, deltaMinutes);
     }
+
     /** Links a newly selected task automatically when the timer is idle or has no focused task yet. */
     public void followSelectedTask(String taskId, String taskTitle, String courseCode) {
         interactor.selectTask(new PomodoroSelectTaskInputData(taskId, taskTitle, courseCode, false));

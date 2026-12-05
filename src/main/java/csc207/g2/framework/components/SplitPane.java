@@ -35,16 +35,16 @@ public class SplitPane extends JSplitPane {
         setContinuousLayout(true);
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder());
-        installCustomUI();
+        installCustomUi();
     }
 
     @Override
     public void updateUI() {
         super.updateUI();
-        installCustomUI();
+        installCustomUi();
     }
 
-    private void installCustomUI() {
+    private void installCustomUi() {
         setUI(new BasicSplitPaneUI() {
             @Override
             public BasicSplitPaneDivider createDefaultDivider() {
@@ -90,8 +90,8 @@ public class SplitPane extends JSplitPane {
 
             int w = getWidth();
             int h = getHeight();
-            int cx = w / 2;
-            int cy = h / 2;
+            final int cx = w / 2;
+            final int cy = h / 2;
 
             // Fill background cleanly
             Color bg = UIManager.getColor("Panel.background");
@@ -102,7 +102,9 @@ public class SplitPane extends JSplitPane {
 
             // 1. Full-height 1px hairline border
             Color lineColor = UIManager.getColor("Component.borderColor");
-            if (lineColor == null) lineColor = Color.GRAY;
+            if (lineColor == null) {
+                lineColor = Color.GRAY;
+            }
             g2.setColor(lineColor);
             g2.drawLine(cx, 0, cx, h);
 
@@ -120,7 +122,9 @@ public class SplitPane extends JSplitPane {
             Color pillColor = (hovered || isMouseOver())
                     ? UIManager.getColor("Component.accentColor")
                     : UIManager.getColor("Label.disabledForeground");
-            if (pillColor == null) pillColor = Color.GRAY;
+            if (pillColor == null) {
+                pillColor = Color.GRAY;
+            }
             g2.setColor(pillColor);
             g2.fillRoundRect(pillX, pillY, pillW, pillH, pillW, pillW);
 

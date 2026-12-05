@@ -116,7 +116,7 @@ public class NotepadPanel extends JPanel {
     private static final float[] ZOOM_STEPS = {0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f};
     private int zoomIndex = 2;
     private final ZoomStyleContext styles = new ZoomStyleContext();
-    private final JButton zoomOutButton = new JButton("\u2212");
+    private final JButton zoomOutButton = new JButton("−");
     private final JButton zoomResetButton = new JButton("100%");
     private final JButton zoomInButton = new JButton("+");
     private final List<Note> notes = new ArrayList<>();
@@ -160,8 +160,8 @@ public class NotepadPanel extends JPanel {
     private AttributeSet lastFormat;
 
     private static final int AUTOSAVE_DELAY_MS = 1500;
-    private static final String BULLET = "\u2022 ";
-    private final JButton bulletButton = new JButton("\u2022 List");
+    private static final String BULLET = "• ";
+    private final JButton bulletButton = new JButton("• List");
     private final JLabel statusLabel = new JLabel(" ");
     private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
 
@@ -262,8 +262,8 @@ public class NotepadPanel extends JPanel {
         bodyPane.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY),
                 BorderFactory.createEmptyBorder(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)));
-// The page sits centred on a "desk"; a window narrower than the page scrolls sideways instead of re-wrapping.
-        JPanel desk = new JPanel(new GridBagLayout());
+        // The page sits centred on a "desk"; a window narrower than the page scrolls sideways instead of re-wrapping.
+        final JPanel desk = new JPanel(new GridBagLayout());
         GridBagConstraints pageSpot = new GridBagConstraints();
         pageSpot.anchor = GridBagConstraints.NORTH;
         pageSpot.weightx = 1;
@@ -398,7 +398,7 @@ public class NotepadPanel extends JPanel {
                 visibleIds = new HashSet<>(viewModel.getMatchingNoteIds());
                 refreshList();
             }
-            default -> { }
+            default -> {}
         }
     }
 
@@ -679,8 +679,8 @@ public class NotepadPanel extends JPanel {
             // At the caret, this is what the next typed character will look like; it also works on an empty page.
             a = bodyPane.getInputAttributes();
         }
-        Object family = a.getAttribute(StyleConstants.FontFamily);
-        Object size = a.getAttribute(StyleConstants.FontSize);
+        final Object family = a.getAttribute(StyleConstants.FontFamily);
+        final Object size = a.getAttribute(StyleConstants.FontSize);
         syncingToolbar = true;
         boldButton.setSelected(StyleConstants.isBold(a));
         italicButton.setSelected(StyleConstants.isItalic(a));
@@ -907,7 +907,7 @@ public class NotepadPanel extends JPanel {
         }
     }
 
-// ---- zoom ----
+    // ---- zoom ----
 
     private void setZoom(int index) {
         zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
@@ -1009,7 +1009,7 @@ public class NotepadPanel extends JPanel {
             if (note != null) {
                 if (note.runs != null && !note.runs.isEmpty()) {
                     int pos = 0;
-                    for (NotepadRun run: note.runs) {
+                    for (NotepadRun run : note.runs) {
                         String text = run.text == null ? "" : run.text;
                         AttributeSet look;
                         if (run.table != null) {
@@ -1146,7 +1146,7 @@ public class NotepadPanel extends JPanel {
         if (loading || current == null) {
             return;
         }
-        statusLabel.setText("Unsaved changes\u2026");
+        statusLabel.setText("Unsaved changes…");
         autosaveTimer.restart();
     }
 
@@ -1286,7 +1286,7 @@ public class NotepadPanel extends JPanel {
 
             table.setRowSelectionAllowed(false);
             table.setColumnSelectionAllowed(false);
-// Draw every cell as unselected and unfocused, so no selection or focus colour (grey or black) can appear.
+            // Draw every cell as unselected and unfocused, so no selection or focus colour (grey or black) can appear.
             table.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
                 @Override
                 public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,

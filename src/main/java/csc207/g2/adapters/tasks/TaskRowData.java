@@ -3,6 +3,8 @@ package csc207.g2.adapters.tasks;
 import java.time.LocalDateTime;
 
 /**
+ * Display model for a single task row in the dashboard.
+ *
  * @param dueAt         the due date everything uses: the student's own date when they set one, otherwise the original
  * @param customDate    whether {@code dueAt} is a date the student set
  * @param originalDueAt for a Canvas task with a custom date, the date Canvas gave it (null if Canvas gave none)

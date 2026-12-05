@@ -7,4 +7,4 @@ public record CourseCardData(String code,
                              String title,
                              int completedCount,
                              int totalCount,
-                             List<GroupRow> groups) { }
+                             List<GroupRow> groups) {}

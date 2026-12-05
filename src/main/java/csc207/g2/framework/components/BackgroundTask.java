@@ -11,6 +11,8 @@ public final class BackgroundTask {
     }
 
     /**
+     * Runs a task asynchronously and dispatches completion or error callbacks on the EDT.
+     *
      * @param work    runs on a background thread
      * @param onDone  runs on the event dispatch thread when the work ends, successfully or not
      * @param onError runs on the event dispatch thread if the work threw

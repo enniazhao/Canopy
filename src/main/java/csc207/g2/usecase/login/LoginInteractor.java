@@ -62,7 +62,7 @@ public class LoginInteractor implements LoginInputBoundary {
     private static Configuration buildNormalizedConfiguration(
             String rawDomain, String rawToken, Configuration saved) {
         String domain = rawDomain.strip();
-        String token = rawToken.strip();
+        final String token = rawToken.strip();
         if (!domain.startsWith("https://") && !domain.startsWith("http://")) {
             domain = "https://" + domain;
         }

@@ -12,4 +12,4 @@ import java.util.Map;
  * @param courses          the user's courses, in the order Canvas returned them
  * @param groupsByCourseId each course's assignment groups; a course whose groups could not be read has no entry
  */
-public record CanvasSnapshot(List<Course> courses, Map<Integer, List<AssignmentGroup>> groupsByCourseId) { }
+public record CanvasSnapshot(List<Course> courses, Map<Integer, List<AssignmentGroup>> groupsByCourseId) {}

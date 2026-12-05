@@ -32,7 +32,7 @@ public class JsonCourseGroupDataAccess {
     public synchronized Map<String, CourseGroup> load() {
         try {
             Map<String, CourseGroup> data = GSON.fromJson(Files.readString(file),
-                    new com.google.gson.reflect.TypeToken<HashMap<String, CourseGroup>>() { }.getType());
+                    new com.google.gson.reflect.TypeToken<HashMap<String, CourseGroup>>() {}.getType());
             if (data != null) {
                 return new HashMap<>(data);
             }

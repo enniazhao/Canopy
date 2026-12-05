@@ -145,7 +145,7 @@ public class CourseSummaryPanel extends JPanel {
     }
 
     private JPanel buildCourseCard(CourseCardData course) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel codeLabel = new JLabel(course.code());
         codeLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
@@ -164,7 +164,8 @@ public class CourseSummaryPanel extends JPanel {
 
         JButton viewTasksBtn = new JButton("View course tasks →");
         viewTasksBtn.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_BORDERLESS);
-        viewTasksBtn.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font; foreground: $Component.accentColor");
+        viewTasksBtn.putClientProperty(
+                FlatClientProperties.STYLE, "font: $semibold.font; foreground: $Component.accentColor");
         viewTasksBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         viewTasksBtn.addActionListener(e -> onViewCourseTasks.accept(course.code()));
 
