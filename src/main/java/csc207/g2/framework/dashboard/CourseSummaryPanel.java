@@ -105,7 +105,8 @@ public class CourseSummaryPanel extends JPanel {
         cardsByCode.clear();
 
         if (courses == null || courses.isEmpty()) {
-            JLabel empty = new JLabel("No courses synced yet. Click \"Sync Courses\" in the sidebar to load them.");
+            JLabel empty = new JLabel(
+                    "No courses synced yet. Click the sync button at the bottom of the sidebar to load them.");
             empty.putClientProperty(FlatClientProperties.STYLE, MUTED);
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
             cardsContainer.add(empty);

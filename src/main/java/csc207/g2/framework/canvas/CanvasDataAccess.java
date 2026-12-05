@@ -114,7 +114,9 @@ public class CanvasDataAccess implements SyncCanvasDataAccessInterface, Credenti
     @Override
     public List<Course> getCourses() {
         List<Course> courses = new ArrayList<>();
-        for (JsonElement jsonElement : getAllPages("/api/v1/courses?per_page=100")) {
+        // "term" and "concluded" tell current courses apart from finished ones and year-round resource hubs.
+        String path = "/api/v1/courses?per_page=100&include[]=term&include[]=concluded";
+        for (JsonElement jsonElement : getAllPages(path)) {
             // Canvas lists date-restricted courses with only an id; none of their content can be read.
             if (!isRestricted(jsonElement)) {
                 courses.add(GSON.fromJson(jsonElement, Course.class));

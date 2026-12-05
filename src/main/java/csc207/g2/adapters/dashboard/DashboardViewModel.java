@@ -28,6 +28,9 @@ public class DashboardViewModel {
     private List<TaskRowData> taskRows = List.of();
     @Getter
     private Map<String, Integer> courseIds = Map.of();
+    /** The section each course belongs in until the user moves it, worked out from its Canvas term. */
+    @Getter
+    private Map<String, CourseGroup> defaultGroups = Map.of();
     @Getter
     private List<CourseOutline> courseOutlines = List.of();
     @Getter
@@ -70,8 +73,20 @@ public class DashboardViewModel {
      * @param courseIds the same courses, from course code to id
      */
     public void setCourses(List<String> courses, Map<String, Integer> courseIds) {
+        setCourses(courses, courseIds, Map.of());
+    }
+
+    /**
+     * Updates the list of synced courses, their ID mapping and the section each one starts out in.
+     *
+     * @param courseIds     the same courses, from course code to id
+     * @param defaultGroups the section each course is listed under unless the user has moved it
+     */
+    public void setCourses(List<String> courses, Map<String, Integer> courseIds,
+                           Map<String, CourseGroup> defaultGroups) {
         this.courses = courses;
         this.courseIds = courseIds;
+        this.defaultGroups = Map.copyOf(defaultGroups);
         support.firePropertyChange(STATE_CHANGED, null, this);
     }
 

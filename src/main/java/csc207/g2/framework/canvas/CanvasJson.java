@@ -15,7 +15,9 @@ public final class CanvasJson {
             "Assignment.dueDate", "due_at",
             "Assignment.htmlUrl", "html_url",
             "Assignment.courseId", "course_id",
-            "AssignmentGroup.weight", "group_weight");
+            "AssignmentGroup.weight", "group_weight",
+            "Term.startAt", "start_at",
+            "Term.endAt", "end_at");
 
     private CanvasJson() {
     }
