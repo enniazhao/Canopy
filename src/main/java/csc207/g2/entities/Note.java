@@ -10,6 +10,7 @@ public class Note {
     public String body = "";
     public List<NotepadRun> runs;
     public float lineSpacing;
+    public String courseId;   // null = not linked to a course
 
     @Override
     public String toString() {
