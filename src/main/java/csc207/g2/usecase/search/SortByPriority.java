@@ -65,6 +65,6 @@ public class SortByPriority implements SortStrategy {
     }
 
     private static boolean isFinished(SearchableTask task) {
-        return task.completed() || task.submitted() || task.graded();
+        return task.isDone();
     }
 }

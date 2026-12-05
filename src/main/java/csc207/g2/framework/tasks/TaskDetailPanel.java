@@ -52,7 +52,12 @@ public class TaskDetailPanel extends JPanel {
 
     private final BiConsumer<TaskDetailData, Boolean> onToggleComplete;
     private final Consumer<TaskDetailData> onDeleteTask;
+    private Consumer<TaskDetailData> onReopen;
     private BiConsumer<TaskDetailData, LocalDateTime> onSetDueDate;
+
+    public void setReopenHandler(Consumer<TaskDetailData> handler) {
+        this.onReopen = handler;
+    }
 
     /** Called with the new date, or null to go back to the original, when the student changes a due date. */
     public void setDueDateHandler(BiConsumer<TaskDetailData, LocalDateTime> handler) {
@@ -388,14 +393,23 @@ public class TaskDetailPanel extends JPanel {
             bar.add(deleteBtn, BorderLayout.WEST);
         }
 
-        JButton toggleCompleteBtn = new JButton(task.completed() ? "Mark Incomplete" : "Mark Complete");
+        // The explicit Move to To Do action keeps even older assignments visible past the overdue cutoff.
+        boolean canReopen = onReopen != null && task.isCanvasAssignment() && !task.reopened()
+                && (task.completed() || task.submitted() || task.graded());
+        String buttonText = canReopen ? "Move to To Do" : task.completed() ? "Mark Incomplete" : "Mark Complete";
+        JButton toggleCompleteBtn = new JButton(buttonText);
+        if (canReopen) {
+            toggleCompleteBtn.setToolTipText("Reopen in Canopy without changing your Canvas submission");
+        }
         toggleCompleteBtn.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
         toggleCompleteBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         toggleCompleteBtn.addActionListener(e -> {
             if (currentTask == null) {
                 return;
             }
-            if (onToggleComplete != null) {
+            if (canReopen) {
+                onReopen.accept(currentTask);
+            } else if (onToggleComplete != null) {
                 onToggleComplete.accept(currentTask, !currentTask.completed());
             }
         });

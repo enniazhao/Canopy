@@ -233,6 +233,7 @@ public class AppBuilder {
                 pomodoroViewModel,
                 task -> pomodoroController.focusTask(task.id(), task.title(), task.courseCode())
         );
+        taskDetailPanel.setReopenHandler(task -> toggleController.reopenCanvasAssignment(task.id()));
         taskDetailPanel.setDueDateHandler((task, date) ->
                 dueDateController.execute(task.id(), task.isCanvasAssignment(), date));
         TaskListViewModel taskListViewModel = new TaskListViewModel();
@@ -249,7 +250,14 @@ public class AppBuilder {
                 taskListViewModel,
                 searchController,
                 this::onTaskSelected,
-                (task, completed) -> toggleController.execute(task.id(), task.canvasAssignment()),
+                (task, completed) -> {
+                    if (!completed && task.canvasAssignment() && (task.submitted() || task.graded())) {
+                        // Undoing a checkmark needs an override only when Canvas still reports the task as done.
+                        toggleController.reopenCanvasAssignment(task.id());
+                    } else {
+                        toggleController.execute(task.id(), task.canvasAssignment());
+                    }
+                },
                 addTask
         );
         weeklyCalendarPanel = new WeeklyCalendarPanel(Clock.systemDefaultZone(), dashboardViewModel::getTaskRows,

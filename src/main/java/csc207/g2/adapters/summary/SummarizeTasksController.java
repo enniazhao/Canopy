@@ -25,7 +25,7 @@ public class SummarizeTasksController {
                 dashboardViewModel.getTaskRows().stream()
                         .filter(row -> row.courseCode() == null || !hiddenCourse.test(row.courseCode()))
                         .map(row -> new TaskSnapshot(row.id(), row.canvasAssignment(), row.completed(),
-                                row.submitted(), row.graded(), row.dueAt()))
+                                row.submitted(), row.graded(), row.dueAt(), row.reopened()))
                         .toList(),
                 dashboardViewModel.getCourseOutlines().stream()
                         .filter(course -> !hiddenCourse.test(course.code()))

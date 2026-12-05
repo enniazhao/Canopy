@@ -13,7 +13,7 @@ public class ToggleCompletionPresenter implements ToggleCompletionOutputBoundary
     @Override
     public void prepareSuccessView(ToggleCompletionOutputData outputData) {
         dashboardViewModel.setTaskRows(dashboardViewModel.getTaskRows().stream()
-                .map(row -> row.id().equals(outputData.taskId()) ? row.withCompleted(outputData.completed()) : row)
+                .map(row -> row.id().equals(outputData.taskId()) ? row.withCompletion(outputData.completed(), outputData.reopened()) : row)
                 .toList());
     }
 

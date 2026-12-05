@@ -30,9 +30,9 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
     }
 
     private static boolean isInView(SearchableTask task, SearchTasksInputData inputData, LocalDateTime now) {
-        boolean done = task.completed() || task.submitted() || task.graded();
+        boolean done = task.isDone();
         OverdueLimit limit = inputData.overdueLimit() != null ? inputData.overdueLimit() : OverdueLimit.DEFAULT;
-        boolean hiddenOldOverdue = !done && task.dueAt() != null
+        boolean hiddenOldOverdue = !done && !task.reopened() && task.dueAt() != null
                 && task.dueAt().isBefore(now) && limit.isHidden(task.dueAt(), now);
         return switch (inputData.view()) {
             case TODO -> !done && !hiddenOldOverdue;

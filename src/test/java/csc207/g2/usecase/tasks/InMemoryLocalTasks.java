@@ -30,6 +30,7 @@ public class InMemoryLocalTasks implements LocalTaskDataAccessInterface {
                         .map(t -> new CustomTask(t.getId(), t.getTitle(), t.getNotes(), t.getDueDate(),
                                 t.getCourseId(), t.isCompleted()))
                         .toList()),
-                new HashMap<>(data.getCustomDueDates()));
+                new HashMap<>(data.getCustomDueDates()),
+                new HashSet<>(data.getReopenedAssignmentIds()));
     }
 }
