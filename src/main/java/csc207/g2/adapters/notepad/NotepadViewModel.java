@@ -15,6 +15,19 @@ public class NotepadViewModel {
     public static final String DELETED = "deleted";
     public static final String MESSAGE = "message";
 
+    public static final String SEARCH_RESULT = "searchResult";
+
+    private List<String> matchingNoteIds = List.of();
+
+    public List<String> getMatchingNoteIds() {
+        return matchingNoteIds;
+    }
+
+    public void setMatchingNoteIds(List<String> ids) {
+        this.matchingNoteIds = List.copyOf(ids);
+        support.firePropertyChange(SEARCH_RESULT, null, this.matchingNoteIds);
+    }
+
     private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
     @Getter

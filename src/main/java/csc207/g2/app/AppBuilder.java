@@ -39,6 +39,8 @@ import csc207.g2.framework.canvas.CanvasDataAccess;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.framework.dashboard.CourseSummaryPanel;
 import csc207.g2.framework.dashboard.DashboardView;
+import csc207.g2.framework.dashboard.HomePanel;
+import csc207.g2.framework.dashboard.NotepadPanel;
 import csc207.g2.framework.dashboard.SettingsPanel;
 import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.design.Theme;
@@ -70,7 +72,6 @@ import csc207.g2.usecase.tasks.DeleteCustomTaskInteractor;
 import csc207.g2.usecase.tasks.LoadCustomTasksInteractor;
 import csc207.g2.usecase.tasks.LocalTaskDataAccessInterface;
 import csc207.g2.usecase.tasks.ToggleCompletionInteractor;
-import csc207.g2.framework.dashboard.HomePanel;
 import csc207.g2.adapters.tasks.SetCustomDueDateController;
 import csc207.g2.adapters.tasks.SetCustomDueDatePresenter;
 import csc207.g2.usecase.tasks.SetCustomDueDateInteractor;
@@ -84,6 +85,9 @@ import csc207.g2.adapters.notepad.SaveNotesPresenter;
 import csc207.g2.usecase.notepad.DeleteNoteInteractor;
 import csc207.g2.usecase.notepad.LoadNotesInteractor;
 import csc207.g2.usecase.notepad.SaveNotesInteractor;
+import csc207.g2.adapters.notepad.SearchNotesController;
+import csc207.g2.adapters.notepad.SearchNotesPresenter;
+import csc207.g2.usecase.notepad.SearchNotesInteractor;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -93,7 +97,7 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.time.Clock;
 
-import csc207.g2.framework.dashboard.NotepadPanel;
+
 import csc207.g2.framework.storage.JsonNotepadDataAccess;
 
 /**
@@ -278,13 +282,17 @@ public class AppBuilder {
 
         NotepadViewModel notepadViewModel = new NotepadViewModel();
         JsonNotepadDataAccess notepadStorage = new JsonNotepadDataAccess();
+        SearchNotesController searchNotesController = new SearchNotesController(
+                new SearchNotesInteractor(new SearchNotesPresenter(notepadViewModel)));
         NotepadPanel notepadPanel = new NotepadPanel(
                 notepadViewModel,
                 new LoadNotesController(new LoadNotesInteractor(new LoadNotesPresenter(notepadViewModel), notepadStorage)),
                 new SaveNotesController(new SaveNotesInteractor(
                         new SaveNotesPresenter(notepadViewModel), notepadStorage, Clock.systemDefaultZone())),
                 new DeleteNoteController(new DeleteNoteInteractor(
-                        new DeleteNotePresenter(notepadViewModel), notepadStorage)));
+                        new DeleteNotePresenter(notepadViewModel), notepadStorage)),
+                searchNotesController,
+                dashboardViewModel::getCourses);
         dashboardView = new DashboardView(
                 dashboardViewModel,
                 taskListPanel::setViewFilter,

@@ -52,8 +52,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.JLabel;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
 import javax.swing.text.DefaultEditorKit;
@@ -68,6 +66,16 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import csc207.g2.adapters.notepad.SearchNotesController;
+import java.util.function.Supplier;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.awt.Font;
+import javax.swing.text.DefaultStyledDocument;
+import javax.swing.text.Document;
 
 /**
  * Notepad: a list of pages on the left, the selected page on the right with a formatting bar.
@@ -94,10 +102,29 @@ public class NotepadPanel extends JPanel {
     private final NotepadViewModel viewModel;
     private final SaveNotesController saveController;
     private final DeleteNoteController deleteController;
+    private final SearchNotesController searchController;
+    private final JTextField searchField = new JTextField();
+    private Set<String> visibleIds;          // null = show every page
+    private boolean refreshingList;
+    private static final String ALL_COURSES = "All courses";
+    private static final String NO_COURSE = "No course";
+    private final Supplier<List<String>> courseSupplier;
+    private final JComboBox<String> courseFilterBox = new JComboBox<>();
+    private final JComboBox<String> noteCourseBox = new JComboBox<>();
+    private boolean fillingCourses;
+
+    private static final float[] ZOOM_STEPS = {0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f};
+    private int zoomIndex = 2;
+    private final ZoomStyleContext styles = new ZoomStyleContext();
+    private final JButton zoomOutButton = new JButton("\u2212");
+    private final JButton zoomResetButton = new JButton("100%");
+    private final JButton zoomInButton = new JButton("+");
     private final List<Note> notes = new ArrayList<>();
     private final DefaultListModel<Note> listModel = new DefaultListModel<>();
     private final JList<Note> list = new JList<>(listModel);
     private final JTextField titleField = new JTextField();
+    private float zoom = 1f;
+
     /** A text pane that is always exactly one page wide, however big the window is. */
     private final JTextPane bodyPane = new JTextPane() {
         @Override
@@ -107,13 +134,13 @@ public class NotepadPanel extends JPanel {
 
         @Override
         public void setBounds(int x, int y, int width, int height) {
-            super.setBounds(x, y, PAGE_WIDTH, height);
+            super.setBounds(x, y, (int) (PAGE_WIDTH * zoom), height);
         }
 
         @Override
         public Dimension getPreferredSize() {
             Dimension d = super.getPreferredSize();
-            return new Dimension(PAGE_WIDTH, Math.max(d.height, PAGE_HEIGHT));
+            return new Dimension((int) (PAGE_WIDTH * zoom), Math.max(d.height, (int) (PAGE_HEIGHT * zoom)));
         }
     };
     private final JButton deleteButton = new JButton("Delete");
@@ -139,16 +166,24 @@ public class NotepadPanel extends JPanel {
     private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
 
     public NotepadPanel(NotepadViewModel viewModel, LoadNotesController loadController,
-                        SaveNotesController saveController, DeleteNoteController deleteController) {
+                        SaveNotesController saveController, DeleteNoteController deleteController,
+                        SearchNotesController searchController, Supplier<List<String>> courseSupplier) {
         super(new BorderLayout());
         this.viewModel = viewModel;
         this.saveController = saveController;
         this.deleteController = deleteController;
+        this.searchController = searchController;
+        this.courseSupplier = courseSupplier;
         viewModel.addPropertyChangeListener(this::onViewModelChange);
         autosaveTimer.setRepeats(false);
         statusLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         statusLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
-
+        bodyPane.setEditorKit(new StyledEditorKit() {
+            @Override
+            public Document createDefaultDocument() {
+                return new DefaultStyledDocument(styles);
+            }
+        });
         Style base = bodyPane.getStyle(StyleContext.DEFAULT_STYLE);
         StyleConstants.setFontFamily(base, FAMILIES[0]);
         StyleConstants.setFontSize(base, DEFAULT_SIZE);
@@ -157,7 +192,7 @@ public class NotepadPanel extends JPanel {
         newPage.addActionListener(e -> addPage());
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !refreshingList) {
                 show(list.getSelectedValue());
             }
         });
@@ -169,7 +204,34 @@ public class NotepadPanel extends JPanel {
         JPanel pageButtons = new JPanel(new GridLayout(1, 2, 8, 0));
         pageButtons.add(newPage);
         pageButtons.add(deleteButton);
-        left.add(pageButtons, BorderLayout.NORTH);
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search pages");
+        onChange(searchField, () -> runSearch(searchField.getText()));
+        courseFilterBox.setToolTipText("Show pages from one course");
+        noteCourseBox.setToolTipText("The course this page belongs to");
+        fillCourses(courseFilterBox, ALL_COURSES, null);
+        fillCourses(noteCourseBox, NO_COURSE, null);
+        courseFilterBox.addActionListener(e -> {
+            if (!fillingCourses) {
+                runSearch(searchField.getText());
+            }
+        });
+        noteCourseBox.addActionListener(e -> {
+            if (!fillingCourses && !loading && current != null) {
+                Object item = noteCourseBox.getSelectedItem();
+                current.courseId = item == null || NO_COURSE.equals(item) ? null : (String) item;
+                markDirty();
+                refilter();
+            }
+        });
+        courseFilterBox.addPopupMenuListener(courseRefresher(courseFilterBox, ALL_COURSES));
+        noteCourseBox.addPopupMenuListener(courseRefresher(noteCourseBox, NO_COURSE));
+        JPanel searchBox = new JPanel(new GridLayout(2, 1, 0, 6));
+        searchBox.add(searchField);
+        searchBox.add(courseFilterBox);
+        JPanel leftTop = new JPanel(new BorderLayout(0, 6));
+        leftTop.add(pageButtons, BorderLayout.NORTH);
+        leftTop.add(searchBox, BorderLayout.CENTER);
+        left.add(leftTop, BorderLayout.NORTH);
         left.add(new JScrollPane(list), BorderLayout.CENTER);
 
         titleField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Page title");
@@ -183,6 +245,7 @@ public class NotepadPanel extends JPanel {
         actions.add(exportPdf);
         actions.add(save);
         JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.add(noteCourseBox, BorderLayout.WEST);
         top.add(titleField, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
 
@@ -211,6 +274,12 @@ public class NotepadPanel extends JPanel {
         bodyScroll.setBorder(BorderFactory.createEmptyBorder());
         bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
         bodyScroll.getHorizontalScrollBar().setUnitIncrement(16);
+        bodyScroll.addMouseWheelListener(e -> {
+            if (e.isControlDown()) {
+                setZoom(zoomIndex - (int) Math.signum(e.getPreciseWheelRotation()));
+                e.consume();
+            }
+        });
         right.add(bodyScroll, BorderLayout.CENTER);
 
         add(left, BorderLayout.WEST);
@@ -222,6 +291,7 @@ public class NotepadPanel extends JPanel {
                 current.title = titleField.getText();
                 list.repaint();
                 markDirty();
+                refilter();
             }
         });
         bodyPane.getDocument().addDocumentListener(new DocumentListener() {
@@ -297,8 +367,7 @@ public class NotepadPanel extends JPanel {
             case NotepadViewModel.NOTES_LOADED -> {
                 notes.clear();
                 notes.addAll(viewModel.getNotes());
-                listModel.clear();
-                notes.forEach(listModel::addElement);
+                refreshList();
                 if (listModel.isEmpty()) {
                     show(null);
                 } else {
@@ -309,8 +378,7 @@ public class NotepadPanel extends JPanel {
             case NotepadViewModel.DELETED -> {
                 int index = Math.max(0, list.getSelectedIndex());
                 notes.removeIf(n -> n.id.equals(viewModel.getDeletedNoteId()));
-                listModel.clear();
-                notes.forEach(listModel::addElement);
+                refreshList();
                 if (listModel.isEmpty()) {
                     show(null);
                 } else {
@@ -325,6 +393,10 @@ public class NotepadPanel extends JPanel {
                         Toast.success(viewModel.getMessage());
                     }
                 }
+            }
+            case NotepadViewModel.SEARCH_RESULT -> {
+                visibleIds = new HashSet<>(viewModel.getMatchingNoteIds());
+                refreshList();
             }
             default -> { }
         }
@@ -398,6 +470,16 @@ public class NotepadPanel extends JPanel {
         tableButton.setToolTipText("Insert a table at the caret");
         tableButton.addActionListener(e -> insertTable());
 
+        for (JButton b : new JButton[] {zoomOutButton, zoomResetButton, zoomInButton}) {
+            b.setFocusable(false);
+        }
+        zoomOutButton.setToolTipText("Zoom out (or Ctrl+scroll)");
+        zoomInButton.setToolTipText("Zoom in (or Ctrl+scroll)");
+        zoomResetButton.setToolTipText("Reset zoom");
+        zoomOutButton.addActionListener(e -> setZoom(zoomIndex - 1));
+        zoomInButton.addActionListener(e -> setZoom(zoomIndex + 1));
+        zoomResetButton.addActionListener(e -> setZoom(2));
+
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row1.setOpaque(false);
         row1.add(boldButton);
@@ -415,6 +497,9 @@ public class NotepadPanel extends JPanel {
         row2.add(spacingBox);
         row2.add(bulletButton);
         row2.add(tableButton);
+        row2.add(zoomOutButton);
+        row2.add(zoomResetButton);
+        row2.add(zoomInButton);
 
         JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
         bar.setOpaque(false);
@@ -737,11 +822,141 @@ public class NotepadPanel extends JPanel {
         }
     }
 
+    // ---- search ----
+
+    private String selectedFilterCourse() {
+        Object item = courseFilterBox.getSelectedItem();
+        return item == null || ALL_COURSES.equals(item) ? null : (String) item;
+    }
+
+    /** Reloads a course dropdown from the app's current courses, keeping the selection (even if the course is gone). */
+    private void fillCourses(JComboBox<String> box, String firstItem, String selected) {
+        fillingCourses = true;
+        try {
+            box.removeAllItems();
+            box.addItem(firstItem);
+            List<String> codes = new ArrayList<>();
+            List<String> known = courseSupplier.get();
+            if (known != null) {
+                codes.addAll(known);
+            }
+            if (selected != null && !codes.contains(selected)) {
+                codes.add(selected);
+            }
+            codes.forEach(box::addItem);
+            box.setSelectedItem(selected == null ? firstItem : selected);
+        } finally {
+            fillingCourses = false;
+        }
+    }
+
+    /** Courses load after the panel is built, so refresh the list each time the dropdown opens. */
+    private PopupMenuListener courseRefresher(JComboBox<String> box, String firstItem) {
+        return new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                Object item = box.getSelectedItem();
+                fillCourses(box, firstItem, item == null || firstItem.equals(item) ? null : (String) item);
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                // nothing to do
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                // nothing to do
+            }
+        };
+    }
+
+    private void runSearch(String query) {
+        searchController.execute(new ArrayList<>(notes), query, selectedFilterCourse());
+    }
+
+    private boolean matchesFilter(Note note) {
+        return visibleIds == null || visibleIds.contains(note.id);
+    }
+
+    private void refilter() {
+        if (!searchField.getText().isBlank() || selectedFilterCourse() != null) {
+            runSearch(searchField.getText());
+        }
+    }
+
+    /** Rebuilds the page list from the notes that match the search, keeping the open page if it still matches. */
+    private void refreshList() {
+        Note keep = current;
+        refreshingList = true;
+        try {
+            listModel.clear();
+            for (Note n : notes) {
+                if (matchesFilter(n) || n == keep) {
+                    listModel.addElement(n);
+                }
+            }
+            if (keep != null && listModel.contains(keep)) {
+                list.setSelectedValue(keep, true);
+            }
+        } finally {
+            refreshingList = false;
+        }
+        if (keep != null && !listModel.contains(keep)) {
+            show(null);
+        }
+    }
+
+// ---- zoom ----
+
+    private void setZoom(int index) {
+        zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
+        zoom = ZOOM_STEPS[zoomIndex];
+        styles.setZoom(zoom);
+        zoomResetButton.setText(Math.round(zoom * 100) + "%");
+        zoomOutButton.setEnabled(zoomIndex > 0);
+        zoomInButton.setEnabled(zoomIndex < ZOOM_STEPS.length - 1);
+
+        StyledDocument doc = bodyPane.getStyledDocument();
+        boolean wasLoading = loading;
+        loading = true;   // so this refresh isn't treated as an edit (no sync, no autosave)
+        try {
+            if (doc.getLength() > 0) {
+                // An empty attribute change makes every text view re-read its font.
+                doc.setCharacterAttributes(0, doc.getLength(), new SimpleAttributeSet(), false);
+            }
+        } finally {
+            loading = wasLoading;
+        }
+        bodyPane.revalidate();
+        bodyPane.repaint();
+    }
+
+    /** Scales every font the text pane draws, without touching the saved sizes. */
+    private static final class ZoomStyleContext extends StyleContext {
+        private float zoom = 1f;
+
+        void setZoom(float zoom) {
+            this.zoom = zoom;
+        }
+
+        @Override
+        public Font getFont(AttributeSet attr) {
+            Font font = super.getFont(attr);
+            return zoom == 1f ? font : font.deriveFont(font.getSize2D() * zoom);
+        }
+    }
+
     // ---- pages ----
 
     private void addPage() {
+        courseFilterBox.setSelectedIndex(0);
+        searchField.setText("");
         Note note = new Note();
         notes.add(note);
+        if (visibleIds != null) {
+            visibleIds.add(note.id);
+        }
         listModel.addElement(note);
         list.setSelectedValue(note, true);
         titleField.requestFocusInWindow();
@@ -769,6 +984,7 @@ public class NotepadPanel extends JPanel {
             autosave();
         }
         current = note;
+        lastFormat = null;   // don't carry the previous page's formatting into this one
         loading = true;
         try {
             titleField.setText(note == null || note.title == null ? "" : note.title);
@@ -780,6 +996,8 @@ public class NotepadPanel extends JPanel {
         bodyPane.setEnabled(note != null);
         deleteButton.setEnabled(note != null);
         setFormatEnabled(note != null);
+        fillCourses(noteCourseBox, NO_COURSE, note == null ? null : note.courseId);
+        noteCourseBox.setEnabled(note != null);
         refreshToolbar();
 
     }
