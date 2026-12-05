@@ -26,6 +26,8 @@ public class LoginView extends JPanel {
     private final JButton loginButton = new JButton("Log in");
 
     /**
+     * Creates the Canvas login view.
+     *
      * @param loginViewModel     the view model
      * @param controller         the login controller
      * @param onOpenDesignSystem called when the user opens the design system page

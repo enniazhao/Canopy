@@ -169,7 +169,7 @@ public class SidebarPanel extends JPanel {
                 continue;
             }
             boolean isCollapsed = collapsed.contains(group);
-            JLabel heading = new JLabel((isCollapsed ? "\u25B8 " : "\u25BE ") + group + " (" + inGroup.size() + ")");
+            JLabel heading = new JLabel((isCollapsed ? "▸ " : "▾ ") + group + " (" + inGroup.size() + ")");
             heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
             heading.putClientProperty(FlatClientProperties.STYLE, MUTED);
             heading.setAlignmentX(Component.LEFT_ALIGNMENT);

@@ -118,7 +118,8 @@ public class PdfNoteExporter {
         void finish() throws DocumentException {
             if (paragraph != null) {
                 // Inside the paragraph, lines are spaced by its own setting. The gap above its first line follows the
-                // paragraph before it, as in the editor, so a double-spaced paragraph after a 1.15 one starts 1.15 down.
+                // paragraph before it, as in the editor, so a double-spaced paragraph after a 1.15 one starts 1.15
+                // down.
                 float leading = largest * LINE_HEIGHT * (1f + spacing);
                 float firstLine = largest * LINE_HEIGHT * (1f + previousSpacing);
                 paragraph.setLeading(leading);

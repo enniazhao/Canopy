@@ -4,4 +4,4 @@ import csc207.g2.entities.Note;
 
 import java.util.List;
 
-public record LoadNotesOutputData(List<Note> notes) { }
+public record LoadNotesOutputData(List<Note> notes) {}

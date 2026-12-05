@@ -65,6 +65,8 @@ public class SettingsPanel extends JPanel {
     private TextSizeOption chosenTextSize = TextSizeOption.DEFAULT;
 
     /**
+     * Creates the settings panel without AI assistant controls.
+     *
      * @param viewModel              the saved settings and the latest result
      * @param saveController         checks and saves new credentials
      * @param overdueLimitController saves the overdue-hiding preference
@@ -80,6 +82,8 @@ public class SettingsPanel extends JPanel {
     }
 
     /**
+     * Creates the settings panel with full Canvas, task, appearance, AI, and account controls.
+     *
      * @param viewModel              the saved settings and the latest result
      * @param saveController         checks and saves new credentials
      * @param overdueLimitController saves the overdue-hiding preference
@@ -248,7 +252,7 @@ public class SettingsPanel extends JPanel {
     }
 
     private JPanel buildConnectionCard(BiConsumer<String, String> onSave) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel heading = new JLabel("Canvas Connection");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
@@ -296,7 +300,7 @@ public class SettingsPanel extends JPanel {
     }
 
     private JPanel buildAiAssistantCard(BiConsumer<AiModelOption, String> onSave) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel heading = new JLabel("AI Study Assistant (OpenRouter)");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
@@ -358,7 +362,7 @@ public class SettingsPanel extends JPanel {
     }
 
     private JPanel buildTaskPreferencesCard(Consumer<OverdueCutoffOption> onChange) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel heading = new JLabel("Tasks");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
@@ -391,7 +395,7 @@ public class SettingsPanel extends JPanel {
     }
 
     private JPanel buildAppearanceCard(Consumer<TextSizeOption> onChange) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel heading = new JLabel("Appearance");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
@@ -456,7 +460,7 @@ public class SettingsPanel extends JPanel {
     }
 
     private JPanel buildAccountCard(Runnable onLogout) {
-        Card card = new Card();
+        final Card card = new Card();
 
         JLabel heading = new JLabel("Account");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");

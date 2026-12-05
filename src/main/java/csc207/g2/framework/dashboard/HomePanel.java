@@ -265,9 +265,9 @@ public class HomePanel extends JPanel {
         JLabel title = new JLabel(t.title());
         title.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
 
-        String tag = (t.courseCode() == null || t.courseCode().isBlank()) ? "Personal" : t.courseCode();
+        final String tag = (t.courseCode() == null || t.courseCode().isBlank()) ? "Personal" : t.courseCode();
         boolean late = t.dueAt().isBefore(LocalDateTime.now());
-        JLabel due = new JLabel((late ? "Overdue \u2022 " : "Due ") + t.dueAt().format(DUE));
+        JLabel due = new JLabel((late ? "Overdue • " : "Due ") + t.dueAt().format(DUE));
         due.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         due.putClientProperty(FlatClientProperties.STYLE, MUTED);
         JPanel meta = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -280,7 +280,7 @@ public class HomePanel extends JPanel {
         text.add(title);
         text.add(meta);
 
-        JLabel arrow = new JLabel("\u203A");
+        JLabel arrow = new JLabel("›");
         arrow.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
         Card row = new Card(new BorderLayout(10, 0));
@@ -309,11 +309,15 @@ public class HomePanel extends JPanel {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Color bg = UIManager.getColor("TextField.background");
-            if (bg == null) bg = getBackground();
+            if (bg == null) {
+                bg = getBackground();
+            }
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
             Color border = UIManager.getColor("Component.borderColor");
-            if (border == null) border = Color.GRAY;
+            if (border == null) {
+                border = Color.GRAY;
+            }
             g2.setColor(border);
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
             g2.dispose();

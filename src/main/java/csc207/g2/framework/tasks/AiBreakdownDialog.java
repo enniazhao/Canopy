@@ -144,7 +144,8 @@ public class AiBreakdownDialog extends JDialog {
         badge.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         String titleText = task != null && task.title() != null ? task.title() : "Assignment";
-        JLabel title = new JLabel("<html><body style='width: 100%'>" + UiBadge.escapeHtml(titleText) + "</body></html>");
+        JLabel title = new JLabel(
+                "<html><body style='width: 100%'>" + UiBadge.escapeHtml(titleText) + "</body></html>");
         title.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -187,7 +188,7 @@ public class AiBreakdownDialog extends JDialog {
         JPanel wrapper = new JPanel(new BorderLayout());
         wrapper.setOpaque(false);
 
-        Card card = new Card();
+        final Card card = new Card();
         JLabel heading = new JLabel("Couldn't generate study breakdown");
         heading.putClientProperty(FlatClientProperties.STYLE_CLASS, "h3");
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -253,7 +254,7 @@ public class AiBreakdownDialog extends JDialog {
         viewModel.update(AiBreakdownState.loading(title, courseCode, dueDate));
         BackgroundTask.run(
                 () -> generateController.execute(task),
-                () -> { },
+                () -> {},
                 failure -> viewModel.update(viewModel.getState()
                         .failed("AI breakdown failed: " + failure.getMessage())));
     }
@@ -300,7 +301,7 @@ public class AiBreakdownDialog extends JDialog {
         checkRows.clear();
 
         if (!state.summary().isBlank() || state.totalEstimatedMinutes() > 0) {
-            Card summaryCard = new Card(new BorderLayout(10, 6));
+            final Card summaryCard = new Card(new BorderLayout(10, 6));
             JPanel top = new JPanel(new BorderLayout(8, 0));
             top.setOpaque(false);
 

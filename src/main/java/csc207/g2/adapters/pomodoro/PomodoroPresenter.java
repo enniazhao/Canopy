@@ -58,7 +58,7 @@ public class PomodoroPresenter implements PomodoroOutputBoundary {
             return null;
         }
         if (courseCode != null && !courseCode.isBlank()) {
-            return courseCode + " \u2014 " + title;
+            return courseCode + " — " + title;
         }
         return title;
     }

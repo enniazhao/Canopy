@@ -91,7 +91,7 @@ public class WeeklyCalendarPanel extends JPanel {
         updateProgress(tasks, mondayOf(today));
 
         LocalDate nextWeek = weekStart.plusWeeks(1);
-        Map<LocalDate, List<TaskRowData>> tasksByDay = tasks.stream()
+        final Map<LocalDate, List<TaskRowData>> tasksByDay = tasks.stream()
                 .filter(task -> !task.isDone() && isDueInWeek(task, weekStart, nextWeek))
                 .sorted(Comparator.comparing(TaskRowData::dueAt))
                 .collect(Collectors.groupingBy(task -> task.dueAt().toLocalDate()));

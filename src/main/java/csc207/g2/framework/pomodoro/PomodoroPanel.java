@@ -59,10 +59,10 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
 
     private final JLabel workMinutesLabel = new JLabel("25m");
     private final JLabel breakMinutesLabel = new JLabel("5m");
-    private final JButton workUp = new JButton("\u25B2");
-    private final JButton workDown = new JButton("\u25BC");
-    private final JButton breakUp = new JButton("\u25B2");
-    private final JButton breakDown = new JButton("\u25BC");
+    private final JButton workUp = new JButton("▲");
+    private final JButton workDown = new JButton("▼");
+    private final JButton breakUp = new JButton("▲");
+    private final JButton breakDown = new JButton("▼");
 
     private boolean syncingUi;
     private double progress;

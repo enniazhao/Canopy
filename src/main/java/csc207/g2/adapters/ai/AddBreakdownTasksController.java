@@ -16,6 +16,8 @@ public class AddBreakdownTasksController {
     private final DashboardViewModel dashboardViewModel;
 
     /**
+     * Adds the selected AI-generated subtasks as custom tasks.
+     *
      * @param selectedSubtasks checked subtasks from the breakdown dialog
      * @param courseCode       the parent assignment's course code, or null for personal tasks
      * @param dueDate          optional YYYY-MM-DD due date inherited from the parent assignment

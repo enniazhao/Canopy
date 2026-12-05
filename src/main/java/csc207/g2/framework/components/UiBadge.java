@@ -20,7 +20,7 @@ public final class UiBadge {
     private UiBadge() {
     }
 
-    public static JLabel pill(String text, String accentKey, int vPad, int hPad, String styleClass) {
+    public static JLabel pill(String text, String accentKey, int verticalPad, int horizontalPad, String styleClass) {
         JLabel badge = new JLabel(text) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -39,7 +39,7 @@ public final class UiBadge {
             }
         };
         badge.setOpaque(false);
-        badge.setBorder(BorderFactory.createEmptyBorder(vPad, hPad, vPad, hPad));
+        badge.setBorder(BorderFactory.createEmptyBorder(verticalPad, horizontalPad, verticalPad, horizontalPad));
         badge.putClientProperty(FlatClientProperties.STYLE_CLASS, styleClass);
         if (accentKey != null) {
             badge.putClientProperty(FlatClientProperties.STYLE,

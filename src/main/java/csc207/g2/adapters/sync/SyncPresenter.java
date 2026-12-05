@@ -32,7 +32,11 @@ public class SyncPresenter implements SyncCoursesOutputBoundary, LoadCachedCours
         this(dashboardViewModel, ZoneId.systemDefault());
     }
 
-    /** @param zone the time zone due dates are shown in; tests pass a fixed one. */
+    /**
+     * Creates a sync presenter using a specific time zone.
+     *
+     * @param zone the time zone due dates are shown in; tests pass a fixed one
+     */
     SyncPresenter(DashboardViewModel dashboardViewModel, ZoneId zone) {
         this.dashboardViewModel = dashboardViewModel;
         this.zone = zone;

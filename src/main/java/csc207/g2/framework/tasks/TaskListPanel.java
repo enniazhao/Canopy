@@ -110,7 +110,8 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
             } else {
                 SwingUtilities.invokeLater(() -> render(listViewModel.getState()));
             }
-        });        search();
+        });
+        search();
     }
 
     @Override
@@ -219,13 +220,19 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(DocumentEvent e) { search(); }
+            public void insertUpdate(DocumentEvent e) {
+                search();
+            }
 
             @Override
-            public void removeUpdate(DocumentEvent e) { search(); }
+            public void removeUpdate(DocumentEvent e) {
+                search();
+            }
 
             @Override
-            public void changedUpdate(DocumentEvent e) { search(); }
+            public void changedUpdate(DocumentEvent e) {
+                search();
+            }
         });
 
         sortBox.setToolTipText("Sort tasks by");
@@ -304,14 +311,18 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
                 Color bg = UIManager.getColor("TextField.background");
-                if (bg == null) bg = getBackground();
+                if (bg == null) {
+                    bg = getBackground();
+                }
                 g2.setColor(bg);
                 g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
 
                 Color border = isSelected
                         ? UIManager.getColor("Component.accentColor")
                         : UIManager.getColor("Component.borderColor");
-                if (border == null) border = Color.GRAY;
+                if (border == null) {
+                    border = Color.GRAY;
+                }
                 g2.setColor(border);
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
 

@@ -69,6 +69,7 @@ public class TaskDetailPanel extends JPanel {
     public void setAiBreakdownHandler(Consumer<TaskDetailData> handler) {
         this.onAiBreakdown = handler;
     }
+
     private final PomodoroViewModel pomodoroViewModel;
     private final Consumer<TaskDetailData> onFocusTask;
 
@@ -186,7 +187,8 @@ public class TaskDetailPanel extends JPanel {
         SpinnerDateModel model = new SpinnerDateModel(
                 Date.from(start.atZone(ZoneId.systemDefault()).toInstant()), null, null, Calendar.MINUTE);
         JSpinner spinner = new JSpinner(model);
-        spinner.setEditor(new JSpinner.DateEditor(spinner, task.isCanvasAssignment() ? "MMM d, yyyy h:mm a" : "MMM d, yyyy"));
+        String datePattern = task.isCanvasAssignment() ? "MMM d, yyyy h:mm a" : "MMM d, yyyy";
+        spinner.setEditor(new JSpinner.DateEditor(spinner, datePattern));
 
         JButton set = new JButton("Set my due date");
         set.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -248,7 +250,8 @@ public class TaskDetailPanel extends JPanel {
         header.add(topRow);
         header.add(Box.createVerticalStrut(8));
 
-        JLabel titleLabel = new JLabel("<html><body style='width: 100%'>" + UiBadge.escapeHtml(task.title()) + "</body></html>");
+        JLabel titleLabel = new JLabel(
+                "<html><body style='width: 100%'>" + UiBadge.escapeHtml(task.title()) + "</body></html>");
         titleLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         header.add(titleLabel);
@@ -272,7 +275,7 @@ public class TaskDetailPanel extends JPanel {
     }
 
     private Card buildBodyCard(TaskDetailData task) {
-        Card bodyCard = new Card(new BorderLayout(0, 8));
+        final Card bodyCard = new Card(new BorderLayout(0, 8));
         JLabel sectionHeading = new JLabel(task.isCanvasAssignment() ? "Description" : "Notes");
         sectionHeading.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
 

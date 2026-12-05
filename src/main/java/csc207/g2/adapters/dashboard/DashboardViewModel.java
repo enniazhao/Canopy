@@ -64,7 +64,11 @@ public class DashboardViewModel {
         support.firePropertyChange(SYNCED_CHANGED, null, lastSynced);
     }
 
-    /** @param courseIds the same courses, from course code to id */
+    /**
+     * Updates the list of synced courses and their ID mapping.
+     *
+     * @param courseIds the same courses, from course code to id
+     */
     public void setCourses(List<String> courses, Map<String, Integer> courseIds) {
         this.courses = courses;
         this.courseIds = courseIds;
@@ -83,7 +87,7 @@ public class DashboardViewModel {
         support.firePropertyChange(SUMMARY_CHANGED, null, this);
     }
 
-    public void setTaskRows(List<TaskRowData> taskRows){
+    public void setTaskRows(List<TaskRowData> taskRows) {
         this.taskRows = taskRows;
         support.firePropertyChange(STATE_CHANGED, null, this);
     }

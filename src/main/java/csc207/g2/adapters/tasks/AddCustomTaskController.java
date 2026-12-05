@@ -11,7 +11,11 @@ public class AddCustomTaskController {
     private final AddCustomTaskInputBoundary interactor;
     private final DashboardViewModel dashboardViewModel;
 
-    /** @param courseCode the chosen course, or null for a personal task */
+    /**
+     * Creates a new custom task.
+     *
+     * @param courseCode the chosen course, or null for a personal task
+     */
     public void execute(String title, String dueDate, String courseCode, String notes) {
         Integer courseId = courseCode == null ? null : dashboardViewModel.getCourseIds().get(courseCode);
         interactor.execute(new AddCustomTaskInputData(title, dueDate, courseId, notes));
