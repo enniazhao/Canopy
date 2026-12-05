@@ -6,14 +6,22 @@ import csc207.g2.framework.storage.JsonCourseGroupDataAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +85,46 @@ class SidebarPanelTest {
             assertEquals(List.of(new TaskFilter(TaskFilter.Kind.COURSE, CSC207),
                     TaskFilter.of(TaskFilter.Kind.TODO)), filters);
         });
+    }
+
+    @Test
+    void courseManagerMovesSelectedCoursesBetweenAllThreeGroups() throws Exception {
+        Path file = tempDir.resolve("course-groups.json");
+        SwingUtilities.invokeAndWait(() -> {
+            SidebarPanel sidebar = sidebar(file, filter -> { }, () -> { });
+            JPanel manager = sidebar.buildCourseManager();
+
+            moveFromSection((JPanel) manager.getComponent(0), CourseGroup.MISC, CSC207, STA302);
+            assertEquals(CourseGroup.MISC, sidebar.groupOf(CSC207));
+            assertEquals(CourseGroup.MISC, sidebar.groupOf(STA302));
+
+            moveFromSection((JPanel) manager.getComponent(1), CourseGroup.ARCHIVED, CSC207);
+            assertEquals(CourseGroup.ARCHIVED, sidebar.groupOf(CSC207));
+            assertEquals(CourseGroup.MISC, sidebar.groupOf(STA302));
+
+            moveFromSection((JPanel) manager.getComponent(2), CourseGroup.ACTIVE, CSC207);
+            assertEquals(Map.of(CSC207, CourseGroup.ACTIVE, STA302, CourseGroup.MISC),
+                    new JsonCourseGroupDataAccess(file).load());
+        });
+    }
+
+    private static void moveFromSection(JPanel section, CourseGroup destination, String... codes) {
+        for (String code : codes) {
+            components(section).filter(JCheckBox.class::isInstance).map(JCheckBox.class::cast)
+                    .filter(checkbox -> code.equals(checkbox.getText()))
+                    .findFirst().orElseThrow().doClick();
+        }
+        JComboBox<?> destinations = (JComboBox<?>) components(section)
+                .filter(JComboBox.class::isInstance).findFirst().orElseThrow();
+        destinations.setSelectedItem(destination);
+        components(section).filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(button -> "Move selected".equals(button.getText()))
+                .findFirst().orElseThrow().doClick();
+    }
+
+    private static Stream<Component> components(Container parent) {
+        return Arrays.stream(parent.getComponents()).flatMap(child -> child instanceof Container container
+                ? Stream.concat(Stream.of(child), components(container)) : Stream.of(child));
     }
 
     private static SidebarPanel sidebar(Path file, Consumer<TaskFilter> onFilter, Runnable onGroupsChanged) {
