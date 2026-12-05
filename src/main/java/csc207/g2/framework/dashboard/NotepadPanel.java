@@ -1,6 +1,7 @@
 package csc207.g2.framework.dashboard;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import csc207.g2.framework.components.SplitPane;
 import csc207.g2.framework.components.Toast;
 import csc207.g2.adapters.notepad.DeleteNoteController;
 import csc207.g2.adapters.notepad.LoadNotesController;
@@ -10,21 +11,30 @@ import csc207.g2.entities.Note;
 import csc207.g2.entities.NotepadRun;
 import csc207.g2.framework.storage.PdfNoteExporter;
 
+import javax.swing.AbstractButton;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import javax.swing.JToggleButton;
+import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -40,12 +50,22 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.StyleContext;
 import javax.swing.text.StyledDocument;
 import javax.swing.text.StyledEditorKit;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -91,13 +111,18 @@ public class NotepadPanel extends JPanel {
     private static final String[] FAMILIES = {"SansSerif", "Serif", "Monospaced"};
     private static final String[] SPACING_LABELS = {"Single", "1.15", "1.5", "Double"};
     private static final float[] SPACING_VALUES = {0f, 0.15f, 0.5f, 1.0f};
-    private static final String[] HIGHLIGHT_LABELS = {"No highlight", "Yellow", "Green", "Pink"};
+    private static final String[] HIGHLIGHT_LABELS = {"None", "Yellow", "Green", "Pink"};
     private static final String[] HIGHLIGHT_NAMES = {"", "YELLOW", "GREEN", "PINK"};
     private static final Color[] HIGHLIGHT_COLORS = {
             null, new Color(255, 245, 120), new Color(170, 235, 170), new Color(255, 190, 215)};
     private static final String[] ALIGN_NAMES = {"LEFT", "CENTER", "RIGHT"};
+    private static final String[] ALIGN_TOOLTIPS = {"Align left", "Align center", "Align right"};
     private static final int[] ALIGN_VALUES = {
             StyleConstants.ALIGN_LEFT, StyleConstants.ALIGN_CENTER, StyleConstants.ALIGN_RIGHT};
+    private static final String SUBTLE_COMBO_STYLE =
+            "buttonBackground: null; buttonArrowColor: $Label.disabledForeground";
+    private static final String TOOLBAR_COMBO_STYLE =
+            "buttonBackground: null; buttonArrowColor: $Label.disabledForeground; padding: 3,6,3,4";
 
     private final NotepadViewModel viewModel;
     private final SaveNotesController saveController;
@@ -116,12 +141,38 @@ public class NotepadPanel extends JPanel {
     private static final float[] ZOOM_STEPS = {0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f};
     private int zoomIndex = 2;
     private final ZoomStyleContext styles = new ZoomStyleContext();
-    private final JButton zoomOutButton = new JButton("\u2212");
+    private final JButton zoomOutButton = new JButton(NotepadIcons.minus());
     private final JButton zoomResetButton = new JButton("100%");
-    private final JButton zoomInButton = new JButton("+");
+    private final JButton zoomInButton = new JButton(NotepadIcons.plus());
     private final List<Note> notes = new ArrayList<>();
     private final DefaultListModel<Note> listModel = new DefaultListModel<>();
-    private final JList<Note> list = new JList<>(listModel);
+    private int hoveredListIndex = -1;
+    private final JList<Note> list = new JList<>(listModel) {
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (listModel.isEmpty()) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                boolean filtering = !searchField.getText().isBlank() || selectedFilterCourse() != null;
+                String msg = filtering ? "No matching pages" : "No pages yet";
+                Color muted = UIManager.getColor("Label.disabledForeground");
+                g2.setColor(muted != null ? muted : Color.GRAY);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                int x = (getWidth() - fm.stringWidth(msg)) / 2;
+                int y = Math.min(getHeight() / 2, 72) + fm.getAscent() / 2;
+                g2.drawString(msg, Math.max(8, x), y);
+                g2.dispose();
+            }
+        }
+    };
+    private final JLabel pageCountLabel = new JLabel("0");
     private final JTextField titleField = new JTextField();
     private float zoom = 1f;
 
@@ -142,18 +193,30 @@ public class NotepadPanel extends JPanel {
             Dimension d = super.getPreferredSize();
             return new Dimension((int) (PAGE_WIDTH * zoom), Math.max(d.height, (int) (PAGE_HEIGHT * zoom)));
         }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            Color edge = UIManager.getColor("Component.borderColor");
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY),
+                    BorderFactory.createEmptyBorder(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)));
+        }
     };
-    private final JButton deleteButton = new JButton("Delete");
-    private final JToggleButton boldButton = new JToggleButton("B");
-    private final JToggleButton italicButton = new JToggleButton("I");
-    private final JToggleButton underlineButton = new JToggleButton("U");
+    private final JButton deleteButton = new JButton(NotepadIcons.trash());
+    private final JButton exportPdfButton = new JButton("Export PDF", NotepadIcons.exportPdf());
+    private final JToggleButton boldButton = new JToggleButton(NotepadIcons.bold());
+    private final JToggleButton italicButton = new JToggleButton(NotepadIcons.italic());
+    private final JToggleButton underlineButton = new JToggleButton(NotepadIcons.underline());
     private final JToggleButton[] alignButtons = {
-            new JToggleButton("Left"), new JToggleButton("Center"), new JToggleButton("Right")};
+            new JToggleButton(NotepadIcons.alignLeft()),
+            new JToggleButton(NotepadIcons.alignCenter()),
+            new JToggleButton(NotepadIcons.alignRight())};
     private final JComboBox<String> familyBox = new JComboBox<>(FAMILIES);
     private final JComboBox<Integer> sizeBox = new JComboBox<>(SIZES);
     private final JComboBox<String> highlightBox = new JComboBox<>(HIGHLIGHT_LABELS);
     private final JComboBox<String> spacingBox = new JComboBox<>(SPACING_LABELS);
-    private final JButton tableButton = new JButton("Table");
+    private final JButton tableButton = new JButton(NotepadIcons.table());
     private Note current;
     private boolean loading;
     private boolean syncingToolbar;
@@ -161,7 +224,7 @@ public class NotepadPanel extends JPanel {
 
     private static final int AUTOSAVE_DELAY_MS = 1500;
     private static final String BULLET = "\u2022 ";
-    private final JButton bulletButton = new JButton("\u2022 List");
+    private final JButton bulletButton = new JButton(NotepadIcons.bulletList());
     private final JLabel statusLabel = new JLabel(" ");
     private final javax.swing.Timer autosaveTimer = new javax.swing.Timer(AUTOSAVE_DELAY_MS, e -> autosave());
 
@@ -188,24 +251,77 @@ public class NotepadPanel extends JPanel {
         StyleConstants.setFontFamily(base, FAMILIES[0]);
         StyleConstants.setFontSize(base, DEFAULT_SIZE);
 
-        JButton newPage = new JButton("New page");
+        JButton newPage = new JButton(NotepadIcons.plus());
+        newPage.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
+        newPage.putClientProperty(FlatClientProperties.STYLE, "margin: 5,6,5,6");
+        newPage.setToolTipText("New page");
+        newPage.setFocusable(false);
+        newPage.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         newPage.addActionListener(e -> addPage());
+
+        styleIconButton(deleteButton, "Delete page");
+        deleteButton.addActionListener(e -> deletePage());
+
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        list.setOpaque(false);
+        list.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        list.setCellRenderer(new NoteCellRenderer());
+        list.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        MouseAdapter listHover = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int idx = list.locationToIndex(e.getPoint());
+                if (idx >= 0 && !list.getCellBounds(idx, idx).contains(e.getPoint())) {
+                    idx = -1;
+                }
+                if (idx != hoveredListIndex) {
+                    hoveredListIndex = idx;
+                    list.repaint();
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hoveredListIndex != -1) {
+                    hoveredListIndex = -1;
+                    list.repaint();
+                }
+            }
+        };
+        list.addMouseMotionListener(listHover);
+        list.addMouseListener(listHover);
         list.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !refreshingList) {
                 show(list.getSelectedValue());
             }
         });
 
-        JPanel left = new JPanel(new BorderLayout(0, 8));
-        left.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        left.setPreferredSize(new Dimension(200, 0));
-        deleteButton.addActionListener(e -> deletePage());
-        JPanel pageButtons = new JPanel(new GridLayout(1, 2, 8, 0));
-        pageButtons.add(newPage);
-        pageButtons.add(deleteButton);
-        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search pages");
+        JLabel pagesHeading = new JLabel("Pages");
+        pagesHeading.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+        pageCountLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        pageCountLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
+
+        JPanel leftTitleRow = new JPanel();
+        leftTitleRow.setLayout(new BoxLayout(leftTitleRow, BoxLayout.X_AXIS));
+        leftTitleRow.setOpaque(false);
+        pagesHeading.setAlignmentY(Component.CENTER_ALIGNMENT);
+        pageCountLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
+        newPage.setAlignmentY(Component.CENTER_ALIGNMENT);
+        deleteButton.setAlignmentY(Component.CENTER_ALIGNMENT);
+        leftTitleRow.add(pagesHeading);
+        leftTitleRow.add(Box.createHorizontalStrut(6));
+        leftTitleRow.add(pageCountLabel);
+        leftTitleRow.add(Box.createHorizontalGlue());
+        leftTitleRow.add(newPage);
+        leftTitleRow.add(Box.createHorizontalStrut(4));
+        leftTitleRow.add(deleteButton);
+
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search pages\u2026");
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, NotepadIcons.search());
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
         onChange(searchField, () -> runSearch(searchField.getText()));
+        courseFilterBox.putClientProperty(FlatClientProperties.STYLE, SUBTLE_COMBO_STYLE);
+        noteCourseBox.putClientProperty(FlatClientProperties.STYLE, SUBTLE_COMBO_STYLE);
         courseFilterBox.setToolTipText("Show pages from one course");
         noteCourseBox.setToolTipText("The course this page belongs to");
         fillCourses(courseFilterBox, ALL_COURSES, null);
@@ -219,6 +335,7 @@ public class NotepadPanel extends JPanel {
             if (!fillingCourses && !loading && current != null) {
                 Object item = noteCourseBox.getSelectedItem();
                 current.courseId = item == null || NO_COURSE.equals(item) ? null : (String) item;
+                refreshCurrentRow();
                 markDirty();
                 refilter();
             }
@@ -226,50 +343,80 @@ public class NotepadPanel extends JPanel {
         courseFilterBox.addPopupMenuListener(courseRefresher(courseFilterBox, ALL_COURSES));
         noteCourseBox.addPopupMenuListener(courseRefresher(noteCourseBox, NO_COURSE));
         JPanel searchBox = new JPanel(new GridLayout(2, 1, 0, 6));
+        searchBox.setOpaque(false);
         searchBox.add(searchField);
         searchBox.add(courseFilterBox);
-        JPanel leftTop = new JPanel(new BorderLayout(0, 6));
-        leftTop.add(pageButtons, BorderLayout.NORTH);
+        JPanel leftTop = new JPanel(new BorderLayout(0, 8));
+        leftTop.setOpaque(false);
+        leftTop.setBorder(BorderFactory.createEmptyBorder(12, 12, 10, 12));
+        leftTop.add(leftTitleRow, BorderLayout.NORTH);
         leftTop.add(searchBox, BorderLayout.CENTER);
-        left.add(leftTop, BorderLayout.NORTH);
-        left.add(new JScrollPane(list), BorderLayout.CENTER);
+
+        JPanel leftHeader = new JPanel(new BorderLayout());
+        leftHeader.setOpaque(false);
+        leftHeader.add(leftTop, BorderLayout.CENTER);
+        leftHeader.add(new JSeparator(), BorderLayout.SOUTH);
+
+        JScrollPane listScroll = new JScrollPane(list);
+        listScroll.setBorder(BorderFactory.createEmptyBorder());
+        listScroll.setOpaque(false);
+        listScroll.getViewport().setOpaque(false);
+        listScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        listScroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        JPanel left = new JPanel(new BorderLayout());
+        left.setMinimumSize(new Dimension(200, 0));
+        left.add(leftHeader, BorderLayout.NORTH);
+        left.add(listScroll, BorderLayout.CENTER);
 
         titleField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Page title");
-        JButton save = new JButton("Save");
+        titleField.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+        JButton save = new JButton("Save", NotepadIcons.save());
         save.putClientProperty(FlatClientProperties.STYLE_CLASS, "primary");
+        save.setIconTextGap(6);
+        save.setToolTipText("Save all pages");
+        save.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         save.addActionListener(e -> save());
-        JButton exportPdf = new JButton("Export PDF");
-        exportPdf.addActionListener(e -> exportPdf());
-        JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+        exportPdfButton.setIconTextGap(6);
+        exportPdfButton.setToolTipText("Export current page as PDF");
+        exportPdfButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        exportPdfButton.addActionListener(e -> exportPdf());
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         actions.setOpaque(false);
-        actions.add(exportPdf);
+        actions.add(exportPdfButton);
         actions.add(save);
         JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.setOpaque(false);
+        top.setBorder(BorderFactory.createEmptyBorder(12, 16, 10, 16));
         top.add(noteCourseBox, BorderLayout.WEST);
         top.add(titleField, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
 
-        JPanel header = new JPanel(new BorderLayout(0, 6));
+        JPanel statusRow = new JPanel(new BorderLayout());
+        statusRow.putClientProperty(FlatClientProperties.STYLE, "background: darken($Panel.background, 3%)");
+        statusRow.setBorder(BorderFactory.createEmptyBorder(4, 16, 2, 16));
+        statusRow.add(statusLabel, BorderLayout.WEST);
+        statusRow.add(buildZoomControls(), BorderLayout.EAST);
+
+        JPanel header = new JPanel(new BorderLayout());
         header.add(top, BorderLayout.NORTH);
         header.add(buildFormatBar(), BorderLayout.CENTER);
-        header.add(statusLabel, BorderLayout.SOUTH);
+        header.add(statusRow, BorderLayout.SOUTH);
 
-
-        JPanel right = new JPanel(new BorderLayout(0, 8));
-        right.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel right = new JPanel(new BorderLayout());
+        right.setMinimumSize(new Dimension(420, 0));
         right.add(header, BorderLayout.NORTH);
-        Color edge = UIManager.getColor("Component.borderColor");
-        bodyPane.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(edge != null ? edge : Color.GRAY),
-                BorderFactory.createEmptyBorder(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)));
-// The page sits centred on a "desk"; a window narrower than the page scrolls sideways instead of re-wrapping.
+
+        // The page sits centred on a "desk"; a window narrower than the page scrolls sideways instead of re-wrapping.
         JPanel desk = new JPanel(new GridBagLayout());
+        desk.putClientProperty(FlatClientProperties.STYLE, "background: darken($Panel.background, 3%)");
         GridBagConstraints pageSpot = new GridBagConstraints();
         pageSpot.anchor = GridBagConstraints.NORTH;
         pageSpot.weightx = 1;
         pageSpot.weighty = 1;
-        pageSpot.insets = new java.awt.Insets(12, 12, 12, 12);
+        pageSpot.insets = new Insets(8, 16, 20, 16);
         desk.add(bodyPane, pageSpot);
+
         JScrollPane bodyScroll = new JScrollPane(desk);
         bodyScroll.setBorder(BorderFactory.createEmptyBorder());
         bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -282,8 +429,7 @@ public class NotepadPanel extends JPanel {
         });
         right.add(bodyScroll, BorderLayout.CENTER);
 
-        add(left, BorderLayout.WEST);
-        add(right, BorderLayout.CENTER);
+        add(new SplitPane(left, right, 0.0, 255), BorderLayout.CENTER);
 
         // Edits go into the page as you type; Save writes them to disk.
         onChange(titleField, () -> {
@@ -405,29 +551,43 @@ public class NotepadPanel extends JPanel {
     // ---- formatting bar ----
 
     private JPanel buildFormatBar() {
-        boldButton.setToolTipText("Bold");
-        italicButton.setToolTipText("Italic");
-        underlineButton.setToolTipText("Underline");
+        styleIconButton(boldButton, "Bold");
+        styleIconButton(italicButton, "Italic");
+        styleIconButton(underlineButton, "Underline");
         familyBox.setToolTipText("Font");
         sizeBox.setToolTipText("Font size");
         highlightBox.setToolTipText("Highlight");
         spacingBox.setToolTipText("Line spacing (current paragraph or selection)");
         ButtonGroup alignGroup = new ButtonGroup();
-        for (JToggleButton b : alignButtons) {
-            alignGroup.add(b);
+        for (int i = 0; i < alignButtons.length; i++) {
+            alignGroup.add(alignButtons[i]);
+            styleIconButton(alignButtons[i], ALIGN_TOOLTIPS[i]);
         }
-        for (JToggleButton b : new JToggleButton[] {boldButton, italicButton, underlineButton}) {
-            b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-            b.setFocusable(false);
+        for (JComboBox<?> box : new JComboBox<?>[] {familyBox, sizeBox, highlightBox, spacingBox}) {
+            box.setFocusable(false);
+            box.putClientProperty(FlatClientProperties.STYLE, TOOLBAR_COMBO_STYLE);
         }
-        for (JToggleButton b : alignButtons) {
-            b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-            b.setFocusable(false);
-        }
-        familyBox.setFocusable(false);
-        sizeBox.setFocusable(false);
-        highlightBox.setFocusable(false);
-        spacingBox.setFocusable(false);
+        highlightBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> l, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
+                int idx = index >= 0 ? index : Math.max(0, highlightBox.getSelectedIndex());
+                setIcon(NotepadIcons.swatch(HIGHLIGHT_COLORS[idx]));
+                setIconTextGap(6);
+                return this;
+            }
+        });
+        spacingBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> l, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(l, value, index, isSelected, cellHasFocus);
+                setIcon(index < 0 ? NotepadIcons.lineSpacing() : null);
+                setIconTextGap(6);
+                return this;
+            }
+        });
         sizeBox.setSelectedItem(DEFAULT_SIZE);
 
         boldButton.addActionListener(e -> apply(new StyledEditorKit.BoldAction()));
@@ -462,50 +622,90 @@ public class NotepadPanel extends JPanel {
             }
         });
 
-        bulletButton.setFocusable(false);
-        bulletButton.setToolTipText("Bullet list (current paragraph or selection)");
+        styleIconButton(bulletButton, "Bullet list (current paragraph or selection)");
         bulletButton.addActionListener(e -> toggleBullets());
 
-        tableButton.setFocusable(false);
-        tableButton.setToolTipText("Insert a table at the caret");
+        styleIconButton(tableButton, "Insert a table at the caret");
         tableButton.addActionListener(e -> insertTable());
 
-        for (JButton b : new JButton[] {zoomOutButton, zoomResetButton, zoomInButton}) {
-            b.setFocusable(false);
-        }
-        zoomOutButton.setToolTipText("Zoom out (or Ctrl+scroll)");
-        zoomInButton.setToolTipText("Zoom in (or Ctrl+scroll)");
+        JPanel flow = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 4));
+        flow.setOpaque(false);
+        flow.setBorder(BorderFactory.createEmptyBorder(3, 12, 3, 12));
+        flow.add(toolbarGroup(boldButton, italicButton, underlineButton));
+        flow.add(new ToolbarDivider());
+        flow.add(toolbarGroup(familyBox, sizeBox, highlightBox));
+        flow.add(new ToolbarDivider());
+        flow.add(toolbarGroup(alignButtons[0], alignButtons[1], alignButtons[2], spacingBox));
+        flow.add(new ToolbarDivider());
+        flow.add(toolbarGroup(bulletButton, tableButton));
+
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.putClientProperty(FlatClientProperties.STYLE, "background: darken($Panel.background, 2%)");
+        bar.add(new JSeparator(), BorderLayout.NORTH);
+        bar.add(flow, BorderLayout.CENTER);
+        bar.add(new JSeparator(), BorderLayout.SOUTH);
+        return bar;
+    }
+
+    private JPanel buildZoomControls() {
+        styleIconButton(zoomOutButton, "Zoom out (or Ctrl+scroll)");
+        styleIconButton(zoomInButton, "Zoom in (or Ctrl+scroll)");
+        zoomResetButton.putClientProperty(FlatClientProperties.BUTTON_TYPE,
+                FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        zoomResetButton.putClientProperty(FlatClientProperties.STYLE, "margin: 3,6,3,6");
+        zoomResetButton.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+        zoomResetButton.setFocusable(false);
+        zoomResetButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         zoomResetButton.setToolTipText("Reset zoom");
         zoomOutButton.addActionListener(e -> setZoom(zoomIndex - 1));
         zoomInButton.addActionListener(e -> setZoom(zoomIndex + 1));
         zoomResetButton.addActionListener(e -> setZoom(2));
+        return toolbarGroup(zoomOutButton, zoomResetButton, zoomInButton);
+    }
 
-        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        row1.setOpaque(false);
-        row1.add(boldButton);
-        row1.add(italicButton);
-        row1.add(underlineButton);
-        row1.add(familyBox);
-        row1.add(sizeBox);
-        row1.add(highlightBox);
-
-        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        row2.setOpaque(false);
-        for (JToggleButton b : alignButtons) {
-            row2.add(b);
+    private static JPanel toolbarGroup(Component... items) {
+        JPanel group = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        group.setOpaque(false);
+        for (Component item : items) {
+            group.add(item);
         }
-        row2.add(spacingBox);
-        row2.add(bulletButton);
-        row2.add(tableButton);
-        row2.add(zoomOutButton);
-        row2.add(zoomResetButton);
-        row2.add(zoomInButton);
+        return group;
+    }
 
-        JPanel bar = new JPanel(new GridLayout(2, 1, 0, 4));
-        bar.setOpaque(false);
-        bar.add(row1);
-        bar.add(row2);
-        return bar;
+    private static void styleIconButton(AbstractButton button, String tooltip) {
+        button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        button.putClientProperty(FlatClientProperties.STYLE, "margin: 5,5,5,5");
+        button.setFocusable(false);
+        button.setToolTipText(tooltip);
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    }
+
+    private static final class ToolbarDivider extends JComponent {
+        private boolean painted = true;
+
+        ToolbarDivider() {
+            setOpaque(false);
+        }
+
+        void setPainted(boolean painted) {
+            this.painted = painted;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(7, 18);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (!painted) {
+                return;
+            }
+            Color line = UIManager.getColor("Component.borderColor");
+            g.setColor(line != null ? line : Color.GRAY);
+            int x = getWidth() / 2;
+            g.drawLine(x, 1, x, getHeight() - 2);
+        }
     }
 
     private void apply(Action action) {
@@ -905,6 +1105,26 @@ public class NotepadPanel extends JPanel {
         if (keep != null && !listModel.contains(keep)) {
             show(null);
         }
+        updatePageCount();
+    }
+
+    private void updatePageCount() {
+        pageCountLabel.setText(String.valueOf(listModel.size()));
+    }
+
+    private void refreshCurrentRow() {
+        if (current == null) {
+            return;
+        }
+        int idx = listModel.indexOf(current);
+        if (idx >= 0) {
+            refreshingList = true;
+            try {
+                listModel.set(idx, current);
+            } finally {
+                refreshingList = false;
+            }
+        }
     }
 
 // ---- zoom ----
@@ -958,6 +1178,7 @@ public class NotepadPanel extends JPanel {
             visibleIds.add(note.id);
         }
         listModel.addElement(note);
+        updatePageCount();
         list.setSelectedValue(note, true);
         titleField.requestFocusInWindow();
         titleField.selectAll();
@@ -995,6 +1216,7 @@ public class NotepadPanel extends JPanel {
         titleField.setEnabled(note != null);
         bodyPane.setEnabled(note != null);
         deleteButton.setEnabled(note != null);
+        exportPdfButton.setEnabled(note != null);
         setFormatEnabled(note != null);
         fillCourses(noteCourseBox, NO_COURSE, note == null ? null : note.courseId);
         noteCourseBox.setEnabled(note != null);
@@ -1076,6 +1298,7 @@ public class NotepadPanel extends JPanel {
             throw new IllegalStateException(e);
         }
         current.runs = extractRuns();
+        list.repaint();
     }
 
     private List<NotepadRun> extractRuns() {
@@ -1404,5 +1627,198 @@ public class NotepadPanel extends JPanel {
                 // Plain text fields have no attribute changes.
             }
         });
+    }
+
+    /** Renders each notepad page as a compact Canopy card with title, body preview, and course badge. */
+    private final class NoteCellRenderer extends JPanel implements ListCellRenderer<Note> {
+
+        private static final int ARC = 10;
+
+        private final JLabel titleLabel = new JLabel();
+        private final JLabel previewLabel = new JLabel();
+        private final JLabel courseBadge = new JLabel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color accent = UIManager.getColor("Component.accentColor");
+                g2.setColor(accent != null
+                        ? new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 32)
+                        : new Color(128, 128, 128, 32));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        private final JPanel badgeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        private final Component badgeGap = Box.createVerticalStrut(5);
+        private boolean selected;
+        private boolean hovered;
+
+        NoteCellRenderer() {
+            super(new BorderLayout());
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 0));
+
+            titleLabel.putClientProperty("html.disable", Boolean.TRUE);
+            titleLabel.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
+            titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            previewLabel.putClientProperty("html.disable", Boolean.TRUE);
+            previewLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+            previewLabel.putClientProperty(FlatClientProperties.STYLE, "foreground: $Label.disabledForeground");
+            previewLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            courseBadge.putClientProperty("html.disable", Boolean.TRUE);
+            courseBadge.putClientProperty(FlatClientProperties.STYLE_CLASS, "mini");
+            courseBadge.putClientProperty(FlatClientProperties.STYLE,
+                    "font: $semibold.font; foreground: $Component.accentColor");
+            courseBadge.setOpaque(false);
+            courseBadge.setBorder(BorderFactory.createEmptyBorder(2, 7, 2, 7));
+
+            badgeRow.setOpaque(false);
+            badgeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+            badgeRow.add(courseBadge);
+
+            JPanel card = new JPanel() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    Color base = UIManager.getColor("TextField.background");
+                    if (base == null) {
+                        base = getBackground();
+                    }
+                    Color accent = UIManager.getColor("Component.accentColor");
+                    Color border = UIManager.getColor("Component.borderColor");
+                    if (border == null) {
+                        border = Color.GRAY;
+                    }
+
+                    Color fill = selected && accent != null ? blend(base, accent, 0.08f) : base;
+                    g2.setColor(fill);
+                    g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, ARC, ARC);
+
+                    if (selected && accent != null) {
+                        g2.setColor(accent);
+                        g2.setStroke(new BasicStroke(1.5f));
+                        g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, ARC, ARC);
+                    } else {
+                        g2.setColor(hovered && accent != null ? blend(border, accent, 0.45f) : border);
+                        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, ARC, ARC);
+                    }
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+            card.setOpaque(false);
+            card.setBorder(BorderFactory.createEmptyBorder(9, 11, 9, 11));
+            card.add(titleLabel);
+            card.add(Box.createVerticalStrut(3));
+            card.add(previewLabel);
+            card.add(badgeGap);
+            card.add(badgeRow);
+            add(card, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<? extends Note> jList, Note value, int index,
+                                                      boolean isSelected, boolean cellHasFocus) {
+            selected = isSelected;
+            hovered = !isSelected && index == hoveredListIndex;
+
+            String title = value == null || value.title == null || value.title.isBlank() ? "Untitled" : value.title;
+            titleLabel.setText(title);
+
+            String snippet = firstLine(value == null ? null : value.body);
+            previewLabel.setText(snippet.isEmpty() ? "Empty page" : snippet);
+
+            boolean hasCourse = value != null && value.courseId != null && !value.courseId.isBlank();
+            badgeGap.setVisible(hasCourse);
+            badgeRow.setVisible(hasCourse);
+            if (hasCourse) {
+                courseBadge.setText(value.courseId);
+            }
+            return this;
+        }
+
+        private static String firstLine(String body) {
+            if (body == null || body.isBlank()) {
+                return "";
+            }
+            for (String line : body.split("\\R")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    return trimmed;
+                }
+            }
+            return "";
+        }
+
+        private static Color blend(Color c1, Color c2, float ratio) {
+            float inv = 1f - ratio;
+            return new Color(
+                    Math.round(c1.getRed() * inv + c2.getRed() * ratio),
+                    Math.round(c1.getGreen() * inv + c2.getGreen() * ratio),
+                    Math.round(c1.getBlue() * inv + c2.getBlue() * ratio));
+        }
+    }
+
+    /** FlowLayout that computes its preferred height across wrapped rows inside BorderLayout headers. */
+    private static final class WrapLayout extends FlowLayout {
+
+        WrapLayout(int align, int hgap, int vgap) {
+            super(align, hgap, vgap);
+        }
+
+        @Override
+        public void layoutContainer(Container target) {
+            super.layoutContainer(target);
+            Component[] comps = target.getComponents();
+            for (int i = 0; i < comps.length; i++) {
+                if (comps[i] instanceof ToolbarDivider div) {
+                    boolean samePrev = i > 0 && Math.abs(comps[i - 1].getY() - div.getY()) < 16;
+                    boolean sameNext = i + 1 < comps.length && Math.abs(comps[i + 1].getY() - div.getY()) < 16;
+                    div.setPainted(samePrev && sameNext);
+                }
+            }
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            synchronized (target.getTreeLock()) {
+                int targetWidth = target.getSize().width;
+                if (targetWidth <= 0) {
+                    return super.preferredLayoutSize(target);
+                }
+                Insets insets = target.getInsets();
+                int maxWidth = targetWidth - (insets.left + insets.right + getHgap() * 2);
+                int width = 0;
+                int height = insets.top + insets.bottom + getVgap() * 2;
+                int rowWidth = 0;
+                int rowHeight = 0;
+                for (Component m : target.getComponents()) {
+                    if (!m.isVisible()) {
+                        continue;
+                    }
+                    Dimension d = m.getPreferredSize();
+                    if (rowWidth > 0 && rowWidth + getHgap() + d.width > maxWidth) {
+                        width = Math.max(width, rowWidth);
+                        height += rowHeight + getVgap();
+                        rowWidth = 0;
+                        rowHeight = 0;
+                    }
+                    if (rowWidth > 0) {
+                        rowWidth += getHgap();
+                    }
+                    rowWidth += d.width;
+                    rowHeight = Math.max(rowHeight, d.height);
+                }
+                width = Math.max(width, rowWidth) + insets.left + insets.right + getHgap() * 2;
+                height += rowHeight;
+                return new Dimension(width, height);
+            }
+        }
     }
 }
