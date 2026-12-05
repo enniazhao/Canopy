@@ -220,6 +220,7 @@ public class NotepadPanel extends JPanel {
                 Object item = noteCourseBox.getSelectedItem();
                 current.courseId = item == null || NO_COURSE.equals(item) ? null : (String) item;
                 markDirty();
+                refilter();
             }
         });
         courseFilterBox.addPopupMenuListener(courseRefresher(courseFilterBox, ALL_COURSES));
@@ -245,7 +246,6 @@ public class NotepadPanel extends JPanel {
         actions.add(save);
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.add(noteCourseBox, BorderLayout.WEST);
-        top.add(titleField, BorderLayout.CENTER);
         top.add(titleField, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
 
@@ -273,6 +273,7 @@ public class NotepadPanel extends JPanel {
         JScrollPane bodyScroll = new JScrollPane(desk);
         bodyScroll.setBorder(BorderFactory.createEmptyBorder());
         bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
+        bodyScroll.getHorizontalScrollBar().setUnitIncrement(16);
         bodyScroll.addMouseWheelListener(e -> {
             if (e.isControlDown()) {
                 setZoom(zoomIndex - (int) Math.signum(e.getPreciseWheelRotation()));
@@ -290,6 +291,7 @@ public class NotepadPanel extends JPanel {
                 current.title = titleField.getText();
                 list.repaint();
                 markDirty();
+                refilter();
             }
         });
         bodyPane.getDocument().addDocumentListener(new DocumentListener() {
@@ -877,6 +879,12 @@ public class NotepadPanel extends JPanel {
         return visibleIds == null || visibleIds.contains(note.id);
     }
 
+    private void refilter() {
+        if (!searchField.getText().isBlank() || selectedFilterCourse() != null) {
+            runSearch(searchField.getText());
+        }
+    }
+
     /** Rebuilds the page list from the notes that match the search, keeping the open page if it still matches. */
     private void refreshList() {
         Note keep = current;
@@ -884,7 +892,7 @@ public class NotepadPanel extends JPanel {
         try {
             listModel.clear();
             for (Note n : notes) {
-                if (matchesFilter(n)) {
+                if (matchesFilter(n) || n == keep) {
                     listModel.addElement(n);
                 }
             }
