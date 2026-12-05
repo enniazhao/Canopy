@@ -103,9 +103,6 @@ public class PomodoroSession {
 
     /** Starts or resumes the countdown for the current mode. */
     public void start() {
-        if (remainingSeconds <= 0) {
-            remainingSeconds = durationFor(mode);
-        }
         running = true;
     }
 
