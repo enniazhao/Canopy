@@ -23,14 +23,29 @@ public record TaskRowData(String id,
                           String htmlUrl,
                           boolean customDate,
                           LocalDateTime originalDueAt,
-                          boolean reopened) {
+                          boolean reopened,
+                          String parentTaskTitle) {
+
+    /** A task with no parent task. */
+    public TaskRowData(String id, String title, String courseCode, LocalDateTime dueAt, double weightPercent,
+                       boolean completed, boolean submitted, boolean graded, boolean canvasAssignment,
+                       String description, Double pointsPossible, String htmlUrl, boolean customDate,
+                       LocalDateTime originalDueAt, boolean reopened) {
+        this(id, title, courseCode, dueAt, weightPercent, completed, submitted, graded, canvasAssignment,
+                description, pointsPossible, htmlUrl, customDate, originalDueAt, reopened, null);
+    }
 
     /** A task whose due date is the original one. */
     public TaskRowData(String id, String title, String courseCode, LocalDateTime dueAt, double weightPercent,
                        boolean completed, boolean submitted, boolean graded, boolean canvasAssignment,
                        String description, Double pointsPossible, String htmlUrl) {
         this(id, title, courseCode, dueAt, weightPercent, completed, submitted, graded, canvasAssignment,
-                description, pointsPossible, htmlUrl, false, null, false);
+                description, pointsPossible, htmlUrl, false, null, false, null);
+    }
+
+    /** Whether this task was created as a subtask of another task. */
+    public boolean hasParentTask() {
+        return parentTaskTitle != null && !parentTaskTitle.isBlank();
     }
 
     /** Whether the task is already finished (checked off, submitted, or graded). */
@@ -40,7 +55,8 @@ public record TaskRowData(String id,
 
     public TaskRowData withCompletion(boolean newCompleted, boolean newReopened) {
         return new TaskRowData(id, title, courseCode, dueAt, weightPercent, newCompleted, submitted, graded,
-                canvasAssignment, description, pointsPossible, htmlUrl, customDate, originalDueAt, newReopened);
+                canvasAssignment, description, pointsPossible, htmlUrl, customDate, originalDueAt, newReopened,
+                parentTaskTitle);
     }
 
     /**
@@ -50,12 +66,12 @@ public record TaskRowData(String id,
     public TaskRowData withCustomDueDate(LocalDateTime custom, LocalDateTime canvasDueAt) {
         return new TaskRowData(id, title, courseCode, custom != null ? custom : canvasDueAt, weightPercent,
                 completed, submitted, graded, canvasAssignment, description, pointsPossible, htmlUrl,
-                custom != null, canvasDueAt, reopened);
+                custom != null, canvasDueAt, reopened, parentTaskTitle);
     }
 
     /** A personal task's own date changed. It has no separate original. */
     public TaskRowData withPersonalDueDate(LocalDateTime date) {
         return new TaskRowData(id, title, courseCode, date, weightPercent, completed, submitted, graded,
-                canvasAssignment, description, pointsPossible, htmlUrl, false, null, reopened);
+                canvasAssignment, description, pointsPossible, htmlUrl, false, null, reopened, parentTaskTitle);
     }
 }

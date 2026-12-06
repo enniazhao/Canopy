@@ -151,6 +151,26 @@ class SearchTasksInteractorTest {
     }
 
     @Test
+    void personalViewIncludesCourseLinkedCustomTasksAndBreakdownSubtasks() {
+        List<SearchableTask> mixed = List.of(
+                new SearchableTask("canvas", "PD1 Make-up", "PDC220", DAY, 0, false, false, false,
+                        "Professional Dev", false, true, null),
+                new SearchableTask("subtask", "Confirm requirements", "PDC220", DAY, 0, false, false, false,
+                        "Professional Dev", false, false, "PD1 Make-up"),
+                new SearchableTask("customCourse", "Review slides", "PDC220", DAY, 0, false, false, false,
+                        "Professional Dev", false, false, null),
+                new SearchableTask("standalone", "Buy notebook", null, DAY, 0, false, false, false,
+                        null, false, false, null));
+
+        assertEquals(List.of("standalone", "subtask", "customCourse"), view(mixed, TaskView.PERSONAL, null));
+        assertEquals(List.of("subtask", "canvas", "customCourse"), view(mixed, TaskView.COURSE, "PDC220"));
+        assertEquals(List.of("standalone", "subtask", "customCourse"),
+                run(new SearchTasksInputData("personal", SortKey.NAME, TaskView.ALL, null, mixed)));
+        assertEquals(List.of("subtask", "canvas"),
+                run(new SearchTasksInputData("pd1 make-up", SortKey.NAME, TaskView.ALL, null, mixed)));
+    }
+
+    @Test
     void searchAlsoMatchesTheCourseTitle() {
         List<SearchableTask> titled = List.of(
                 new SearchableTask("a", "Lab 1", "CSC207", DAY, 0, false, false, false, "Software Design"),

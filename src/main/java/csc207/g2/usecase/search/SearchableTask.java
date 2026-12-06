@@ -12,10 +12,15 @@ public record SearchableTask(String id,
                              boolean submitted,
                              boolean graded,
                              String courseTitle,
-                             boolean reopened) {
+                             boolean reopened,
+                             boolean canvasAssignment,
+                             String parentTaskTitle) {
 
-    public boolean isDone() {
-        return !reopened && (completed || submitted || graded);
+    public SearchableTask(String id, String title, String courseCode, LocalDateTime dueAt,
+                          double weightPercent, boolean completed, boolean submitted, boolean graded,
+                          String courseTitle, boolean reopened) {
+        this(id, title, courseCode, dueAt, weightPercent, completed, submitted, graded, courseTitle, reopened,
+                courseCode != null, null);
     }
 
     public SearchableTask(String id, String title, String courseCode, LocalDateTime dueAt,
@@ -28,5 +33,9 @@ public record SearchableTask(String id,
     public SearchableTask(String id, String title, String courseCode, LocalDateTime dueAt,
                           double weightPercent, boolean completed, boolean submitted, boolean graded) {
         this(id, title, courseCode, dueAt, weightPercent, completed, submitted, graded, null);
+    }
+
+    public boolean isDone() {
+        return !reopened && (completed || submitted || graded);
     }
 }

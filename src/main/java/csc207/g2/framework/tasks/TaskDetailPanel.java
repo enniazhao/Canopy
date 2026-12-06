@@ -222,7 +222,7 @@ public class TaskDetailPanel extends JPanel {
 
         String badgeText = task.isCanvasAssignment()
                 ? (task.courseCode() != null && !task.courseCode().isBlank() ? task.courseCode() : "Canvas")
-                : "Personal Task";
+                : (task.hasParentTask() ? "Personal Subtask" : "Personal Task");
         JLabel badge = UiBadge.pill(badgeText,
                 task.isCanvasAssignment() ? "Component.accentColor" : null, 3, 9, "small");
 
@@ -342,7 +342,28 @@ public class TaskDetailPanel extends JPanel {
 
     private JPanel buildCustomTaskMetadata(TaskDetailData task) {
         String dueStr = task.dueAt() != null ? task.dueAt().format(DUE_FORMAT) : "No due date";
-        return wrapMetadata(metaItem("Due Date", dueStr, null));
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setOpaque(false);
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel dueItem = metaItem("Due Date", dueStr, null);
+        dueItem.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.add(dueItem);
+
+        if (task.courseCode() != null && !task.courseCode().isBlank()) {
+            box.add(Box.createVerticalStrut(8));
+            JPanel courseItem = metaItem("Course", task.courseCode(), null);
+            courseItem.setAlignmentX(Component.LEFT_ALIGNMENT);
+            box.add(courseItem);
+        }
+        if (task.hasParentTask()) {
+            box.add(Box.createVerticalStrut(8));
+            JPanel parentItem = metaItem("Subtask of", task.parentTaskTitle(), null);
+            parentItem.setAlignmentX(Component.LEFT_ALIGNMENT);
+            box.add(parentItem);
+        }
+        return wrapMetadata(box);
     }
 
     private static JPanel wrapMetadata(JPanel content) {
@@ -363,7 +384,10 @@ public class TaskDetailPanel extends JPanel {
         k.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         k.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
-        JLabel v = new JLabel(value);
+        JLabel v = new JLabel();
+        v.putClientProperty("html.disable", Boolean.TRUE);
+        v.setText(value);
+        v.setToolTipText(value);
         if (valueStyleOrColorKey != null) {
             if (valueStyleOrColorKey.startsWith("foreground:")) {
                 v.putClientProperty(FlatClientProperties.STYLE, valueStyleOrColorKey);

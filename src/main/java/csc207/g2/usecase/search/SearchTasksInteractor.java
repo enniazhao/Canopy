@@ -40,15 +40,18 @@ public class SearchTasksInteractor implements SearchTasksInputBoundary {
             case UPCOMING -> !done && (task.dueAt() == null || task.dueAt().isAfter(now));
             case OVERDUE -> !done && task.dueAt() != null && task.dueAt().isBefore(now) && !hiddenOldOverdue;
             case COMPLETED -> done;
-            case PERSONAL -> task.courseCode() == null;
+            case PERSONAL -> !task.canvasAssignment();
             case COURSE -> task.courseCode() != null && task.courseCode().equals(inputData.courseCode());
         };
     }
 
     private static boolean matches(SearchableTask task, String needle) {
         String title = task.title() == null ? "" : task.title().toLowerCase(Locale.ROOT);
-        String course = task.courseCode() == null ? "personal" : task.courseCode().toLowerCase(Locale.ROOT);
+        String course = task.courseCode() == null ? "" : task.courseCode().toLowerCase(Locale.ROOT);
         String courseTitle = task.courseTitle() == null ? "" : task.courseTitle().toLowerCase(Locale.ROOT);
-        return title.contains(needle) || course.contains(needle) || courseTitle.contains(needle);
+        String parent = task.parentTaskTitle() == null ? "" : task.parentTaskTitle().toLowerCase(Locale.ROOT);
+        boolean personalMatch = !task.canvasAssignment() && "personal".contains(needle);
+        return title.contains(needle) || course.contains(needle)
+                || courseTitle.contains(needle) || parent.contains(needle) || personalMatch;
     }
 }

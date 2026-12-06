@@ -8,10 +8,15 @@ public record CustomTaskData(String id,
                              String notes,
                              String dueDate,
                              Integer courseId,
-                             boolean completed) {
+                             boolean completed,
+                             String parentTaskTitle) {
+
+    public CustomTaskData(String id, String title, String notes, String dueDate, Integer courseId, boolean completed) {
+        this(id, title, notes, dueDate, courseId, completed, null);
+    }
 
     public static CustomTaskData of(CustomTask task) {
         return new CustomTaskData(task.getId(), task.getTitle(), task.getNotes(), task.getDueDate(),
-                task.getCourseId(), task.isCompleted());
+                task.getCourseId(), task.isCompleted(), task.getParentTaskTitle());
     }
 }

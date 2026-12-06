@@ -397,7 +397,7 @@ public class AiBreakdownDialog extends JDialog {
                 .map(SubtaskCheckRow::subtask)
                 .toList();
         AiBreakdownState current = viewModel.getState();
-        addTasksController.execute(selected, current.courseCode(), current.dueDate());
+        addTasksController.execute(selected, current.courseCode(), current.dueDate(), current.assignmentTitle());
     }
 
     private static JTextArea readOnlyText(String text) {

@@ -25,7 +25,8 @@ class AddBreakdownTasksInteractorTest {
                         new SuggestedSubtaskData("Outline essay", "Draft thesis and 3 arguments.", 45),
                         new SuggestedSubtaskData("Write first draft", "", 90)),
                 207,
-                "2026-12-07T23:59:00"));
+                "2026-12-07T23:59:00",
+                "  Final Essay  "));
 
         assertNull(presenter.error);
         assertNotNull(presenter.output);
@@ -38,10 +39,13 @@ class AddBreakdownTasksInteractorTest {
         assertEquals("Estimated effort: 45 min\nDraft thesis and 3 arguments.", first.getNotes());
         assertEquals("2026-12-07", first.getDueDate());
         assertEquals(207, first.getCourseId());
+        assertEquals("Final Essay", first.getParentTaskTitle());
         assertFalse(first.isCompleted());
+        assertEquals("Final Essay", presenter.output.addedTasks().get(0).parentTaskTitle());
 
         var second = store.data.getCustomTasks().get(1);
         assertEquals("Estimated effort: 1h 30m", second.getNotes());
+        assertEquals("Final Essay", second.getParentTaskTitle());
     }
 
     @Test

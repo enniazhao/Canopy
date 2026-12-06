@@ -265,14 +265,13 @@ public class HomePanel extends JPanel {
         JLabel title = new JLabel(t.title());
         title.putClientProperty(FlatClientProperties.STYLE, "font: $semibold.font");
 
-        final String tag = (t.courseCode() == null || t.courseCode().isBlank()) ? "Personal" : t.courseCode();
         boolean late = t.dueAt().isBefore(LocalDateTime.now());
         JLabel due = new JLabel((late ? "Overdue • " : "Due ") + t.dueAt().format(DUE));
         due.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         due.putClientProperty(FlatClientProperties.STYLE, MUTED);
         JPanel meta = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         meta.setOpaque(false);
-        meta.add(UiBadge.pill(tag, null, 2, 7, "mini"));
+        addOriginBadges(meta, t);
         meta.add(due);
 
         JPanel text = new JPanel(new GridLayout(2, 1, 0, 4));
@@ -295,6 +294,18 @@ public class HomePanel extends JPanel {
             }
         });
         return row;
+    }
+
+    private static void addOriginBadges(JPanel meta, TaskRowData task) {
+        boolean hasCourse = task.courseCode() != null && !task.courseCode().isBlank();
+        if (task.canvasAssignment()) {
+            meta.add(UiBadge.pill(hasCourse ? task.courseCode() : "Canvas", null, 2, 7, "mini"));
+            return;
+        }
+        if (hasCourse) {
+            meta.add(UiBadge.pill(task.courseCode(), null, 2, 7, "mini"));
+        }
+        meta.add(UiBadge.pill(task.hasParentTask() ? "Subtask" : "Personal", "Component.accentColor", 2, 7, "mini"));
     }
 
     /** Rounded card, painted like the task list rows. */

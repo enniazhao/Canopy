@@ -29,6 +29,7 @@ public class AddBreakdownTasksInteractor implements AddBreakdownTasksInputBounda
         }
 
         String normalizedDueDate = normalizeDueDate(inputData.dueDate());
+        String parentTaskTitle = normalizeText(inputData.parentTaskTitle());
         List<CustomTask> newTasks = new ArrayList<>();
         for (SuggestedSubtaskData subtask : inputData.subtasks()) {
             if (subtask == null || subtask.title() == null || subtask.title().isBlank()) {
@@ -42,7 +43,8 @@ public class AddBreakdownTasksInteractor implements AddBreakdownTasksInputBounda
                     notes,
                     normalizedDueDate,
                     inputData.courseId(),
-                    false));
+                    false,
+                    parentTaskTitle));
         }
 
         if (newTasks.isEmpty()) {
@@ -61,6 +63,13 @@ public class AddBreakdownTasksInteractor implements AddBreakdownTasksInputBounda
 
         List<CustomTaskData> output = newTasks.stream().map(CustomTaskData::of).toList();
         presenter.prepareSuccessView(new AddBreakdownTasksOutputData(output));
+    }
+
+    private static String normalizeText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.strip();
     }
 
     private static String normalizeDueDate(String rawDueDate) {

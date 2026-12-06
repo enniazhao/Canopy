@@ -81,11 +81,14 @@ class AiBreakdownAdaptersTest {
                         new SubtaskSuggestionView("Draft UML", "Focus on DIP.", 30),
                         new SubtaskSuggestionView("Write tests", "Use fakes.", 60)),
                 "CSC207",
-                "2026-12-07");
+                "2026-12-07",
+                "Project Milestone");
 
         assertEquals(2, dashboard.getTaskRows().size());
         assertEquals("CSC207", dashboard.getTaskRows().get(0).courseCode());
         assertEquals("Draft UML", dashboard.getTaskRows().get(0).title());
+        assertEquals("Project Milestone", dashboard.getTaskRows().get(0).parentTaskTitle());
+        assertFalse(dashboard.getTaskRows().get(0).canvasAssignment());
         assertEquals("Added 2 subtasks as custom tasks.", breakdownViewModel.getState().savedNotice());
     }
 

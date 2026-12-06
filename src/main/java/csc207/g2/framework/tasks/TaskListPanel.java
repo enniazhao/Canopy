@@ -386,10 +386,7 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         metaRow.setOpaque(false);
         metaRow.setBorder(BorderFactory.createEmptyBorder(0, -6, 0, 0));
 
-        String tagText = (task.courseCode() == null || task.courseCode().isBlank())
-                ? "Personal"
-                : task.courseCode();
-        metaRow.add(UiBadge.pill(tagText, null, 2, 7, "mini"));
+        addOriginBadges(metaRow, task);
 
         if (task.dueAt() != null) {
             metaRow.add(buildDueLabel(task.dueAt(), task.isDone(),
@@ -410,9 +407,35 @@ public class TaskListPanel extends JPanel implements PropertyChangeListener {
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         metaRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(titleLabel);
+        if (task.hasParentTask()) {
+            JLabel parentLabel = new JLabel();
+            parentLabel.putClientProperty("html.disable", Boolean.TRUE);
+            String caption = "↳ Subtask of " + task.parentTaskTitle();
+            parentLabel.setText(caption);
+            parentLabel.setToolTipText(caption);
+            parentLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
+            parentLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
+            parentLabel.setMinimumSize(new java.awt.Dimension(0, 0));
+            parentLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            content.add(Box.createVerticalStrut(2));
+            content.add(parentLabel);
+        }
         content.add(Box.createVerticalStrut(5));
         content.add(metaRow);
         return content;
+    }
+
+    private static void addOriginBadges(JPanel metaRow, TaskRowData task) {
+        boolean hasCourse = task.courseCode() != null && !task.courseCode().isBlank();
+        if (task.canvasAssignment()) {
+            metaRow.add(UiBadge.pill(hasCourse ? task.courseCode() : "Canvas", null, 2, 7, "mini"));
+            return;
+        }
+        if (hasCourse) {
+            metaRow.add(UiBadge.pill(task.courseCode(), null, 2, 7, "mini"));
+        }
+        String personalLabel = task.hasParentTask() ? "Subtask" : "Personal";
+        metaRow.add(UiBadge.pill(personalLabel, "Component.accentColor", 2, 7, "mini"));
     }
 
     private static JLabel buildDueLabel(LocalDateTime dueAt, boolean done, OverdueCutoffOption overdueCutoff) {

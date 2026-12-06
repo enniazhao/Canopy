@@ -25,7 +25,8 @@ public final class CustomTaskRows {
                 .findFirst()
                 .orElse(null);
         return new TaskRowData(task.id(), task.title(), courseCode, endOfDay(task.dueDate()), 0,
-                task.completed(), false, false, false, task.notes(), null, null);
+                task.completed(), false, false, false, task.notes(), null, null, false, null, false,
+                task.parentTaskTitle());
     }
 
     /** A date-only deadline lasts until the end of that day; missing or unreadable dates give null. */

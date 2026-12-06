@@ -79,6 +79,7 @@ class AiBreakdownDialogTest {
             assertNotNull(submitted.get());
             assertEquals(1, submitted.get().subtasks().size());
             assertEquals("Define interfaces", submitted.get().subtasks().getFirst().title());
+            assertEquals("Project Milestone", submitted.get().parentTaskTitle());
         } finally {
             if (dialogRef.get() != null) {
                 onUiThread(() -> dialogRef.get().dispose());

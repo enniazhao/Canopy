@@ -15,4 +15,9 @@ public class CustomTask {
     private String dueDate;
     private Integer courseId;
     private boolean completed;
+    private String parentTaskTitle;
+
+    public CustomTask(String id, String title, String notes, String dueDate, Integer courseId, boolean completed) {
+        this(id, title, notes, dueDate, courseId, completed, null);
+    }
 }
