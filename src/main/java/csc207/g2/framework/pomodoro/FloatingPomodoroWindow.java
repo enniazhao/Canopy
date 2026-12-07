@@ -97,6 +97,8 @@ public final class FloatingPomodoroWindow extends JDialog {
         root.add(body, BorderLayout.CENTER);
         setContentPane(root);
 
+        installDragging(root, null);
+        installDragging(panel, null);
         installDragging(pill, this::expand);
         installDragging(pill.dragHandle(), this::expand);
         pack();
