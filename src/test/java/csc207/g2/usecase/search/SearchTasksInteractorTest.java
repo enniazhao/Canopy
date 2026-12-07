@@ -68,10 +68,10 @@ class SearchTasksInteractorTest {
                 new SearchableTask("threeWeeks", "threeWeeks", "CSC207", DAY.minusDays(21), 0, false, false, false),
                 new SearchableTask("twoMonths", "twoMonths", "CSC207", DAY.minusMonths(2), 0, false, false, false));
 
-        // Default (1 month) hides the 2-month-old overdue task from Overdue and To Do, but keeps it in All/Course.
+        // Default (1 month) hides the 2-month-old overdue task from Overdue, To Do, and All, but keeps it in Course.
         assertEquals(List.of("recent", "threeWeeks"), view(overdueTasks, TaskView.OVERDUE, null, OverdueLimit.ONE_MONTH));
         assertEquals(List.of("recent", "threeWeeks"), view(overdueTasks, TaskView.TODO, null, OverdueLimit.ONE_MONTH));
-        assertEquals(List.of("recent", "threeWeeks", "twoMonths"),
+        assertEquals(List.of("recent", "threeWeeks"),
                 view(overdueTasks, TaskView.ALL, null, OverdueLimit.ONE_MONTH));
         assertEquals(List.of("recent", "threeWeeks", "twoMonths"),
                 view(overdueTasks, TaskView.COURSE, "CSC207", OverdueLimit.ONE_MONTH));
@@ -84,6 +84,22 @@ class SearchTasksInteractorTest {
                 view(overdueTasks, TaskView.OVERDUE, null, OverdueLimit.NEVER));
         assertEquals(List.of("recent", "threeWeeks", "twoMonths"),
                 view(overdueTasks, TaskView.TODO, null, OverdueLimit.NEVER));
+        assertEquals(List.of("recent", "threeWeeks", "twoMonths"),
+                view(overdueTasks, TaskView.ALL, null, OverdueLimit.NEVER));
+    }
+
+    @Test
+    void allKeepsCompletedAndReopenedOldTasks() {
+        List<SearchableTask> oldTasks = List.of(
+                new SearchableTask("hidden", "hidden", "CSC207", DAY.minusMonths(2), 0, false, false, false),
+                new SearchableTask("graded", "graded", "CSC207", DAY.minusMonths(2), 0, false, false, true),
+                new SearchableTask("submitted", "submitted", "CSC207", DAY.minusMonths(2), 0, false, true, false),
+                new SearchableTask("ticked", "ticked", null, DAY.minusMonths(2), 0, true, false, false),
+                new SearchableTask("reopened", "reopened", "CSC207", DAY.minusMonths(2), 0,
+                        false, true, true, null, true));
+
+        assertEquals(List.of("graded", "reopened", "submitted", "ticked"),
+                view(oldTasks, TaskView.ALL, null, OverdueLimit.ONE_MONTH));
     }
 
     private List<String> search(String query, SortKey sortKey) {
