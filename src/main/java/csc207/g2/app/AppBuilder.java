@@ -53,7 +53,7 @@ import csc207.g2.framework.design.DesignSystemView;
 import csc207.g2.framework.design.Theme;
 import csc207.g2.framework.llm.OpenRouterLlmAdapter;
 import csc207.g2.framework.login.LoginView;
-import csc207.g2.framework.pomodoro.PomodoroPanel;
+import csc207.g2.framework.pomodoro.FloatingPomodoroWindow;
 import csc207.g2.framework.pomodoro.SwingPomodoroTicker;
 import csc207.g2.framework.storage.JsonConfigDataAccess;
 import csc207.g2.framework.storage.JsonCourseCacheDataAccess;
@@ -149,6 +149,7 @@ public class AppBuilder {
     private SyncController syncController;
     private LoadCachedCoursesController loadCachedCoursesController;
     private PomodoroController pomodoroController;
+    private FloatingPomodoroWindow pomodoroWindow;
     private LoginController loginController;
     private LoginView loginView;
     private Page currentPage;
@@ -233,7 +234,7 @@ public class AppBuilder {
                 new SwingPomodoroTicker(),
                 new PomodoroPresenter(pomodoroViewModel));
         pomodoroController = new PomodoroController(pomodoroInteractor);
-        final PomodoroPanel pomodoroPanel = new PomodoroPanel(pomodoroViewModel, pomodoroController);
+        pomodoroWindow = new FloatingPomodoroWindow(frame, pomodoroViewModel, pomodoroController);
 
         taskDetailPanel = new TaskDetailPanel(
                 dashboardViewModel,
@@ -333,7 +334,7 @@ public class AppBuilder {
                 weeklyCalendarPanel,
                 summaryController::execute,
                 notepadPanel,
-                pomodoroPanel
+                null
         );
 
         new LoadCustomTasksController(new LoadCustomTasksInteractor(
@@ -437,5 +438,12 @@ public class AppBuilder {
             frame.setSize(960, 680);
         }
         frame.setLocationRelativeTo(null);
+        if (pomodoroWindow != null) {
+            if (page == Page.DASHBOARD) {
+                pomodoroWindow.showFloating();
+            } else {
+                pomodoroWindow.hideFloating();
+            }
+        }
     }
 }
