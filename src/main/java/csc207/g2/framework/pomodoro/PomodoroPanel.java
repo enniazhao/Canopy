@@ -12,9 +12,9 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSeparator;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -26,20 +26,24 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.util.Objects;
 import csc207.g2.entities.PomodoroSession;
-import java.awt.GridLayout;
 
 /**
- * Compact Pomodoro focus timer bar docked in the dashboard workspace.
+ * Expanded Pomodoro focus timer card shown inside the {@link FloatingPomodoroWindow}.
  * Observes {@link PomodoroViewModel} and delegates user actions to {@link PomodoroController}.
  */
 public class PomodoroPanel extends JPanel implements PropertyChangeListener {
 
     private static final String MUTED = "foreground: $Label.disabledForeground";
     private static final String NO_TASK_PLACEHOLDER = "Select a task to focus";
+    private static final int PROGRESS_INSET = 14;
+    private static final int PROGRESS_HEIGHT = 3;
+    private static final int TIMER_WIDTH = 170;
 
     private final PomodoroViewModel viewModel;
     private final PomodoroController controller;
@@ -47,9 +51,9 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
     private final JToggleButton workToggle = new JToggleButton("Focus");
     private final JToggleButton breakToggle = new JToggleButton("Break");
     private final JLabel timerLabel = new JLabel("25:00", SwingConstants.CENTER);
-    private final JLabel sessionsLabel = new JLabel("0 sessions");
-    private final JLabel focusPrefixLabel = new JLabel("Focusing on:");
-    private final JLabel focusTaskLabel = new JLabel(NO_TASK_PLACEHOLDER);
+    private final JLabel sessionsLabel = new JLabel("0 sessions", SwingConstants.CENTER);
+    private final JLabel focusPrefixLabel = new JLabel("Focusing on:", SwingConstants.CENTER);
+    private final JLabel focusTaskLabel = new JLabel(NO_TASK_PLACEHOLDER, SwingConstants.CENTER);
     private final JButton startPauseButton = new JButton("Start");
     private final JButton resetButton = new JButton("Reset");
 
@@ -72,17 +76,19 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         super(new BorderLayout());
         this.viewModel = Objects.requireNonNull(viewModel, "viewModel must not be null");
         this.controller = Objects.requireNonNull(controller, "controller must not be null");
+        setOpaque(false);
 
-        putClientProperty(FlatClientProperties.STYLE,
-                "background: darken($Panel.background, 2%);"
-                        + "border: 1,0,0,0,$Component.borderColor");
-
-        JPanel content = new JPanel(new BorderLayout(14, 0));
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
-        content.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
-        content.add(buildTimerCluster(), BorderLayout.WEST);
-        content.add(buildFocusCluster(), BorderLayout.CENTER);
-        content.add(buildControlsCluster(), BorderLayout.EAST);
+        content.setBorder(BorderFactory.createEmptyBorder(6, 16, 16, 16));
+        content.add(centered(buildModeRow()));
+        content.add(Box.createVerticalStrut(6));
+        content.add(centered(buildTimerBlock()));
+        content.add(Box.createVerticalStrut(4));
+        content.add(centered(buildFocusBlock()));
+        content.add(Box.createVerticalStrut(12));
+        content.add(centered(buildControlsRow()));
         add(content, BorderLayout.CENTER);
 
         wireActions();
@@ -90,11 +96,12 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         applyState(this.viewModel.getState());
     }
 
-    private JPanel buildTimerCluster() {
-        JPanel cluster = new JPanel();
-        cluster.setLayout(new BoxLayout(cluster, BoxLayout.X_AXIS));
-        cluster.setOpaque(false);
+    private static JComponent centered(JComponent row) {
+        row.setAlignmentX(CENTER_ALIGNMENT);
+        return row;
+    }
 
+    private JPanel buildModeRow() {
         ButtonGroup modeGroup = new ButtonGroup();
         modeGroup.add(workToggle);
         modeGroup.add(breakToggle);
@@ -103,41 +110,41 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         styleModeToggle(breakToggle);
         workToggle.setSelected(true);
 
-        JPanel modeSwitch = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        JPanel modeSwitch = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
         modeSwitch.setOpaque(false);
         modeSwitch.add(workToggle);
         modeSwitch.add(buildStepper(PomodoroPhase.WORK, workMinutesLabel, workUp, workDown));
         modeSwitch.add(breakToggle);
         modeSwitch.add(buildStepper(PomodoroPhase.BREAK, breakMinutesLabel, breakUp, breakDown));
+        return modeSwitch;
+    }
+
+    private JPanel buildTimerBlock() {
+        JPanel block = new JPanel();
+        block.setLayout(new BoxLayout(block, BoxLayout.Y_AXIS));
+        block.setOpaque(false);
 
         timerLabel.setName("pomodoro.timer");
-        timerLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "h2");
-        timerLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold +3");
-        Dimension timerSize = new Dimension(84, timerLabel.getPreferredSize().height);
+        timerLabel.putClientProperty(FlatClientProperties.STYLE, "font: bold +18");
+        timerLabel.setAlignmentX(CENTER_ALIGNMENT);
+        Dimension timerSize = new Dimension(TIMER_WIDTH, timerLabel.getPreferredSize().height);
         timerLabel.setPreferredSize(timerSize);
         timerLabel.setMinimumSize(timerSize);
+        timerLabel.setMaximumSize(timerSize);
 
         sessionsLabel.setName("pomodoro.sessions");
         sessionsLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         sessionsLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
+        sessionsLabel.setAlignmentX(CENTER_ALIGNMENT);
 
-        JSeparator divider = new JSeparator(SwingConstants.VERTICAL);
-        divider.setPreferredSize(new Dimension(1, 22));
-        divider.setMaximumSize(new Dimension(1, 22));
-
-        cluster.add(modeSwitch);
-        cluster.add(Box.createHorizontalStrut(10));
-        cluster.add(timerLabel);
-        cluster.add(Box.createHorizontalStrut(8));
-        cluster.add(sessionsLabel);
-        cluster.add(Box.createHorizontalStrut(14));
-        cluster.add(divider);
-        return cluster;
+        block.add(timerLabel);
+        block.add(sessionsLabel);
+        return block;
     }
 
-    private JPanel buildFocusCluster() {
-        JPanel cluster = new JPanel(new BorderLayout(6, 0));
-        cluster.setOpaque(false);
+    private JPanel buildFocusBlock() {
+        JPanel block = new JPanel(new GridLayout(2, 1, 0, 0));
+        block.setOpaque(false);
 
         focusPrefixLabel.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         focusPrefixLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
@@ -145,13 +152,13 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
         focusTaskLabel.setName("pomodoro.focusedTask");
         focusTaskLabel.putClientProperty(FlatClientProperties.STYLE, MUTED);
 
-        cluster.add(focusPrefixLabel, BorderLayout.WEST);
-        cluster.add(focusTaskLabel, BorderLayout.CENTER);
-        return cluster;
+        block.add(focusPrefixLabel);
+        block.add(focusTaskLabel);
+        return block;
     }
 
-    private JPanel buildControlsCluster() {
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+    private JPanel buildControlsRow() {
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         controls.setOpaque(false);
 
         startPauseButton.setName("pomodoro.startPause");
@@ -301,15 +308,18 @@ public class PomodoroPanel extends JPanel implements PropertyChangeListener {
             return;
         }
         Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         Color accent = currentPhase == PomodoroPhase.WORK
                 ? UIManager.getColor("Component.accentColor")
                 : UIManager.getColor("Component.success.focusedBorderColor");
         if (accent == null) {
             accent = new Color(0x2E7D5B);
         }
-        int barWidth = (int) Math.round(getWidth() * Math.min(1.0, progress));
+        int trackWidth = getWidth() - 2 * PROGRESS_INSET;
+        int barWidth = (int) Math.round(trackWidth * Math.min(1.0, progress));
         g2.setColor(accent);
-        g2.fillRect(0, 1, barWidth, 2);
+        g2.fillRoundRect(PROGRESS_INSET, getHeight() - PROGRESS_HEIGHT - 6, barWidth, PROGRESS_HEIGHT,
+                PROGRESS_HEIGHT, PROGRESS_HEIGHT);
         g2.dispose();
     }
 
