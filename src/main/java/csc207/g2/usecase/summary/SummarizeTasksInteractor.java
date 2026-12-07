@@ -47,7 +47,7 @@ public class SummarizeTasksInteractor implements SummarizeTasksInputBoundary {
                 }
             }
         }
-        return new TaskCountsData(todo, tasks.size(), upcoming, overdue, completed);
+        return new TaskCountsData(todo, todo + completed, upcoming, overdue, completed);
     }
 
     private static List<CourseProgressData> progress(List<CourseGroups> courses, List<TaskSnapshot> tasks) {

@@ -37,11 +37,11 @@ class SummarizeTasksInteractorTest {
     }
 
     @Test
-    void excludesGradedAndOldOverdueFromOverdueAndTodoCounts() {
+    void excludesOldOverdueFromAllAndTodoCountsButKeepsCompletedTasks() {
         List<TaskSnapshot> tasks = List.of(
                 new TaskSnapshot("recent-overdue", true, false, false, false, NOW.minusDays(5)),
                 new TaskSnapshot("old-overdue", true, false, false, false, NOW.minusMonths(2)),
-                new TaskSnapshot("graded-only", true, false, false, true, NOW.minusDays(3)),
+                new TaskSnapshot("graded-only", true, false, false, true, NOW.minusMonths(2)),
                 new TaskSnapshot("upcoming", true, false, false, false, NOW.plusDays(2)));
         AtomicReference<SummarizeTasksOutputData> oneMonth = new AtomicReference<>();
         AtomicReference<SummarizeTasksOutputData> never = new AtomicReference<>();
@@ -51,7 +51,19 @@ class SummarizeTasksInteractorTest {
         new SummarizeTasksInteractor(never::set, CLOCK)
                 .execute(new SummarizeTasksInputData(tasks, List.of(), OverdueLimit.NEVER));
 
-        assertEquals(new TaskCountsData(2, 4, 1, 1, 1), oneMonth.get().counts());
+        assertEquals(new TaskCountsData(2, 3, 1, 1, 1), oneMonth.get().counts());
         assertEquals(new TaskCountsData(3, 4, 1, 2, 1), never.get().counts());
+    }
+
+    @Test
+    void keepsReopenedOldTasksInAllAndTodoCounts() {
+        List<TaskSnapshot> tasks = List.of(
+                new TaskSnapshot("reopened", true, false, true, true, NOW.minusMonths(2), true));
+        AtomicReference<SummarizeTasksOutputData> result = new AtomicReference<>();
+
+        new SummarizeTasksInteractor(result::set, CLOCK)
+                .execute(new SummarizeTasksInputData(tasks, List.of(), OverdueLimit.ONE_MONTH));
+
+        assertEquals(new TaskCountsData(1, 1, 0, 1, 0), result.get().counts());
     }
 }

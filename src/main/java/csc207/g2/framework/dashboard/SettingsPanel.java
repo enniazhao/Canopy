@@ -369,7 +369,7 @@ public class SettingsPanel extends JPanel {
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel desc = new JLabel(
-                "Hide overdue tasks older than this from Overdue, To Do, and Home.");
+                "Hide overdue tasks older than this from Overdue, To Do, All Tasks, and Home.");
         desc.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
         desc.putClientProperty(FlatClientProperties.STYLE, MUTED);
         desc.setAlignmentX(Component.LEFT_ALIGNMENT);
